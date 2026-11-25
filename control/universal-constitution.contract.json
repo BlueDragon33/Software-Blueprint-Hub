@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
   "policyId": "blueprint-os:universal-century-grade",
-  "policyVersion": "1.4.0",
+  "policyVersion": "1.5.0",
   "constitutionTemplate": {
     "id": "template:constitution:universal-v1",
-    "version": "1.4.0"
+    "version": "1.5.0"
   },
   "inheritanceRule": "mandatory-all-projects",
   "depthRule": "blueprint-level-scales-depth-never-removes-pillar",
@@ -264,6 +264,36 @@
       "requirementId": "module:ux:product-elegance",
       "enforcement": "immediate-evidence-obligation",
       "normativeSection": "10.R33"
+    },
+    {
+      "id": "R34",
+      "requirementId": "module:architecture:operational-sovereignty",
+      "enforcement": "immediate-evidence-obligation",
+      "normativeSection": "10.R34"
+    },
+    {
+      "id": "R35",
+      "requirementId": "module:governance:evolution",
+      "enforcement": "immediate-evidence-obligation",
+      "normativeSection": "10.R35"
+    },
+    {
+      "id": "R36",
+      "requirementId": "module:ux:product-elegance",
+      "enforcement": "immediate-evidence-obligation",
+      "normativeSection": "10.R36"
+    },
+    {
+      "id": "R37",
+      "requirementId": "module:operations:release",
+      "enforcement": "immediate-evidence-obligation",
+      "normativeSection": "10.R37"
+    },
+    {
+      "id": "R38",
+      "requirementId": "module:governance:evolution",
+      "enforcement": "immediate-evidence-obligation",
+      "normativeSection": "10.R38"
     }
   ],
   "academicProfiles": {
@@ -408,13 +438,14 @@
   },
   "navigationSupport": {
     "standard": "NAV-SUPPORT-001",
-    "version": "2.6.2",
+    "version": "2.7.0",
     "mandatoryAllGovernedProjects": true,
     "defaultMode": "UNTIL_REQUIRED_GATE",
     "modes": [
       "ONE_STEP",
       "ONE_PACKAGE",
-      "UNTIL_REQUIRED_GATE"
+      "UNTIL_REQUIRED_GATE",
+      "FINISH_PRODUCT"
     ],
     "promptReviewRequired": true,
     "invalidatesOn": [
@@ -477,5 +508,41 @@
       "hostFallback": "ACCESSIBLE_TEXT_AND_COPYABLE_PROMPT",
       "actualHostAdoptionEvidenceRequired": true
     }
+  },
+  "productCompletion": {
+    "mode": "FINISH_PRODUCT",
+    "wholeApprovedScopeRequired": true,
+    "revisionBoundEvidence": true,
+    "rollbackRequired": true,
+    "publicationAuthoritySeparate": true,
+    "preMergePublication": "EXISTING_PROTECTED_ROUTE_ONLY",
+    "deployedRevisionReadbackRequired": true,
+    "userAcceptanceRequired": true,
+    "materialRevisionInvalidatesPriorApproval": true,
+    "mergeAuthoritySeparate": true,
+    "baseReconciliationRequired": true,
+    "automaticPublication": false,
+    "automaticMerge": false
+  },
+  "operationalExecution": {
+    "routineAuthorizedEngineeringRequiresNewApproval": false,
+    "independentReadyWorkContinues": true,
+    "exactHeadCas": true,
+    "singleWriter": true,
+    "maxDistinctRemedies": 3,
+    "runnerEvidenceRequired": true,
+    "scheduleIsRunnerProof": false,
+    "capabilityFailureIsHumanApproval": false,
+    "hostedProductPreviewRequired": false,
+    "newMandatoryPaidProvider": false,
+    "productionAuthoritySeparate": true
+  },
+  "policyPublication": {
+    "independentOfUnrelatedProductUi": true,
+    "authenticatedRatificationRequired": true,
+    "atomicVersionSetRequired": true,
+    "actualAdoptionEvidenceRequired": true,
+    "proposalIsActive": false,
+    "productionReleaseAuthority": false
   }
 }

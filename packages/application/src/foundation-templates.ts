@@ -23,7 +23,7 @@ const levelTemplate = (
 export const universalConstitutionTemplateV1 = Object.freeze({
     schemaVersion: "1.0.0",
     id: "template:constitution:universal-v1",
-    version: "1.4.0",
+    version: "1.5.0",
     authorityLayer: "constitution",
     requirements: [
       {
@@ -63,7 +63,7 @@ export const universalConstitutionTemplateV1 = Object.freeze({
         depth: "standard",
         tags: ["ux"],
         dependsOn: ["module:product:purpose"],
-        description: "Define information architecture and critical user journeys. R33 requires compact navigation support, three execution depths, exact-prompt review, truthful host fallback and separate protected authority; navigation-first routing is Owner opt-in."
+        description: "Define information architecture and critical user journeys. R33/R37 require compact navigation support, four execution directions including FINISH_PRODUCT, exact-prompt review, truthful host fallback and separate protected authority; navigation-first routing is Owner opt-in."
       },
       {
         id: "module:quality:evidence",
@@ -79,7 +79,7 @@ export const universalConstitutionTemplateV1 = Object.freeze({
         depth: "standard",
         tags: ["operations"],
         dependsOn: ["module:quality:evidence"],
-        description: "Define exact-revision promotion, recovery, and observability. Apply R20: distinguish code/test/merge/deploy/acceptance and require truthful cleanup, rollback and restart evidence."
+        description: "Define exact-revision promotion, recovery, and observability. Apply R20/R34/R37: distinguish code/test/merge/deploy/acceptance; exact candidate, rollback, separately authorized publication, deployed acceptance and final merge; pre-merge publication only via supported protected route, no mandatory hosted Preview."
       },
       {
         id: "module:governance:evolution",
@@ -87,7 +87,7 @@ export const universalConstitutionTemplateV1 = Object.freeze({
         depth: "standard",
         tags: ["governance"],
         dependsOn: ["module:architecture:boundaries"],
-        description: "Define ADR, compatibility, deprecation, and debt policy. Apply R8/R16/R22: durable scoped checkpoints, one dependency-aware work queue and capability-based economical handoffs."
+        description: "Define ADR, compatibility, deprecation, and debt policy. Apply R8/R16/R22/R35/R38: durable scoped checkpoints, one dependency-aware work queue, evidence of actual authorized runner capability, no routine approvals, policy-first authenticated atomic publication and actual adoption readback."
       },
       {
         id: "module:architecture:structural-capacity",
@@ -117,7 +117,7 @@ export const universalConstitutionTemplateV1 = Object.freeze({
         tags: ["ux", "design-system", "longevity"],
         dependsOn: ["module:ux:information-architecture"],
         description:
-          "Define a calm, coherent and deliberately responsive visual system designed to age gracefully. Apply R13: shared status vocabulary with task-appropriate responsive layouts and no duplicate approval surfaces."
+          "Define a calm, coherent and deliberately responsive visual system designed to age gracefully. Apply R13/R36: shared status vocabulary, task-appropriate responsive layouts, no duplicate approval surfaces, verified experiments and truthful technical/user-value evidence."
       },
       {
         id: "module:ux:premium-usability",
