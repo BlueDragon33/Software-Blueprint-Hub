@@ -593,8 +593,7 @@
       {
         "id": "EO-06",
         "extends": [
-          "R28",
-          "R29",
+          "R9",
           "R36",
           "R38"
         ]
@@ -615,7 +614,12 @@
           "quy hoạch"
         ],
         "repositories": [
-          "Software-Blueprint-Hub"
+          "Software-Blueprint-Hub",
+          "BP-01-Tham-Dinh-Quy-Hoach"
+        ],
+        "specialistIds": [
+          "BP-00",
+          "BP-01"
         ]
       },
       {
@@ -627,9 +631,12 @@
           "phòng vệ"
         ],
         "repositories": [
-          "Software-Blueprint-Tech-Intelligence",
-          "Software-Blueprint-Innovation-Defense",
-          "Software-Blueprint-Hub"
+          "BP-04-Nghien-Cuu-Thiet-Ke",
+          "BP-06-Phong-Ve-Bao-Mat"
+        ],
+        "specialistIds": [
+          "BP-04",
+          "BP-06"
         ]
       },
       {
@@ -642,8 +649,13 @@
         ],
         "repositories": [
           "Software-Blueprint-Hub",
-          "Software-Blueprint-Execution-Gateway",
-          "Software-Blueprint-Execution-Worker"
+          "BP-07-Kiem-Soat-Thuc-Thi",
+          "BP-08-Nha-May-Phan-Mem"
+        ],
+        "specialistIds": [
+          "BP-00",
+          "BP-07",
+          "BP-08"
         ]
       },
       {
@@ -654,8 +666,12 @@
           "Reviewer B"
         ],
         "repositories": [
-          "Software-Blueprint-Reviewer-A",
-          "Software-Blueprint-QA-Worker"
+          "BP-09A-Kiem-Dinh-Ky-Thuat",
+          "BP-09B-Kiem-Dinh-Doc-Lap"
+        ],
+        "specialistIds": [
+          "BP-09A",
+          "BP-09B"
         ]
       },
       {
@@ -667,7 +683,13 @@
         ],
         "repositories": [
           "Software-Blueprint-Hub",
-          "Software-Blueprint-Execution-Worker"
+          "BP-08-Nha-May-Phan-Mem",
+          "Application-Management"
+        ],
+        "specialistIds": [
+          "BP-00",
+          "BP-08",
+          "BP-11"
         ]
       },
       {
@@ -680,6 +702,10 @@
         "repositories": [
           "Application-Management",
           "Software-Blueprint-Hub"
+        ],
+        "specialistIds": [
+          "BP-11",
+          "BP-00"
         ]
       }
     ],
@@ -704,7 +730,11 @@
       "closure": "canonical independently verified root cause remediation and recovery; no score-only closure",
       "riskScore": "0..100 ordinal calibrated score, not probability; source-bound assessment and approved budget required",
       "scope": "project/repository/workPackage/rootCause; isolate affected dependencies; continue unrelated authorized work",
-      "dedup": "canonical rootCauseId; conflicts remain UNVERIFIED, retain conservative known severity"
+      "dedup": "canonical rootCauseId; conflicts remain UNVERIFIED, retain conservative known severity",
+      "assessmentSpecialistId": "BP-12",
+      "assessmentRepository": "BP-12-Giam-Sat-Toi-Uu",
+      "enforcementSpecialistId": "BP-00",
+      "enforcement": "Hub alone enforces canonical thresholds and dispatch; BP-12 independently assesses and recommends; existing independent verification establishes closure. No separate authority or journal."
     },
     "graph": {
       "route": "/apps/software-blueprint-hub",
@@ -743,7 +773,8 @@
     "repositoryLifecycle": {
       "vietnameseDisplayAliases": true,
       "canonicalIdentityPreserved": true,
-      "newOrRenamedRepositoryRequiresJustifiedReview": true
+      "newOrRenamedRepositoryRequiresJustifiedReview": true,
+      "operationalLocatorRule": "Stable specialist IDs and existing canonical repository identity govern routing; repository names in groups are publication-time locators, not grants; verify current identity before use."
     },
     "rollout": {
       "representativeRealVerticalSliceRequired": true,
