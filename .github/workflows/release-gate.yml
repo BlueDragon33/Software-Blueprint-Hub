@@ -182,9 +182,9 @@ jobs:
           owner: BlueDragon33
           repositories: |
             Software-Blueprint-Hub
-            Software-Blueprint-Execution-Gateway
-            Software-Blueprint-Execution-Worker
-            Software-Blueprint-QA-Worker
+            BP-07-Kiem-Soat-Thuc-Thi
+            BP-08-Nha-May-Phan-Mem
+            BP-09B-Kiem-Dinh-Doc-Lap
           permission-contents: read
       - name: Issue independent read-only QA token for the same repositories
         id: qa-token
@@ -195,9 +195,9 @@ jobs:
           owner: BlueDragon33
           repositories: |
             Software-Blueprint-Hub
-            Software-Blueprint-Execution-Gateway
-            Software-Blueprint-Execution-Worker
-            Software-Blueprint-QA-Worker
+            BP-07-Kiem-Soat-Thuc-Thi
+            BP-08-Nha-May-Phan-Mem
+            BP-09B-Kiem-Dinh-Doc-Lap
           permission-contents: read
       - name: Confirm expected App installation without exposing credentials
         env:
