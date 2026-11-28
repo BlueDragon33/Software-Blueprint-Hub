@@ -34,5 +34,22 @@ cd "$web"
 "$tools/.bin/vite" build --config "$root/experiments/d1-publication/vite.worker.config.mts"
 cd "$root"
 node experiments/d1-publication/verify-worker-bundle.mjs
-[[ -z $(git status --porcelain=v1 --untracked-files=all) ]]
+# Vite's local build emits one untracked Wrangler redirect outside dist.
+# Validate and remove only that generated redirect; never ignore source drift.
+status=$(git status --porcelain=v1 --untracked-files=all)
+if [[ "$status" == '?? apps/web/.wrangler/deploy/config.json' ]]; then
+  node --input-type=module - <<'JS'
+import assert from "node:assert/strict";
+import { readFileSync, lstatSync, unlinkSync } from "node:fs";
+const file = "apps/web/.wrangler/deploy/config.json";
+assert.ok(lstatSync(file).isFile(), "Expected regular generated redirect");
+const redirect = JSON.parse(readFileSync(file, "utf8"));
+assert.deepEqual(Object.keys(redirect).sort(), ["auxiliaryWorkers", "configPath"]);
+assert.equal(redirect.configPath, "../../dist/server/wrangler.json");
+assert.deepEqual(redirect.auxiliaryWorkers, []);
+unlinkSync(file);
+JS
+fi
+status=$(git status --porcelain=v1 --untracked-files=all)
+[[ -z "$status" ]] || { printf 'UNEXPECTED_POST_BUILD_STATUS:\n%s\n' "$status" >&2; exit 1; }
 printf 'RETAINED_LOCAL_BUNDLE_ONLY %s %s\n' "$EXPECTED_CANDIDATE_REVISION" "$web/dist"
