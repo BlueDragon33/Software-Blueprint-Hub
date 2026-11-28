@@ -1,4 +1,4 @@
-name: Continuity Worker retention repair verification (isolated)
+name: Continuity final main Worker bundle (isolated)
 on:
   push:
     branches: [candidate/continuity-final-bundle-20261128]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 48926572ffc3287fc696884e356be5133a326dfa
+          ref: 2c2b81a75c1b02564119fefb8377eb6f22bc0767
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -22,11 +22,11 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Verify repaired retention guard on exact candidate
+      - name: Retain exact isolated Worker build, no smoke or deploy
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 48926572ffc3287fc696884e356be5133a326dfa
+          test "$(git rev-parse HEAD)" = 2c2b81a75c1b02564119fefb8377eb6f22bc0767
           test "$(git rev-parse HEAD^{tree})" = 12df21cb54de6681a65e44d32d514e6a2664726e
           test "$(git hash-object experiments/d1-publication/retain-worker-bundle.sh)" = c2374d869e6ed4757ebf9ba04ebb67eb813be984
           python3 - <<'PY'
@@ -35,59 +35,41 @@ jobs:
           p=Path("experiments/d1-publication/retain-worker-bundle.sh").read_bytes()
           old=b"export EXPECTED_CANDIDATE_REVISION=0c2243342f0bb787fd93d3351c1a1a1d7f30e4f0"
           assert p.count(old)==1
-          Path(os.environ["RUNNER_TEMP"],"retain-exact.sh").write_bytes(p.replace(old,b"export EXPECTED_CANDIDATE_REVISION=48926572ffc3287fc696884e356be5133a326dfa"))
+          Path(os.environ["RUNNER_TEMP"],"retain-exact.sh").write_bytes(p.replace(old,b"export EXPECTED_CANDIDATE_REVISION=2c2b81a75c1b02564119fefb8377eb6f22bc0767"))
           PY
           bash "$RUNNER_TEMP/retain-exact.sh" "$PWD"
-      - name: Diagnose exact post-build working tree
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "POST_BUILD_STATUS_BEGIN"
-          git status --porcelain=v1 --untracked-files=all
-          echo "POST_BUILD_STATUS_END"
-          git diff --stat
-          git diff --cached --stat
-          if test -f apps/web/.wrangler/deploy/config.json; then
-            node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync("apps/web/.wrangler/deploy/config.json","utf8"));console.log("GENERATED_REDIRECT_KEYS",Object.keys(d));console.log("GENERATED_REDIRECT_CONFIG_PATH",d.configPath)'
-          fi
-      - name: Adversarial post-build guard fixtures (no rebuild)
+      - name: Verify isolated binding and create byte manifest
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import os,subprocess,tempfile
+          import json,hashlib,os
           from pathlib import Path
-          source=Path("experiments/d1-publication/retain-worker-bundle.sh").read_text()
-          guard=source.split("# Vite's local build emits one untracked Wrangler redirect outside dist.",1)[1]
-          guard=guard.split("printf 'RETAINED_LOCAL_BUNDLE_ONLY",1)[0]
-          guard="set -euo pipefail\n# Generated redirect guard\n"+guard
-          for label,content,extra,tracked,ok in [
-            ("clean",None,False,False,True),
-            ("expected",'{"configPath":"../../dist/server/wrangler.json","auxiliaryWorkers":[]}',False,False,True),
-            ("wrong-path",'{"configPath":"wrong","auxiliaryWorkers":[]}',False,False,False),
-            ("aux-worker",'{"configPath":"../../dist/server/wrangler.json","auxiliaryWorkers":[{}]}',False,False,False),
-            ("extra-file",'{"configPath":"../../dist/server/wrangler.json","auxiliaryWorkers":[]}',True,False,False),
-            ("tracked-drift",'{"configPath":"../../dist/server/wrangler.json","auxiliaryWorkers":[]}',False,True,False)
-          ]:
-            with tempfile.TemporaryDirectory() as d:
-              p=Path(d)
-              def git(*args):
-                subprocess.run(["git",*args],cwd=p,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-              git("init","-q")
-              (p/"tracked.txt").write_text("baseline")
-              git("add","tracked.txt")
-              git("-c","user.email=fixture@example.invalid","-c","user.name=Fixture","commit","-qm","fixture")
-              redirect=p/"apps/web/.wrangler/deploy/config.json"
-              if content is not None:
-                redirect.parent.mkdir(parents=True)
-                redirect.write_text(content)
-              if extra: (p/"unexpected.txt").write_text("unexpected")
-              if tracked: (p/"tracked.txt").write_text("changed")
-              r=subprocess.run(["bash","-c",guard],cwd=p,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
-              assert (r.returncode==0)==ok,(label,r.returncode,r.stderr.decode())
-              if content is not None: assert redirect.exists()!=ok,label
-              print("RETENTION_GUARD_FIXTURE_PASS",label)
+          root=Path("apps/web/dist")
+          cfg=json.loads((root/"server/wrangler.json").read_text())
+          assert cfg["name"]=="software-blueprint-hub" and cfg["workers_dev"] is False and cfg["preview_urls"] is False and not cfg.get("account_id")
+          assert len(cfg["d1_databases"])==1 and cfg["d1_databases"][0]["database_id"]=="00000000-0000-0000-0000-000000000003"
+          assert cfg["d1_databases"][0]["binding"]=="BLUEPRINT_CANONICAL_DB" and not cfg["d1_databases"][0].get("remote")
+          assert cfg["vars"]=={"BLUEPRINT_PERSISTENCE_PROVIDER":"d1"}
+          files=[]
+          for p in sorted(root.rglob("*")):
+              assert not p.is_symlink()
+              if p.is_file():
+                  assert p.name not in (".env",".dev.vars") and not p.name.startswith((".env.",".dev.vars."))
+                  files.append({"path":str(p.relative_to(root)),"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()})
+          manifest={"head":"2c2b81a75c1b02564119fefb8377eb6f22bc0767","tree":"12df21cb54de6681a65e44d32d514e6a2664726e","status":"ISOLATED_BUILD_ONLY_NOT_ADMITTED","files":files}
+          dest=Path(os.environ["RUNNER_TEMP"],"continuity-release")
+          dest.mkdir()
+          raw=json.dumps(manifest,indent=2,sort_keys=True).encode()
+          (dest/"worker-manifest.json").write_bytes(raw)
+          print("EXACT_RELEASE_BUNDLE_MANIFEST",hashlib.sha256(raw).hexdigest(),"files",len(files),"bytes",sum(x["bytes"] for x in files))
           PY
-          echo "RETENTION_GUARD_6_OF_6_PASS"
-          echo "CANDIDATE_RETENTION_ONLY_NOT_RELEASE_ARTIFACT"
+          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -C apps/web/dist -cf - . | gzip -n > "$RUNNER_TEMP/continuity-release/worker-isolated.tar.gz"
+          sha256sum "$RUNNER_TEMP/continuity-release/worker-isolated.tar.gz"
+          echo "NO_REMOTE_CONFIG_OR_DEPLOYMENT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: isolated-worker-2c2b81a75c1b02564119fefb8377eb6f22bc0767
+          path: ${{ runner.temp }}/continuity-release/
+          retention-days: 7
+          if-no-files-found: error
