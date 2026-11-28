@@ -35,7 +35,7 @@ test('real local workerd D1: schema, concurrent bootstrap/CAS, canonical codec l
   const domain=new D1DomainStore(db),logs=new D1LogStore(db),sso=new D1SsoStore(db);
   const prof={id:'profile:fixture',projectId:'project:fixture',schemaVersion:'1.0.0',recordVersion:1,document:{fixture:true}};
   await domain.createProjectWithProfile(prof.projectId,prof);
-  const {id,projectId,...data}=prof;data.recordVersion=2;
+  const {projectId,...data}=prof;delete data.id;data.recordVersion=2;
   const cas=()=>domain.updateMany('ProjectProfile',{where:{projectId,recordVersion:1},data});
   const results=await Promise.all([cas(),cas()]);assert.deepEqual(results.map(x=>x.count).sort(),[0,1]);
   const repo=new D1ConstitutionAuthorityRepository(db,codecs,Conflict);
