@@ -35,10 +35,12 @@ function preciseTimestamp(v:unknown):string {
   if(typeof text!=='string')throw new TypeError('Expected UTC timestamp');
   const m=/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\.(\d{1,6})Z$/.exec(text);
   if(!m)throw new TypeError('Invalid UTC timestamp');
+  const [,seconds,fraction]=m;
+  if(seconds===undefined||fraction===undefined)throw new TypeError('Invalid UTC timestamp');
   // Validate whole seconds only; never send historical fractional precision through Date.
-  const whole=m[1]+'.000Z'; const d=new Date(whole);
+  const whole=seconds+'.000Z'; const d=new Date(whole);
   if(!Number.isFinite(d.getTime())||d.toISOString()!==whole)throw new TypeError('Invalid UTC calendar timestamp');
-  return m[1]+'.'+m[2].padEnd(6,'0')+'Z';
+  return seconds+'.'+fraction.padEnd(6,'0')+'Z';
 }
 function value(table:Table,key:string,v:unknown):SqlValue {if(preciseColumn(table,key))return preciseTimestamp(v);if(key==='document'){const text=JSON.stringify(v);if(typeof text!=='string')throw new TypeError('Invalid JSON');return text;}if(v instanceof Date)return v.toISOString();if(v===null||typeof v==='string'||(typeof v==='number'&&Number.isSafeInteger(v)))return v;throw new TypeError('Unsupported bound value')}
 function where(table:Table,filter:Data={}) {const vals:SqlValue[]=[];const parts=Object.entries(filter).map(([k,v])=>{const c=col(table,k);if(v&&typeof v==='object'&&'in' in v){if(!Array.isArray(v.in)||v.in.some(x=>typeof x!=='string'))throw new TypeError('Invalid membership');vals.push(JSON.stringify(preciseColumn(table,k)?v.in.map(x=>preciseTimestamp(x)):v.in));return `${c} IN (SELECT value FROM json_each(?))`;}if(v===null)return `${c} IS NULL`;vals.push(value(table,k,v));return `${c}=?`;});return {sql:parts.length?' WHERE '+parts.join(' AND '):'',vals};}
