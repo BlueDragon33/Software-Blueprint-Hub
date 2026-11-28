@@ -1,0 +1,1326 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "enterprise-optimization-candidate",
+  "status": "PROPOSED_ONLY",
+  "targetVersion": "1.5.0",
+  "baselineAuthoritySetDigest": "sha256:b0fc80df000fa611474958cdb5668cb2d6913f519873a10c53e043c782fbd9b3",
+  "predecessorSealPreserved": true,
+  "authority": {
+    "ratify": false,
+    "publish": false,
+    "gatePass": false,
+    "production": false
+  },
+  "rules": [
+    {
+      "id": "EO-01",
+      "extends": [
+        "R23",
+        "R24",
+        "R27"
+      ],
+      "requirement": "Evidence-based appraisal including reuse, no-build and alternatives where feasible; project authority approves direction S1 then master plan S2 at exact revision. Proportionate B0-B2 compact/B3-B5 structured; routine approved tasks do not reopen S1/S2."
+    },
+    {
+      "id": "EO-02",
+      "extends": [
+        "R21",
+        "R22",
+        "R35",
+        "R36"
+      ],
+      "requirement": "Reuse six functional groups and 15 department responsibilities across 10 repositories. One canonical WorkPackage, provider-neutral capability routing, single writer per mutation scope, independent verification, authenticated bounded dispatch."
+    },
+    {
+      "id": "EO-03",
+      "extends": [
+        "R7",
+        "R9",
+        "R17",
+        "R20"
+      ],
+      "requirement": "Event-driven deterministic monitoring; coalesce root causes; accumulated burden >30 triggers immediate scoped remediation; danger >40 or critical/mandatory gate failure requires verified root-cause closure; no repeated unchanged action, no arbitrary retries."
+    },
+    {
+      "id": "EO-04",
+      "extends": [
+        "R17",
+        "R22",
+        "R35",
+        "R37"
+      ],
+      "requirement": "Minimum context, WIP and resource budgets, critical path, selective QA evidence reuse with dependency/environment/revision validity, exact mandatory gates unchanged. Measure accepted outcomes, tokens if available, rework and elapsed time. Unknown is not zero."
+    },
+    {
+      "id": "EO-05",
+      "extends": [
+        "R25",
+        "R26",
+        "R36"
+      ],
+      "requirement": "Federated engines retain data and independent evaluation. App Manager uses existing management entry; graph derives from canonical state, authenticates all commands at Hub, separates risk/progress/health/authority and marks stale/unknown. No shadow registry, no physical rename without reviewed migration."
+    },
+    {
+      "id": "EO-06",
+      "extends": [
+        "R9",
+        "R36",
+        "R38"
+      ],
+      "requirement": "Independent specialist learning with provenance and holdout evaluation; no weight-training claim without evidence. Policy-first; verify one real vertical slice before broader rollout; no UI prerequisite for lawful publication."
+    }
+  ],
+  "strategic": {
+    "S1": "APPROVED_DIRECTION_EXACT_REVISION",
+    "S2": "APPROVED_MASTER_PLAN_EXACT_REVISION",
+    "materialChange": "REASSESS_AFFECTED_SCOPE_ONLY",
+    "authority": "existing authenticated project authority; not constitutional or Production authority"
+  },
+  "groups": [
+    {
+      "id": "01",
+      "vi": "Chiến lược",
+      "roles": [
+        "thẩm định",
+        "quy hoạch"
+      ],
+      "repositories": [
+        "Software-Blueprint-Hub",
+        "BP-01-Tham-Dinh-Quy-Hoach"
+      ],
+      "specialistIds": [
+        "BP-00",
+        "BP-01"
+      ]
+    },
+    {
+      "id": "02",
+      "vi": "Nghiên cứu",
+      "roles": [
+        "công nghệ",
+        "thiết kế",
+        "phòng vệ"
+      ],
+      "repositories": [
+        "BP-04-Nghien-Cuu-Thiet-Ke",
+        "BP-06-Phong-Ve-Bao-Mat"
+      ],
+      "specialistIds": [
+        "BP-04",
+        "BP-06"
+      ]
+    },
+    {
+      "id": "03",
+      "vi": "Sản xuất",
+      "roles": [
+        "điều phối",
+        "kiểm soát thực thi",
+        "lập trình"
+      ],
+      "repositories": [
+        "Software-Blueprint-Hub",
+        "BP-07-Kiem-Soat-Thuc-Thi",
+        "BP-08-Nha-May-Phan-Mem"
+      ],
+      "specialistIds": [
+        "BP-00",
+        "BP-07",
+        "BP-08"
+      ]
+    },
+    {
+      "id": "04",
+      "vi": "Kiểm định",
+      "roles": [
+        "Reviewer A",
+        "Reviewer B"
+      ],
+      "repositories": [
+        "BP-09A-Kiem-Dinh-Ky-Thuat",
+        "BP-09B-Kiem-Dinh-Doc-Lap"
+      ],
+      "specialistIds": [
+        "BP-09A",
+        "BP-09B"
+      ]
+    },
+    {
+      "id": "05",
+      "vi": "Phát hành",
+      "roles": [
+        "đóng gói",
+        "phục hồi"
+      ],
+      "repositories": [
+        "Software-Blueprint-Hub",
+        "BP-08-Nha-May-Phan-Mem",
+        "Application-Management"
+      ],
+      "specialistIds": [
+        "BP-00",
+        "BP-08",
+        "BP-11"
+      ]
+    },
+    {
+      "id": "06",
+      "vi": "Vận hành",
+      "roles": [
+        "quản trị",
+        "tri thức"
+      ],
+      "repositories": [
+        "Application-Management",
+        "Software-Blueprint-Hub"
+      ],
+      "specialistIds": [
+        "BP-11",
+        "BP-00"
+      ]
+    }
+  ],
+  "monitoring": {
+    "owner": "Software-Blueprint-Hub",
+    "mode": "deterministic-event-driven-advisory-until-admitted",
+    "burden": {
+      "thresholdExclusive": 30,
+      "formula": "100 * sum(unique unresolved root-cause burdenPoints) / approved scope budgetPoints; cap display at 100; compare unrounded",
+      "missing": "UNVERIFIED"
+    },
+    "danger": {
+      "thresholdExclusive": 40,
+      "formula": "maximum assessed unresolved incident dangerScore per scope; never portfolio average",
+      "missing": "UNVERIFIED"
+    },
+    "overrides": [
+      "critical",
+      "mandatory-gate-failure",
+      "unresolved-root-closure-latch"
+    ],
+    "closure": "canonical independently verified root cause remediation and recovery; no score-only closure",
+    "riskScore": "0..100 ordinal calibrated score, not probability; source-bound assessment and approved budget required",
+    "scope": "project/repository/workPackage/rootCause; isolate affected dependencies; continue unrelated authorized work",
+    "dedup": "canonical rootCauseId; conflicts remain UNVERIFIED, retain conservative known severity",
+    "assessmentSpecialistId": "BP-12",
+    "assessmentRepository": "BP-12-Giam-Sat-Toi-Uu",
+    "enforcementSpecialistId": "BP-00",
+    "enforcement": "Hub alone enforces canonical thresholds and dispatch; BP-12 independently assesses and recommends; existing independent verification establishes closure. No separate authority or journal."
+  },
+  "graph": {
+    "route": "/apps/software-blueprint-hub",
+    "source": "existing Hub canonical records and journals",
+    "projection": "snapshot + incremental events; stale/unknown explicit",
+    "progress": "verified weighted acceptance, not commits or tokens; risk independent",
+    "commandAuthority": "existing Hub server permissions, CAS, idempotency, exact scope",
+    "identity": [
+      "projectId",
+      "repository",
+      "revision",
+      "workPackageId",
+      "stageId",
+      "rootCauseId",
+      "detectedBy",
+      "causalOwner"
+    ]
+  },
+  "release": {
+    "cloudflareOnly": true,
+    "zeroSpend": true,
+    "productionAuthority": false,
+    "exactGatesPreserved": true
+  },
+  "admission": "Revised target selected as sole prospective 1.5 candidate; operational admission, independent impact/version review, exact-source Full Gate and authenticated ratification remain required. No activation from this file.",
+  "revisedTarget": {
+    "targetRevision": "0cc16e2f47468c8680f7d2a4f2cbb5a24d6fe4c4",
+    "targetTree": "e73a377f2e7fd907ec24095784ed0211f8386777",
+    "authoritySetDigest": "sha256:5e802bf1cf50c6947f7c8b335d35acc20782ebda12fb4ce8af7e4d79c74ae6cb",
+    "predecessorRevision": "04401dcac91e0973ab4e70e07e798c9632ca8580",
+    "predecessorDigest": "sha256:229b4084e5f4efe0a70432bb447ca76cf6e1101790ba3d79e5066775d5cbea2d",
+    "historicalTarget": "28d96c17936d7ce1bcf660f4dcc4c96d64497344",
+    "historicalDigest": "sha256:b0fc80df000fa611474958cdb5668cb2d6913f519873a10c53e043c782fbd9b3",
+    "publicationPatchPath": "docs/amendments/CONSTITUTION-1.5-ENTERPRISE-OPTIMIZATION-PUBLICATION.candidate.patch",
+    "replay": "One machine-contract path corrected; strict predecessor section replay matches exact Git readback, other seven patch sections unchanged. Native verifier not run.",
+    "admission": "SELECTED_UNADMITTED; routing delta only; preserve earlier evidence subject to impact checks.",
+    "ruleCount": 38,
+    "ratification": "NOT_ASSERTED",
+    "publication": "NOT_ASSERTED",
+    "productionReleaseAuthority": false,
+    "previousCandidateStatus": "SUPERSEDED_UNPUBLISHED_CANDIDATE",
+    "selection": "SOLE_PROSPECTIVE_1.5_CANDIDATE",
+    "publicationPatchDigest": "sha256:801522c9192bda37e3db75ee3c03d188790c20d019de3ec09f3fc913b018f5b5",
+    "previousEnterpriseTarget": {
+      "targetRevision": "e2059451dd2e5e71bbee209542f0aceb3dd578e7",
+      "authoritySetDigest": "sha256:89d7956a68edc037d4ef480bbbc2c706a283d0934d5333251a63f4d7c41d3a20",
+      "status": "SUPERSEDED_UNPUBLISHED_ROUTING_CORRECTION_ONLY"
+    }
+  },
+  "coordinationPlan": {
+    "status": "PROPOSED_EXECUTION_PLAN_NOT_RUNTIME_ENROLLMENT",
+    "purpose": "Hiến pháp quy định; Blueprint OS điều phối; các ứng dụng chuyên môn độc lập thực thi và training; App Manager quản trị; các ứng dụng sản phẩm giữ dữ liệu và runtime.",
+    "policyBinding": {
+      "target": "0cc16e2f47468c8680f7d2a4f2cbb5a24d6fe4c4",
+      "digest": "sha256:5e802bf1cf50c6947f7c8b335d35acc20782ebda12fb4ce8af7e4d79c74ae6cb",
+      "activeSource": "1.3.0",
+      "noNewNumberedLaw": true,
+      "noActivation": true,
+      "priorTarget": "e2059451dd2e5e71bbee209542f0aceb3dd578e7",
+      "routingCorrection": "BP-01 strategy, BP-12 independent assessment, Hub canonical enforcement; stable specialist IDs and current repository locators. No runtime grant."
+    },
+    "inventory": {
+      "existingRepositories": 8,
+      "proposedNewRepositories": 2,
+      "physicalRenameNow": false,
+      "displayLanguage": "vi",
+      "technicalIdsStable": true,
+      "inventoryBasis": "Existing 8-repository source review; names of two new repositories are proposals, not existing services or authorized creation.",
+      "repositoryNaming": {
+        "status": "SIX_RENAMES_OBSERVED_BOTH_FOUNDATION_NAMES_RESTORED",
+        "format": "Giữ nguyên Software-Blueprint-Hub và Application-Management; các repo chuyên môn BP-[mã]-[tên tiếng Việt không dấu]",
+        "display": "[mã] · Tên tiếng Việt có dấu",
+        "targetCount": 10,
+        "existingRenameCount": 6,
+        "newRepositoryCount": 2,
+        "collisionCheck": "No target name found in returned installed repository inventory; not an organization-wide availability guarantee.",
+        "migration": "Software-Blueprint-Hub (1387058298) và Application-Management (1347048818) đã khôi phục đúng tên. Sáu repo chuyên môn đã đổi tên; cần đối chiếu phụ thuộc CI/CD, GitHub App, registry, automations, remote, Cloudflare và rollback sau đổi tên. Không đổi domain/slug hoặc canonical IDs.",
+        "preserve": "Giữ nguyên hai tên nền tảng. Không tạo repo thay thế chỉ để đổi tên. Quan sát tên không chứng minh đã di trú liên kết hay enrollment."
+      },
+      "observedRepositories": 10,
+      "newRepositoriesCreated": 2,
+      "newRepositoriesEmpty": 2,
+      "descriptionStatus": "Descriptions planned for all 10; About verified for 2 newly created empty repositories only; remaining metadata not verified."
+    },
+    "applications": [
+      {
+        "id": "BP-00",
+        "vi": "Điều hành hệ thống",
+        "repository": "Software-Blueprint-Hub",
+        "disposition": "REUSE_UPGRADE",
+        "group": "control",
+        "roles": [
+          "constitution",
+          "orchestration",
+          "canonical-workpackage",
+          "authority",
+          "evidence",
+          "graph-projection"
+        ],
+        "deliverable": "Approved policy, dependency-aware work orders, canonical decisions and graph state",
+        "owner": "Hub canonical authority; no specialist self-certification",
+        "training": "coordination efficiency and bounded scheduling evaluation",
+        "targetRepository": "Software-Blueprint-Hub",
+        "repositoryNameStatus": "ORIGINAL_NAME_RESTORED",
+        "repositoryId": 1387058298,
+        "originalRepository": "Software-Blueprint-Hub",
+        "observedRepository": "Software-Blueprint-Hub",
+        "descriptionVi": "Trung tâm điều hành hệ thống: quản lý Hiến pháp, thẩm quyền, kế hoạch, phân công nhiệm vụ và điều phối các ứng dụng chuyên môn độc lập.",
+        "visibilityObserved": "public"
+      },
+      {
+        "id": "BP-01",
+        "vi": "Thẩm định và Quy hoạch chiến lược",
+        "repository": "BP-01-Tham-Dinh-Quy-Hoach",
+        "disposition": "CREATED_EMPTY_DEVELOP_AFTER_POLICY_AND_SEPARATION_REVIEW",
+        "group": "01",
+        "roles": [
+          "appraisal",
+          "feasibility",
+          "alternative-strategy",
+          "scale",
+          "master-blueprint",
+          "roadmap"
+        ],
+        "deliverable": "S1 strategy alternatives and S2 master-plan candidate, with assumptions, evidence and acceptance criteria",
+        "owner": "Independent specialist owns assessment/training; Hub records approved strategy/plan; human project authority decides",
+        "training": "real project cases and unseen planning evaluation",
+        "targetRepository": "BP-01-Tham-Dinh-Quy-Hoach",
+        "repositoryNameStatus": "CREATED_EMPTY_NOT_ENROLLED",
+        "originalRepository": null,
+        "observedRepository": "BP-01-Tham-Dinh-Quy-Hoach",
+        "repositoryId": 1474849010,
+        "descriptionVi": "Thẩm định dự án, so sánh phương án, đánh giá tính khả thi, xác định mục tiêu, quy mô và xây dựng quy hoạch tổng thể.",
+        "visibilityObserved": "private",
+        "runtimeStatus": "NOT_IMPLEMENTED"
+      },
+      {
+        "id": "BP-04",
+        "vi": "Nghiên cứu công nghệ và Thiết kế",
+        "repository": "BP-04-Nghien-Cuu-Thiet-Ke",
+        "disposition": "REUSE_UPGRADE",
+        "group": "02",
+        "roles": [
+          "technology-research",
+          "algorithm",
+          "architecture-advice",
+          "ux-ui-design",
+          "benchmark"
+        ],
+        "deliverable": "Evidence-based solution and design specifications, feasibility experiments",
+        "owner": "Independent research app; product repository retains implementation; no decision or gate authority",
+        "training": "reproducible benchmarks, licensing/provenance, usability and held-out design tasks",
+        "targetRepository": "BP-04-Nghien-Cuu-Thiet-Ke",
+        "repositoryNameStatus": "RENAMED_OBSERVED_DEPENDENCIES_UNVERIFIED",
+        "repositoryId": 1463254518,
+        "originalRepository": "Software-Blueprint-Tech-Intelligence",
+        "observedRepository": "BP-04-Nghien-Cuu-Thiet-Ke",
+        "descriptionVi": "Nghiên cứu công nghệ, thuật toán, kiến trúc và thiết kế trải nghiệm người dùng; thử nghiệm, đánh giá và đề xuất giải pháp tối ưu.",
+        "visibilityObserved": "private"
+      },
+      {
+        "id": "BP-06",
+        "vi": "Phòng vệ và Bảo mật",
+        "repository": "BP-06-Phong-Ve-Bao-Mat",
+        "disposition": "REUSE_UPGRADE",
+        "group": "02",
+        "roles": [
+          "threat-model",
+          "data-protection",
+          "dependency-risk",
+          "supply-chain",
+          "security-design"
+        ],
+        "deliverable": "Scoped threats, countermeasures, verified security findings",
+        "owner": "Independent defense app; product owners implement fixes; mandatory gates unchanged",
+        "training": "authorized defensive test cases and false-positive/negative evaluation",
+        "targetRepository": "BP-06-Phong-Ve-Bao-Mat",
+        "repositoryNameStatus": "RENAMED_OBSERVED_DEPENDENCIES_UNVERIFIED",
+        "repositoryId": 1463255125,
+        "originalRepository": "Software-Blueprint-Innovation-Defense",
+        "observedRepository": "BP-06-Phong-Ve-Bao-Mat",
+        "descriptionVi": "Đánh giá rủi ro bảo mật, bảo vệ dữ liệu, phân quyền, kiểm tra phụ thuộc và đề xuất giải pháp phòng vệ.",
+        "visibilityObserved": "private"
+      },
+      {
+        "id": "BP-07",
+        "vi": "Kiểm soát thực thi",
+        "repository": "BP-07-Kiem-Soat-Thuc-Thi",
+        "disposition": "REUSE_UPGRADE",
+        "group": "03",
+        "roles": [
+          "authenticate",
+          "scope",
+          "dispatch",
+          "replay-protection",
+          "revocation"
+        ],
+        "deliverable": "Bounded signed job grant and dispatch receipt",
+        "owner": "Narrow enforcement service, not an authority issuer or AI specialist",
+        "training": "deterministic security/contract validation; no forced AI training",
+        "targetRepository": "BP-07-Kiem-Soat-Thuc-Thi",
+        "repositoryNameStatus": "RENAMED_OBSERVED_DEPENDENCIES_UNVERIFIED",
+        "repositoryId": 1420556349,
+        "originalRepository": "Software-Blueprint-Execution-Gateway",
+        "observedRepository": "BP-07-Kiem-Soat-Thuc-Thi",
+        "descriptionVi": "Xác thực, kiểm soát phạm vi và phân phối nhiệm vụ thực thi an toàn; ngăn vượt quyền, trùng lặp và phát lại lệnh.",
+        "visibilityObserved": "private"
+      },
+      {
+        "id": "BP-08",
+        "vi": "Nhà máy phần mềm",
+        "repository": "BP-08-Nha-May-Phan-Mem",
+        "disposition": "REUSE_UPGRADE",
+        "group": "03",
+        "roles": [
+          "frontend",
+          "backend",
+          "data",
+          "debug",
+          "integration",
+          "build",
+          "scoped-test",
+          "release-preparation",
+          "recovery"
+        ],
+        "deliverable": "Product repository revision and reproducible artifacts, tests and rollback instructions",
+        "owner": "Independent execution app; code remains in target product repository; no self-approval",
+        "training": "real bounded engineering tasks, held-out fix/build/test evaluation",
+        "targetRepository": "BP-08-Nha-May-Phan-Mem",
+        "repositoryNameStatus": "RENAMED_OBSERVED_DEPENDENCIES_UNVERIFIED",
+        "repositoryId": 1420557540,
+        "originalRepository": "Software-Blueprint-Execution-Worker",
+        "observedRepository": "BP-08-Nha-May-Phan-Mem",
+        "descriptionVi": "Sản xuất phần mềm: lập trình, sửa lỗi, giao diện, máy chủ, dữ liệu, tích hợp, đóng gói và chuẩn bị phát hành.",
+        "visibilityObserved": "private"
+      },
+      {
+        "id": "BP-09A",
+        "vi": "Kiểm định kỹ thuật A",
+        "repository": "BP-09A-Kiem-Dinh-Ky-Thuat",
+        "disposition": "REUSE_UPGRADE",
+        "group": "04",
+        "roles": [
+          "technical-review",
+          "architecture-review",
+          "reproducible-evidence"
+        ],
+        "deliverable": "Source-bound findings and review verdict",
+        "owner": "Independent of reviewed changes or disclose self-review and require independent verification",
+        "training": "technical review corpus, held-out defects and reproducibility",
+        "targetRepository": "BP-09A-Kiem-Dinh-Ky-Thuat",
+        "repositoryNameStatus": "RENAMED_OBSERVED_DEPENDENCIES_UNVERIFIED",
+        "repositoryId": 1445212967,
+        "originalRepository": "Software-Blueprint-Reviewer-A",
+        "observedRepository": "BP-09A-Kiem-Dinh-Ky-Thuat",
+        "descriptionVi": "Kiểm định kỹ thuật, kiến trúc, thuật toán, chất lượng mã nguồn và hiệu năng; cung cấp kết luận có bằng chứng.",
+        "visibilityObserved": "private"
+      },
+      {
+        "id": "BP-09B",
+        "vi": "Kiểm định độc lập B",
+        "repository": "BP-09B-Kiem-Dinh-Doc-Lap",
+        "disposition": "REUSE_UPGRADE",
+        "group": "04",
+        "roles": [
+          "independent-evidence-verification",
+          "product-acceptance-review",
+          "regression",
+          "adversarial-qa"
+        ],
+        "deliverable": "Independent findings and acceptance evidence; not canonical PASS",
+        "owner": "Independent from author and reviewed implementation",
+        "training": "held-out technical/product defects and evidence authenticity",
+        "targetRepository": "BP-09B-Kiem-Dinh-Doc-Lap",
+        "repositoryNameStatus": "RENAMED_OBSERVED_DEPENDENCIES_UNVERIFIED",
+        "repositoryId": 1420557997,
+        "originalRepository": "Software-Blueprint-QA-Worker",
+        "observedRepository": "BP-09B-Kiem-Dinh-Doc-Lap",
+        "descriptionVi": "Kiểm định độc lập chất lượng sản phẩm, bằng chứng, lỗi hồi quy, trải nghiệm người dùng và tiêu chí nghiệm thu.",
+        "visibilityObserved": "private"
+      },
+      {
+        "id": "BP-11",
+        "vi": "Quản trị ứng dụng và Vận hành",
+        "repository": "Application-Management",
+        "disposition": "REUSE_UPGRADE",
+        "group": "06",
+        "roles": [
+          "app-catalog",
+          "scoped-access",
+          "device-management",
+          "management-surface",
+          "live-graph",
+          "operations-feedback"
+        ],
+        "deliverable": "Existing app registry and authenticated management interaction; live projection of Hub",
+        "owner": "App Manager owns management surface; no shadow policy or universal product data",
+        "training": "operational workflows and usability validation",
+        "targetRepository": "Application-Management",
+        "repositoryNameStatus": "ORIGINAL_NAME_RESTORED",
+        "repositoryId": 1347048818,
+        "originalRepository": "Application-Management",
+        "observedRepository": "Application-Management",
+        "descriptionVi": "Quản trị ứng dụng, người dùng, thiết bị, quyền truy cập, trạng thái vận hành và sơ đồ điều phối toàn hệ thống.",
+        "visibilityObserved": "public"
+      },
+      {
+        "id": "BP-12",
+        "vi": "Giám sát và Tối ưu",
+        "repository": "BP-12-Giam-Sat-Toi-Uu",
+        "disposition": "CREATED_EMPTY_DEVELOP_AFTER_POLICY_AND_SEPARATION_REVIEW",
+        "group": "cross-cutting",
+        "roles": [
+          "strategy-drift",
+          "risk-accumulation",
+          "root-cause-dedup",
+          "critical-path",
+          "resource-efficiency",
+          "process-evaluation"
+        ],
+        "deliverable": "Scoped findings, risk assessment, prioritized remediation/replan recommendation",
+        "owner": "Independent assessment app; Hub owns canonical threshold enforcement, task scheduling and closure; no duplicate journal",
+        "training": "real incident cohorts, calibrated scores, false-alert and recurrence evaluation",
+        "targetRepository": "BP-12-Giam-Sat-Toi-Uu",
+        "repositoryNameStatus": "CREATED_EMPTY_NOT_ENROLLED",
+        "originalRepository": null,
+        "observedRepository": "BP-12-Giam-Sat-Toi-Uu",
+        "repositoryId": 1474853180,
+        "descriptionVi": "Giám sát liên tục, phát hiện lệch hướng, tích lũy vấn đề, đánh giá rủi ro theo ngưỡng 30/40 và tối ưu nguồn lực, tiến độ.",
+        "visibilityObserved": "private",
+        "runtimeStatus": "NOT_IMPLEMENTED"
+      }
+    ],
+    "sharedFunctions": {
+      "release": "BP-10 logical specialist: prepare exact release plan, execute approved protected workflow, verify deployment/recovery. BP-08 owns build artifacts only; BP-00 owns canonical gates and authorization records; BP-11 manages observation and user interaction. No new production credentials or independent release authority. Physical split conditional on proven boundary and end-to-end QA.",
+      "knowledge": "each specialist owns its own training and private corpus; Hub records capability evidence only",
+      "design": "BP-04 hosts two distinct capabilities: research produces verified options; design produces implementation-ready specification. BP-05 physical separation conditional on proven independent lifecycle/isolation/load.",
+      "monitoring": "BP-12 evaluates; Hub enforces canonical thresholds/closure using existing evaluator",
+      "gateway": "retain independent narrow trust boundary; not another authority"
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "S00",
+          "vi": "Tiếp nhận",
+          "owner": "BP-00",
+          "dependsOn": [],
+          "output": "canonical scoped request"
+        },
+        {
+          "id": "S01",
+          "vi": "Thẩm định",
+          "owner": "BP-01",
+          "dependsOn": [
+            "S00"
+          ],
+          "output": "evidence-based strategy options; technical/security input on demand from BP-04/BP-06"
+        },
+        {
+          "id": "G-S1",
+          "vi": "Duyệt định hướng",
+          "owner": "HUMAN_PROJECT_AUTHORITY",
+          "dependsOn": [
+            "S01"
+          ],
+          "output": "exact approved strategy"
+        },
+        {
+          "id": "S02",
+          "vi": "Quy hoạch tổng thể",
+          "owner": "BP-01",
+          "dependsOn": [
+            "G-S1"
+          ],
+          "output": "master blueprint, dependency, scale, roadmap, acceptance criteria"
+        },
+        {
+          "id": "G-S2",
+          "vi": "Duyệt quy hoạch",
+          "owner": "HUMAN_PROJECT_AUTHORITY",
+          "dependsOn": [
+            "S02"
+          ],
+          "output": "exact approved plan"
+        },
+        {
+          "id": "S03",
+          "vi": "Điều phối",
+          "owner": "BP-00",
+          "dependsOn": [
+            "G-S2"
+          ],
+          "output": "canonical WorkPackage DAG, capability routing and budgets"
+        },
+        {
+          "id": "S04",
+          "vi": "Nghiên cứu/thiết kế/phòng vệ",
+          "owner": "BP-04+BP-06",
+          "dependsOn": [
+            "S03"
+          ],
+          "output": "only necessary specialist deliverables; parallel where independent"
+        },
+        {
+          "id": "S05",
+          "vi": "Kiểm soát thực thi",
+          "owner": "BP-07",
+          "dependsOn": [
+            "S03"
+          ],
+          "output": "signed scoped dispatch; relevant S04 evidence required when applicable"
+        },
+        {
+          "id": "S06",
+          "vi": "Sản xuất",
+          "owner": "BP-08",
+          "dependsOn": [
+            "S05"
+          ],
+          "output": "exact revision, artifact and applicable S04 evidence before dependent work"
+        },
+        {
+          "id": "S07",
+          "vi": "Kiểm định",
+          "owner": "BP-09A+BP-09B",
+          "dependsOn": [
+            "S06"
+          ],
+          "output": "independent exact-scope findings/evidence; repair at originating stage"
+        },
+        {
+          "id": "S08",
+          "vi": "Chuẩn bị phát hành",
+          "owner": "BP-08+BP-00",
+          "dependsOn": [
+            "S07"
+          ],
+          "output": "artifact, rollback, protected gate eligibility; no new release app by default"
+        },
+        {
+          "id": "G-REL",
+          "vi": "Thẩm quyền phát hành",
+          "owner": "HUMAN_OR_EXISTING_PROTECTED_AUTHORITY",
+          "dependsOn": [
+            "S08"
+          ],
+          "output": "exact authorized release decision"
+        },
+        {
+          "id": "S09",
+          "vi": "Phát hành/nghiệm thu/vận hành",
+          "owner": "PRODUCT_RUNTIME+BP-11",
+          "dependsOn": [
+            "G-REL"
+          ],
+          "output": "observed product runtime and user acceptance; feedback to scoped planning/training"
+        }
+      ],
+      "scaling": "S1/S2 apply to new/material changes only; ordinary authorized work uses current approved plan; specialist stages conditional by risk/dependency, do not bypass mandatory gates",
+      "assurance": {
+        "owner": "BP-12",
+        "observes": "all stages through canonical events",
+        "burdenGreaterThan30": "immediate scoped remediation",
+        "dangerGreaterThan40": "verified root cause closure",
+        "criticalOverride": true,
+        "recordDedup": "canonical rootCauseId",
+        "decision": "Hub enforces and dispatches; reviewer independently verifies closure; no average masking",
+        "ai": "exception only; deterministic first"
+      },
+      "feedback": "return finding to root-cause stage; material strategy change returns to S1/S2 as applicable; unrelated eligible work continues"
+    },
+    "federation": {
+      "transport": "reuse versioned execution protocol/Gateway; each app has independent lifecycle, scope, data, tests and failure mode; no direct arbitrary cross-app writes",
+      "workOrder": [
+        "projectId",
+        "targetRepository",
+        "sourceRevision",
+        "workPackageId",
+        "stageId",
+        "approvedStrategyAndPlanRevision",
+        "policyDigest",
+        "capability",
+        "scope",
+        "dependencyEvidence",
+        "acceptanceCriteria",
+        "resourceBudget",
+        "idempotencyKey"
+      ],
+      "result": [
+        "engineId",
+        "engineRevision",
+        "workPackageId",
+        "targetRevision",
+        "status",
+        "artifactRefs",
+        "evidenceRefs",
+        "findings",
+        "actualResourceUseOrUnknown",
+        "nextAction"
+      ],
+      "graph": {
+        "existingRoute": "/apps/software-blueprint-hub",
+        "owner": "BP-00 canonical projection; BP-11 management UI",
+        "nodeTypes": [
+          "project",
+          "app",
+          "stage",
+          "workPackage",
+          "gate",
+          "incident",
+          "evidence"
+        ],
+        "edgeTypes": [
+          "depends-on",
+          "delegates",
+          "produces",
+          "verifies",
+          "blocks",
+          "feeds-learning"
+        ],
+        "progress": "verified weighted acceptance; risk, health, authority separate",
+        "identity": "canonical IDs remain stable; show Vietnamese names and repo; trace detecting vs causal owner",
+        "actions": "authenticated Hub commands only; no fake runtime"
+      },
+      "independence": "No product serving runtime requires continuous Hub availability; no cross-app data transfer beyond authorized contract; no specialist publishes law or self-certifies."
+    },
+    "rollout": [
+      {
+        "phase": "P0",
+        "work": "Finish lawful 1.5 admission, activation and adoption; no discretionary UI."
+      },
+      {
+        "phase": "P1",
+        "work": "Reconcile six observed repository renames, existing empty BP-01/12 and both restored foundation names. Define versioned specialist contracts and scoped qualification for BP-05/10; no duplicate repository creation."
+      },
+      {
+        "phase": "P2",
+        "work": "Develop BP-01/12 in existing empty repositories; upgrade BP-07/08 for real bounded engineering; develop BP-05 design capability within BP-04 and BP-10 release qualification using existing protected workflows; BP-04/06/09A/09B specialization in parallel within approved scope."
+      },
+      {
+        "phase": "P3",
+        "work": "Federate one real product vertical slice with independent QA, demonstrate fail-closed dispatch, design handoff and release/recovery isolation. Decide physical BP-05/10 split from measured evidence and existing separation criteria; no automatic split."
+      },
+      {
+        "phase": "P4",
+        "work": "Enable existing App Manager Graph management with verified events; expand only after measured evidence."
+      }
+    ],
+    "constraints": [
+      "ZERO-SPEND",
+      "CLOUDFLARE-ONLY",
+      "no shadow canonical registry or ledger",
+      "no physical repo rename or new repo creation from this proposal",
+      "no repeated unchanged QA",
+      "preserve existing authority and exact mandatory gates"
+    ],
+    "logicalDepartmentCoverage": [
+      {
+        "code": "00",
+        "vi": "Điều hành và Hiến pháp",
+        "owner": "BP-00",
+        "placement": "Độc lập"
+      },
+      {
+        "code": "01",
+        "vi": "Thẩm định chiến lược",
+        "owner": "BP-01",
+        "placement": "Repo mới đã tạo, rỗng"
+      },
+      {
+        "code": "02",
+        "vi": "Quy hoạch tổng thể",
+        "owner": "BP-01",
+        "placement": "Chức năng riêng trong cùng bộ máy; S2"
+      },
+      {
+        "code": "03",
+        "vi": "Điều phối sản xuất",
+        "owner": "BP-00",
+        "placement": "Năng lực lõi của Điều hành"
+      },
+      {
+        "code": "04",
+        "vi": "Nghiên cứu công nghệ",
+        "owner": "BP-04",
+        "placement": "Repo chuyên môn"
+      },
+      {
+        "code": "05",
+        "vi": "Thiết kế kiến trúc và UX/UI",
+        "owner": "BP-04",
+        "placement": "Năng lực thiết kế độc lập về nhiệm vụ, đầu ra và đánh giá trong BP-04; thử nghiệm trước khi tách repo."
+      },
+      {
+        "code": "06",
+        "vi": "Phòng vệ và Bảo mật",
+        "owner": "BP-06",
+        "placement": "Repo chuyên môn"
+      },
+      {
+        "code": "07",
+        "vi": "Kiểm soát thực thi",
+        "owner": "BP-07",
+        "placement": "Repo chuyên môn"
+      },
+      {
+        "code": "08",
+        "vi": "Nhà máy phần mềm",
+        "owner": "BP-08",
+        "placement": "Repo chuyên môn"
+      },
+      {
+        "code": "09A",
+        "vi": "Kiểm định kỹ thuật A",
+        "owner": "BP-09A",
+        "placement": "Repo chuyên môn"
+      },
+      {
+        "code": "09B",
+        "vi": "Kiểm định độc lập B",
+        "owner": "BP-09B",
+        "placement": "Repo chuyên môn"
+      },
+      {
+        "code": "10",
+        "vi": "Phát hành và Phục hồi",
+        "owner": "BP-08+BP-00+BP-11",
+        "placement": "Tách vai trò phát hành khỏi sản xuất ngay trong thiết kế quyền hạn; thực thi qua protected workflow hiện có. Ưu tiên đánh giá tách repo sau vertical slice."
+      },
+      {
+        "code": "11",
+        "vi": "Quản trị ứng dụng và Vận hành",
+        "owner": "BP-11",
+        "placement": "Application-Management giữ tên"
+      },
+      {
+        "code": "12",
+        "vi": "Giám sát và Tối ưu",
+        "owner": "BP-12",
+        "placement": "Repo mới đã tạo, rỗng"
+      },
+      {
+        "code": "13",
+        "vi": "Tri thức và Huấn luyện",
+        "owner": "ALL_SPECIALISTS+BP-00",
+        "placement": "Huấn luyện phân tán; Hub chỉ nhận bằng chứng năng lực và tri thức được duyệt"
+      }
+    ],
+    "futureSeparationCandidates": [
+      {
+        "code": "05",
+        "repository": "BP-05-Thiet-Ke-Kien-Truc",
+        "reason": "Thiết kế kiến trúc và UX/UI có vòng đời, đầu ra và đánh giá độc lập nếu chứng minh nhu cầu.",
+        "status": "DEFER_PHYSICAL_SPLIT_DEVELOP_CAPABILITY_FIRST"
+      },
+      {
+        "code": "10",
+        "repository": "BP-10-Phat-Hanh-Phuc-Hoi",
+        "reason": "Có thể cần cách ly quyền phát hành, kiểm soát artifact, rollback và phục hồi khỏi người sản xuất.",
+        "status": "PRIORITY_QUALIFICATION_NOT_CREATED"
+      }
+    ],
+    "separationAssessment": {
+      "status": "SOURCE_REVIEW_COMPLETE_RUNTIME_QUALIFICATION_PENDING",
+      "decision": "Maintain 10 observed repositories and 15 logical departments. No new physical repository on current evidence. Prioritize BP-10 isolation qualification; BP-05 capability within BP-04. This is executor source review, not independent review or runtime acceptance.",
+      "criteriaSource": {
+        "path": "control/execution-department-ownership.v1.json",
+        "revision": "7a21b33f49f8c9a5346d0924c8627dbec4a70138",
+        "criteria": [
+          "independent lifecycle with proven contract",
+          "privilege isolation with threat model and least privilege",
+          "sustained load measured against approved SLO"
+        ],
+        "preSplit": [
+          "bounded real end-to-end execution with independent QA",
+          "versioned API, signed grants, idempotency, retry budget and evidence ownership",
+          "contract and failure tests",
+          "verified rollback",
+          "separate production authority"
+        ]
+      },
+      "design": {
+        "code": "05",
+        "repositoryCandidate": "BP-05-Thiet-Ke-Kien-Truc",
+        "decision": "DEFER_REPOSITORY_SPLIT",
+        "currentHost": "BP-04-Nghien-Cuu-Thiet-Ke",
+        "observed": [
+          {
+            "repo": "BP-04-Nghien-Cuu-Thiet-Ke",
+            "revision": "15f449241091786d384318f8b3c97a3888cf412d",
+            "finding": "main README only"
+          },
+          {
+            "repo": "BP-04-Nghien-Cuu-Thiet-Ke",
+            "revision": "8667fb0198cc43906f59576e30a57848beb01ac7",
+            "path": "research.mjs",
+            "finding": "bounded RFC8259 experiment; not general UX or architecture design capability"
+          }
+        ],
+        "boundary": {
+          "research": "source rights, technology options, reproducible comparison, feasibility; not final design or implementation",
+          "design": "architecture alternatives, data/API contracts, component and UX specification, accessibility/acceptance, prototype where applicable; not strategic approval, source implementation or own independent certification",
+          "strategy": "BP-01 owns S1/S2 proposals, not detailed production design",
+          "approval": "existing project authority approves material architecture decisions; BP-00 records canonical ADR; product repository owns implementation"
+        },
+        "inputs": [
+          "approved strategy/plan revision",
+          "requirements and constraints",
+          "research evidence",
+          "security findings"
+        ],
+        "outputs": [
+          "versioned design proposal",
+          "architecture decision candidate",
+          "data/API/interface contracts",
+          "acceptance and accessibility criteria",
+          "implementation dependencies and non-goals"
+        ],
+        "qualification": {
+          "slice": "One approved real product change, compare research-to-design handoff with combined baseline, then implement through BP-08 and independently verify design usability/technical correctness.",
+          "measure": [
+            "design acceptance first pass",
+            "missing requirements discovered during implementation",
+            "handoff rework",
+            "time and token use if measured",
+            "evidence trace completeness"
+          ],
+          "splitOnlyIf": "At least one existing separation criterion verified and all pre-split requirements met; independent technical/product evaluation of outputs does not itself require a separate repository."
+        }
+      },
+      "release": {
+        "code": "10",
+        "repositoryCandidate": "BP-10-Phat-Hanh-Phuc-Hoi",
+        "decision": "PRIORITY_QUALIFICATION_NO_REPOSITORY_YET",
+        "observed": [
+          {
+            "repo": "BP-08-Nha-May-Phan-Mem",
+            "revision": "6de12d9efb36052fd039e869797540d0f182bd66",
+            "path": "src/worker.mjs",
+            "finding": "inspect-scoped only, no repository writes, arbitrary commands or deploy"
+          },
+          {
+            "repo": "Software-Blueprint-Hub",
+            "revision": "b6699207612ea836c14dd4a9c1ea59549f7de2bb",
+            "path": "packages/application/src/release-orchestration.ts",
+            "finding": "canonical promotion planning, not authority or deployment"
+          },
+          {
+            "repo": "Application-Management",
+            "revision": "e97df96427cbc03ba5a62cf03cd6cc214340cf90",
+            "path": ".github/workflows/deploy-application-management-production.yml",
+            "finding": "existing protected Cloudflare workflow, exact SHA and confirmation, rollback evidence, production environment secrets"
+          },
+          {
+            "repo": "Application-Management",
+            "revision": "e97df96427cbc03ba5a62cf03cd6cc214340cf90",
+            "path": "app/deploy-ops.server.ts",
+            "finding": "legacy Vercel/Neon paths; do not extend or re-enable under Cloudflare-only"
+          }
+        ],
+        "boundary": {
+          "BP08": "build, tests, artifact digest and rollback preparation; no production credential",
+          "BP10": "release readiness, exact artifact verification, authorized workflow invocation, post-release readback, rollback plan and bounded recovery; no self-issued grant or independent gate PASS",
+          "BP00": "canonical release records and policy/gate/authority verification, no duplicate release ledger",
+          "BP11": "management/observability and operator interaction, no separate authority",
+          "BP09": "independent verification",
+          "human": "existing exact-revision publication authority remains separate; recovery action must be within valid authorized scope"
+        },
+        "inputs": [
+          "immutable artifact/source digest",
+          "independent verification evidence",
+          "current exact scoped release authorization",
+          "rollback target and migration safety"
+        ],
+        "outputs": [
+          "release manifest",
+          "protected workflow receipt",
+          "observed deployment revision/health",
+          "rollback/readback evidence and incident link"
+        ],
+        "qualification": {
+          "slice": "One real product uses existing Cloudflare protected release workflow; test release eligibility and rollback in authorized isolated environment; actual production only on separate authority.",
+          "failureCases": [
+            "wrong revision",
+            "expired/revoked grant",
+            "untrusted artifact",
+            "duplicate dispatch",
+            "failed deployment",
+            "unsafe migration/rollback",
+            "missing readback"
+          ],
+          "measure": [
+            "release lead time",
+            "change failure rate",
+            "recovery time",
+            "manual interventions",
+            "duplicate records",
+            "actual permission scope"
+          ],
+          "splitOnlyIf": "Prove least-privilege separation from engineering with independent lifecycle or isolation need not already satisfied by protected product workflow; all pre-split requirements satisfied. Do not copy Cloudflare credentials or centralize a superadmin."
+        }
+      },
+      "overlapRules": [
+        "BP-01 sets strategic options and master plan; BP-05 detailed design; BP-04 research evidence.",
+        "BP-08 produces; BP-09A/B verify independently; BP-10 executes only separately authorized release/recovery; BP-00 owns canonical gates.",
+        "BP-12 assesses process risk and drift; no routine code changes or independent gate PASS. BP-00 enforces thresholds and dispatches remediation; BP-10 handles operational release/recovery tasks, not portfolio supervision.",
+        "BP-07 authenticates bounded commands; no grant of new authority.",
+        "BP-13 training remains local per specialist; approved evidence shared through Hub, not duplicate global private corpus."
+      ],
+      "next": "After valid 1.5 admission, develop real engineering capability and use one product vertical slice to qualify BP-05/10. No discretionary UI, new repo, credentials or runtime changes now."
+    },
+    "specialistDevelopment": {
+      "status": "PROPOSED_DEVELOPMENT_PLAN_NOT_RUNTIME_ENROLLMENT",
+      "intent": "Develop each existing repository into a professional independent specialist, following the A/B local-qualification then Hub-integration model; independent development is not manual runtime orchestration.",
+      "developmentWorkspace": {
+        "recommendation": "Keep current Hub, A/B and Application-Management projects. Optionally create six specialist ChatGPT development projects for BP-01, BP-04, BP-06, BP-07, BP-08, BP-12, with separate A/B threads inside their existing project. No new GitHub repositories, no mandatory per-repo chat or scheduled automation. Project is a development workspace, not a runtime worker or authority. Hub routes routine operation once integrated.",
+        "ownership": "Each development session writes only to its assigned repository and authorized branch. Shared contract changes go through Hub; consuming repositories pin approved version. One canonical cross-project WorkPackage and Hub ledger; local evidence remains in owning repository."
+      },
+      "lifecycle": [
+        {
+          "id": "D0",
+          "vi": "Đối chiếu nền tảng",
+          "acceptance": "Actual exact source, applicable active policy, scope, capability gaps and retained evidence."
+        },
+        {
+          "id": "D1",
+          "vi": "Chuẩn chuyên môn",
+          "acceptance": "Versioned domain capability map, inputs, outputs, scope, failure modes, acceptance and risk-specific rubric; no duplicate Hub authority."
+        },
+        {
+          "id": "D2",
+          "vi": "Xây dựng năng lực",
+          "acceptance": "Working deterministic modules where possible, bounded AI adapters only where justified; real executable code and focused tests."
+        },
+        {
+          "id": "D3",
+          "vi": "Huấn luyện và đánh giá",
+          "acceptance": "Authorized cases, provenance, train/retrieval vs holdout split, independently checked labels, regression and calibration; no model-weight training assertion without evidence."
+        },
+        {
+          "id": "D4",
+          "vi": "Nghiệm thu cục bộ",
+          "acceptance": "Exact revision, native applicable QA, failure controls, metrics with denominators and evidence; unknown marked UNVERIFIED. Local acceptance not canonical gate PASS."
+        },
+        {
+          "id": "D5",
+          "vi": "Bàn giao tích hợp",
+          "acceptance": "Versioned contract, exact source/artifact digest, capability manifest, verification evidence, dependency/permission limits and known gaps recorded at Hub #159 once; no duplicate ledger."
+        },
+        {
+          "id": "D6",
+          "vi": "Kiểm chứng phối hợp",
+          "acceptance": "Hub authorizes scoped real vertical slice; actual identities, durable journal, independent verification, valid current policy and scoped readback; test integration delta only."
+        },
+        {
+          "id": "D7",
+          "vi": "Cải tiến liên tục",
+          "acceptance": "Consume verified operational failures/feedback, root-cause dedupe, update owning capability/casebook, reevaluate affected holdout and compare before/after; no unchanged repeated QA."
+        }
+      ],
+      "tracks": [
+        {
+          "id": "BP-00",
+          "developmentProject": "Blueprint OS — Điều hành hệ thống",
+          "baseline": "Existing Hub canonical WorkPackage/workflow/governance/release/graph services; 1.5 not ACTIVE.",
+          "modules": [
+            "policy and adoption",
+            "dependency DAG and critical path",
+            "capability routing and one writer",
+            "authority and bounded dispatch",
+            "canonical evidence and graph projection"
+          ],
+          "learningPlan": "Evaluate real scheduling and handoff cases, not a second universal AI specialist.",
+          "qualificationMetrics": [
+            "accepted outcome lead time",
+            "duplicate dispatch count",
+            "wait/rework time",
+            "token per accepted outcome when measured",
+            "verified authority and evidence trace"
+          ],
+          "firstPilot": "Integrate one specialist via existing D1/Cloudflare contracts.",
+          "completionBoundary": "Canonical 1.5 lawful admission and real integration; do not self-certify."
+        },
+        {
+          "id": "BP-01",
+          "developmentProject": "BP-01 — Thẩm định và Quy hoạch",
+          "baseline": "Existing private repository empty as last verified.",
+          "modules": [
+            "problem/goal appraisal",
+            "reuse/no-build and alternative comparison",
+            "feasibility and B/E sizing",
+            "cost/time/risk estimates with uncertainty",
+            "S1 strategy proposal",
+            "S2 master blueprint/roadmap"
+          ],
+          "learningPlan": "Use authorized historical project cases; separate independent holdout; compare recommendations against actual accepted goals and delivery outcomes.",
+          "qualificationMetrics": [
+            "requirement coverage",
+            "evidence traceability",
+            "forecast error vs observed outcome",
+            "decision rework",
+            "unjustified scope expansion"
+          ],
+          "firstPilot": "Appraise one new/material project change and deliver S1/S2 proposals without approving them.",
+          "completionBoundary": "Local evidence plus approved project authority decision at Hub; no automatic strategy approval."
+        },
+        {
+          "id": "BP-04",
+          "developmentProject": "BP-04 — Nghiên cứu và Thiết kế",
+          "baseline": "Main README; candidate bounded RFC8259 experiment, not broad design capability.",
+          "modules": [
+            "source discovery and rights",
+            "reproducible experiments/benchmark",
+            "algorithm and technology alternatives",
+            "architecture/data/API design",
+            "UX/UI and accessibility specification",
+            "design handoff"
+          ],
+          "learningPlan": "Authorized source/reference experiments and real design tasks; keep research and BP-05 design evaluation separate; holdout reproduction and design implementation cases.",
+          "qualificationMetrics": [
+            "source provenance coverage",
+            "experiment reproduction",
+            "design acceptance first pass",
+            "implementation rework",
+            "accessibility/usability evidence"
+          ],
+          "firstPilot": "Produce research evidence and implementation-ready specification for one product change.",
+          "completionBoundary": "Independent technical/design evaluation; no copying proprietary source or approving own architecture."
+        },
+        {
+          "id": "BP-06",
+          "developmentProject": "BP-06 — Phòng vệ và Bảo mật",
+          "baseline": "Prior candidate bounded authorized metadata analysis; broader defensive capability unverified.",
+          "modules": [
+            "threat modeling",
+            "least privilege and data protection",
+            "dependency and supply-chain review",
+            "safe defensive tests",
+            "privacy and exposure analysis",
+            "remediation verification support"
+          ],
+          "learningPlan": "Authorized fixtures and real sanitized incidents only; known positive/negative holdouts, severity calibration and verified mitigations.",
+          "qualificationMetrics": [
+            "precision/recall with labeled sample counts",
+            "critical miss rate",
+            "false-alert burden",
+            "verified remediation recurrence"
+          ],
+          "firstPilot": "Threat-model one actual scoped integration and validate defensive findings.",
+          "completionBoundary": "No unauthorized exploitation, credentials, production mutation or self-certified security PASS."
+        },
+        {
+          "id": "BP-07",
+          "developmentProject": "BP-07 — Kiểm soát thực thi",
+          "baseline": "Existing inspect-scoped signed gateway, no general mutation authority.",
+          "modules": [
+            "versioned grant validation",
+            "least privilege capability dispatch",
+            "replay/expiry/revocation",
+            "idempotency and retry/backoff",
+            "scope isolation and audit receipts",
+            "fail-closed integration"
+          ],
+          "learningPlan": "Deterministic contract, negative/adversarial and failure-mode tests; do not force LLM or fine-tuning into security decision path.",
+          "qualificationMetrics": [
+            "unauthorized request accepted (target zero in test corpus)",
+            "valid dispatch correctness",
+            "duplicate execution",
+            "revocation/stale-scope rejection",
+            "latency and resource use"
+          ],
+          "firstPilot": "Dispatch one authorized bounded Worker operation and reject invalid variants.",
+          "completionBoundary": "Verified trust boundary and durable readback; no self-issued authority or arbitrary shell."
+        },
+        {
+          "id": "BP-08",
+          "developmentProject": "BP-08 — Nhà máy phần mềm",
+          "baseline": "Existing Worker main inspect-only; real code mutation/build capability not admitted.",
+          "modules": [
+            "bounded task execution",
+            "frontend/backend/data engineering",
+            "root-cause debug",
+            "target-repo scoped patch",
+            "build and focused regression",
+            "artifact and rollback preparation",
+            "recovery within grant"
+          ],
+          "learningPlan": "Real authorized coding cases, reproducible defect/fix pairs, unseen task evaluation; preserve product repo source and no private data leakage. Choose execution environment by actual capability; Cloudflare only for runtime hosting, do not claim Workers can run arbitrary native builds.",
+          "qualificationMetrics": [
+            "first-pass accepted fix",
+            "regressions escaped",
+            "task completion time",
+            "token per accepted change",
+            "out-of-scope writes (target zero in test corpus)"
+          ],
+          "firstPilot": "Implement one bounded real product change with actual tests/artifact, A/B verification.",
+          "completionBoundary": "No general remote shell, arbitrary credentials, self-review-as-independent or Production release."
+        },
+        {
+          "id": "BP-09A",
+          "developmentProject": "Reviewer A/B — Kiểm định kỹ thuật (luồng A)",
+          "baseline": "Owner-native A/B combined local 284 scoped evidence and Hub integration handoff 7227191065; not runtime independent admission.",
+          "modules": [
+            "technical review",
+            "architecture/data/security/performance",
+            "reproduce defects",
+            "test evidence provenance",
+            "root cause and scoped repair advice"
+          ],
+          "learningPlan": "Verified defect casebook and independent unseen cases; separate authored code from independent verification.",
+          "qualificationMetrics": [
+            "technical precision/recall with sample counts",
+            "reproduction success",
+            "critical misses",
+            "review latency",
+            "finding repair acceptance"
+          ],
+          "firstPilot": "Reuse existing actual A/B pilot plan after authenticated Hub integration.",
+          "completionBoundary": "Preserve valid 284 evidence; do not rerun without impact, no fake independence."
+        },
+        {
+          "id": "BP-09B",
+          "developmentProject": "Reviewer A/B — Kiểm định độc lập (luồng B)",
+          "baseline": "Same A/B handoff; actual independent runtime identities/journal remain unverified.",
+          "modules": [
+            "challenge technical findings",
+            "independent source/evidence",
+            "user journeys and acceptance",
+            "regression and adversarial QA",
+            "verified learning intake"
+          ],
+          "learningPlan": "Holdout independent of A verdict, real user evidence where applicable, privacy-safe verified cases, no unadmitted training.",
+          "qualificationMetrics": [
+            "independent finding precision/recall",
+            "false PASS count in corpus",
+            "user-journey acceptance",
+            "evidence authenticity",
+            "escaped regressions"
+          ],
+          "firstPilot": "Same bounded real A/B pilot; independent review and provenance.",
+          "completionBoundary": "Advisory distinct from signed canonical reviewer gate; no role impersonation."
+        },
+        {
+          "id": "BP-11",
+          "developmentProject": "Application-Management — Quản trị ứng dụng",
+          "baseline": "Existing application registry, device/access management and protected deployment; Hub integration incomplete.",
+          "modules": [
+            "registry and scoped access",
+            "operational controls",
+            "authenticated Hub projection",
+            "verified status/readback",
+            "user acceptance and telemetry",
+            "recovery interaction"
+          ],
+          "learningPlan": "Real management journeys, permissions and device cases; user evidence separate from automation.",
+          "qualificationMetrics": [
+            "task success",
+            "permission violations",
+            "stale/false state",
+            "readback convergence",
+            "interaction latency"
+          ],
+          "firstPilot": "Expose one approved Hub workflow projection after lawful policy adoption.",
+          "completionBoundary": "No discretionary UI before ACTIVE; no shadow registry, authority, duplicate data store or domain change."
+        },
+        {
+          "id": "BP-12",
+          "developmentProject": "BP-12 — Giám sát và Tối ưu",
+          "baseline": "Existing private repository empty as last verified; Hub advisory evaluator risk21 available, not live enforcement.",
+          "modules": [
+            "event intake and root-cause dedup",
+            "strategy/process drift",
+            "burden >30 immediate scoped remediation",
+            "danger >40 verified root-cause closure",
+            "critical overrides",
+            "critical path and efficiency",
+            "feedback and calibrated risk"
+          ],
+          "learningPlan": "Use authorized incident cohorts, independently labeled severity and heldout time windows; compare alerts and recurrence; no risk score as probability.",
+          "qualificationMetrics": [
+            "false/missed alerts by severity",
+            "time to verified remediation",
+            "repeat root causes",
+            "flow efficiency",
+            "threshold/latch correctness",
+            "unknown/stale rate"
+          ],
+          "firstPilot": "Observe one real product vertical slice, demonstrate exact threshold boundaries and evidence-linked closure through Hub.",
+          "completionBoundary": "BP-12 assesses; Hub canonical enforcement/dispatch; A/B verify; no duplicate journal or autonomous scope expansion."
+        }
+      ],
+      "qualification": {
+        "commonEvidence": [
+          "repository ID and exact source SHA",
+          "actual capability manifest and versioned API",
+          "accepted scope/non-goals and dependency contract",
+          "native scoped tests and negative cases",
+          "independent evaluation with samples/limitations",
+          "private casebook provenance and heldout split when applicable",
+          "resource metrics if available",
+          "artifact/evidence references",
+          "rollback/failure controls",
+          "remaining integration prerequisites"
+        ],
+        "scoring": "No invented percentage or universal test count. Each specialist selects domain-specific acceptance thresholds before evaluation with justified sample coverage; separate capability completeness, local verification, integration, and operational health. Mandatory security/authority/release gates cannot be averaged away.",
+        "handoff": "One source-bound handoff to canonical Hub #159/WorkPackage, then automatic coordination only when actual runtime is admitted. No manual cross-chat relay required for production.",
+        "constraints": [
+          "policy-first: plan now, develop according to approved sequence after lawful 1.5 activation/adoption",
+          "reuse existing branches/tests and contracts; only delta QA",
+          "no new GitHub repo, no new provider, ZERO-SPEND",
+          "no UI before ACTIVE",
+          "private data stays in owning specialist/product",
+          "no fake model training, no fake independence, no self-issued authority"
+        ]
+      }
+    }
+  }
+}
