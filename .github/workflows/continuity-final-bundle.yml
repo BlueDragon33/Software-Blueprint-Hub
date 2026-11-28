@@ -1,4 +1,4 @@
-name: Continuity final main Worker bundle (isolated)
+name: Continuity Worker retention diagnosis (isolated)
 on:
   push:
     branches: [candidate/continuity-final-bundle-20261128]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: f2818e628bedcfc680bda84fcdbd7b03f4b9118d
+          ref: 3d939c644e71aa83483e6c9e0025957c60f73c30
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -22,12 +22,12 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Retain exact isolated Worker build, no smoke or deploy
+      - name: Reproduce retention failure on lint repair candidate
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = f2818e628bedcfc680bda84fcdbd7b03f4b9118d
-          test "$(git rev-parse HEAD^{tree})" = f8df6349aa906cb4cdfa4a030ba21de9ff3b405f
+          test "$(git rev-parse HEAD)" = 3d939c644e71aa83483e6c9e0025957c60f73c30
+          test "$(git rev-parse HEAD^{tree})" = 339eb70cd35aece86a6098d339966b12ca4dc7f2
           test "$(git hash-object experiments/d1-publication/retain-worker-bundle.sh)" = 75ca152af7df8c1901b8e6605983b622b2b3e3b1
           python3 - <<'PY'
           import os
@@ -35,41 +35,24 @@ jobs:
           p=Path("experiments/d1-publication/retain-worker-bundle.sh").read_bytes()
           old=b"export EXPECTED_CANDIDATE_REVISION=0c2243342f0bb787fd93d3351c1a1a1d7f30e4f0"
           assert p.count(old)==1
-          Path(os.environ["RUNNER_TEMP"],"retain-exact.sh").write_bytes(p.replace(old,b"export EXPECTED_CANDIDATE_REVISION=f2818e628bedcfc680bda84fcdbd7b03f4b9118d"))
+          Path(os.environ["RUNNER_TEMP"],"retain-exact.sh").write_bytes(p.replace(old,b"export EXPECTED_CANDIDATE_REVISION=3d939c644e71aa83483e6c9e0025957c60f73c30"))
           PY
           bash "$RUNNER_TEMP/retain-exact.sh" "$PWD"
-      - name: Verify isolated binding and create byte manifest
+      - name: Diagnose exact post-build working tree
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json,hashlib,os
-          from pathlib import Path
-          root=Path("apps/web/dist")
-          cfg=json.loads((root/"server/wrangler.json").read_text())
-          assert cfg["name"]=="software-blueprint-hub" and cfg["workers_dev"] is False and cfg["preview_urls"] is False and not cfg.get("account_id")
-          assert len(cfg["d1_databases"])==1 and cfg["d1_databases"][0]["database_id"]=="00000000-0000-0000-0000-000000000003"
-          assert cfg["d1_databases"][0]["binding"]=="BLUEPRINT_CANONICAL_DB" and not cfg["d1_databases"][0].get("remote")
-          assert cfg["vars"]=={"BLUEPRINT_PERSISTENCE_PROVIDER":"d1"}
-          files=[]
-          for p in sorted(root.rglob("*")):
-              assert not p.is_symlink()
-              if p.is_file():
-                  assert p.name not in (".env",".dev.vars") and not p.name.startswith((".env.",".dev.vars."))
-                  files.append({"path":str(p.relative_to(root)),"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()})
-          manifest={"head":"f2818e628bedcfc680bda84fcdbd7b03f4b9118d","tree":"f8df6349aa906cb4cdfa4a030ba21de9ff3b405f","status":"ISOLATED_BUILD_ONLY_NOT_ADMITTED","files":files}
-          dest=Path(os.environ["RUNNER_TEMP"],"continuity-release")
-          dest.mkdir()
-          raw=json.dumps(manifest,indent=2,sort_keys=True).encode()
-          (dest/"worker-manifest.json").write_bytes(raw)
-          print("EXACT_RELEASE_BUNDLE_MANIFEST",hashlib.sha256(raw).hexdigest(),"files",len(files),"bytes",sum(x["bytes"] for x in files))
-          PY
-          tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner -C apps/web/dist -cf - . | gzip -n > "$RUNNER_TEMP/continuity-release/worker-isolated.tar.gz"
-          sha256sum "$RUNNER_TEMP/continuity-release/worker-isolated.tar.gz"
-          echo "NO_REMOTE_CONFIG_OR_DEPLOYMENT"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: isolated-worker-f2818e628bedcfc680bda84fcdbd7b03f4b9118d
-          path: ${{ runner.temp }}/continuity-release/
-          retention-days: 7
-          if-no-files-found: error
+          echo "POST_BUILD_STATUS_BEGIN"
+          git status --porcelain=v1 --untracked-files=all
+          echo "POST_BUILD_STATUS_END"
+          git diff --stat
+          git diff --cached --stat
+          if test -f apps/web/.wrangler/deploy/config.json; then
+            node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync("apps/web/.wrangler/deploy/config.json","utf8"));console.log("GENERATED_REDIRECT_KEYS",Object.keys(d));console.log("GENERATED_REDIRECT_CONFIG_PATH",d.configPath)'
+          fi
+      - name: Focused lint on exactly three repaired files
+        if: always()
+        run: |
+          pnpm exec eslint experiments/d1-publication/d1-domain-store.test.mjs experiments/d1-publication/d1-workerd-gate.test.mjs experiments/d1-publication/vite.worker.config.mts
+          echo "FOCUSED_LINT_3_PATHS_PASS"
