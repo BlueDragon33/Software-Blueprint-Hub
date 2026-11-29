@@ -254,6 +254,6 @@ describe("GitHub explicit client identity and bounded rejection diagnostics",()=
  it.each([{headers:{"x-ratelimit-remaining":"0"},reason:"rate-limit"},{headers:{"retry-after":"60"},reason:"rate-limit"},{headers:{},reason:"provider-rejected"}])("reports bounded 403 category $reason without exposing provider content",async({headers,reason})=>{
   const http:typeof fetch=async()=>new Response("private-provider-body",{status:403,headers:new Headers(headers as Record<string,string>)});
   const verifier=new GitHubConstitutionPublicationVerifier({http,runtimeRevision:SHA,runtimePolicyVersion:"1.3.0",token:"test-session"});
-  await expect(verifier.prepare(SHA,RUN)).rejects.toThrow(new Error(`Trusted GitHub evidence unavailable (403) [run; ${reason}]`));
+  await expect(verifier.prepare(SHA,RUN)).rejects.toThrow(new TypeError(`Trusted GitHub evidence unavailable (403) [run; ${reason}]`));
  });
 });
