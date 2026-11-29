@@ -230,3 +230,30 @@ describe("native default fetch receiver",()=>{
   }finally{vi.unstubAllGlobals();}
  });
 });
+
+
+describe("GitHub explicit client identity and bounded rejection diagnostics",()=>{
+ it("supplies the documented User-Agent to every GitHub API request, including the archive hop",async()=>{
+  const original=fixture(undefined,undefined,true);
+  const storage="https://productionresultstest.blob.core.windows.net/evidence.zip";
+  const calls:string[]=[];
+  const http:typeof fetch=async(input,init)=>{
+   const url=String(input), headers=new Headers(init?.headers);calls.push(url);
+   if(url.startsWith("https://api.github.com/")&&headers.get("User-Agent")!=="Software-Blueprint-Hub/constitution-publication")return new Response(null,{status:403});
+   if(!url.startsWith("https://api.github.com/"))expect(headers.get("Authorization")).toBeNull();
+   if(url.endsWith("/artifacts/1/zip"))return new Response(null,{status:302,headers:{location:storage}});
+   if(url===storage)return new Response(original.archive.bytes);
+   return original.http(input,init);
+  };
+  const verifier=new GitHubConstitutionPublicationVerifier({http,runtimeRevision:ACTIVE,runtimePolicyVersion:"1.4.0",token:"test-session"});
+  const proof=await verifier.prepare(SHA,RUN);
+  expect(await verifier.verify(proof.attestation)).toBe(true);
+  expect(calls.some(url=>url.endsWith("/artifacts/1/zip"))).toBe(true);
+  expect(calls.some(url=>url.endsWith("/git/ref/heads/main"))).toBe(true);
+ });
+ it.each([{headers:{"x-ratelimit-remaining":"0"},reason:"rate-limit"},{headers:{"retry-after":"60"},reason:"rate-limit"},{headers:{},reason:"provider-rejected"}])("reports bounded 403 category $reason without exposing provider content",async({headers,reason})=>{
+  const http:typeof fetch=async()=>new Response("private-provider-body",{status:403,headers:new Headers(headers as Record<string,string>)});
+  const verifier=new GitHubConstitutionPublicationVerifier({http,runtimeRevision:SHA,runtimePolicyVersion:"1.3.0",token:"test-session"});
+  await expect(verifier.prepare(SHA,RUN)).rejects.toThrow(new Error(`Trusted GitHub evidence unavailable (403) [run; ${reason}]`));
+ });
+});
