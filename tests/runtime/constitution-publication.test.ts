@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { readNavigationBaseline } from "../../scripts/check-constitution-1.4-candidate.mjs";
 import { buildConstitutionCandidate } from "../../scripts/check-constitution-1.3-candidate.mjs";
@@ -201,5 +201,32 @@ describe("Cloudflare Workers publication fetch compatibility",()=>{
   };
   await expect(new GitHubConstitutionPublicationVerifier({http,runtimeRevision:SHA,runtimePolicyVersion:"1.3.0",token:"test-session"}).prepare(SHA,RUN)).rejects.toThrow(/Untrusted artifact redirect/);
   expect(requested).not.toContain(destination);
+ });
+});
+
+describe("native default fetch receiver",()=>{
+ it("preserves the global receiver throughout actual default-transport prepare and verify",async()=>{
+  const original=fixture(undefined,undefined,true);
+  const calls:string[]=[];
+  const storage="https://productionresultstest.blob.core.windows.net/evidence.zip";
+  // A normal function (not an arrow) models the Workers receiver restriction.
+  const nativeFetch:typeof fetch=async function(this:unknown,input,init){
+   if(this!==globalThis)throw new TypeError("Illegal invocation: incorrect fetch receiver");
+   const url=String(input);calls.push(url);
+   expect(init?.redirect).toBe("manual");
+   if(!url.startsWith("https://api.github.com/"))expect(new Headers(init?.headers).get("Authorization")).toBeNull();
+   if(url.endsWith("/artifacts/1/zip"))return new Response(null,{status:302,headers:{location:storage}});
+   if(url===storage)return new Response(original.archive.bytes);
+   return original.http(input,init);
+  };
+  vi.stubGlobal("fetch",nativeFetch);
+  try{
+   const inactive=new GitHubConstitutionPublicationVerifier({runtimeRevision:SHA,runtimePolicyVersion:"1.3.0",token:"test-session"});
+   const proof=await inactive.prepare(SHA,RUN);
+   expect(proof.attestation.policyVersion).toBe("1.4.0");
+   const active=new GitHubConstitutionPublicationVerifier({runtimeRevision:ACTIVE,runtimePolicyVersion:"1.4.0",token:"test-session"});
+   expect(await active.verify(proof.attestation)).toBe(true);
+   expect(calls).toContain(storage);
+  }finally{vi.unstubAllGlobals();}
  });
 });

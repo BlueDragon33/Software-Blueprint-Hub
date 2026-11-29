@@ -24,7 +24,8 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
   readonly id = "github:canonical-constitution-publication-readback:v1";
   private readonly http: typeof fetch;
   constructor(private readonly options: { http?: typeof fetch; runtimeRevision?: string; runtimePolicyVersion: string; token?: string; tokenProvider?: () => Promise<string | null> }) {
-    this.http = options.http ?? fetch;
+    // Native Workers fetch requires the global receiver, not the verifier instance.
+    this.http = options.http ?? ((input, init) => globalThis.fetch(input, init));
   }
   // Workers supports manual, not error. Only successful responses pass the existing status guards;
   // the sole accepted redirect is the explicitly validated artifact download below.
