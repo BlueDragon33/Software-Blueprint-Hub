@@ -26,9 +26,11 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
   constructor(private readonly options: { http?: typeof fetch; runtimeRevision?: string; runtimePolicyVersion: string; token?: string; tokenProvider?: () => Promise<string | null> }) {
     this.http = options.http ?? fetch;
   }
+  // Workers supports manual, not error. Only successful responses pass the existing status guards;
+  // the sole accepted redirect is the explicitly validated artifact download below.
   private async request(url: string): Promise<Response> {
     const token = this.options.token ?? await this.options.tokenProvider?.();
-    const response = await this.http(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
+    const response = await this.http(url, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000),
       headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
         ...(token ? { Authorization: "Bearer " + token } : {}) } });
     if (!response.ok) throw new TypeError("Trusted GitHub evidence unavailable (" + response.status + ")");
@@ -40,7 +42,7 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
   private async raw(revision: string, path: string): Promise<string> {
     // Authorization is never sent to raw.githubusercontent.com.
     const response = await this.http(`https://raw.githubusercontent.com/${repository}/${revision}/${path}`,
-      { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000) });
+      { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new TypeError("Canonical GitHub source unavailable");
     const bytes = await response.text();
     if (bytes.length > 2_000_000) throw new TypeError("Constitution source exceeds bounded size");
@@ -57,8 +59,8 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
     let response = initial;
     if (initial.status === 302) {
       const url = new URL(initial.headers.get("location") ?? "");
-      if (url.protocol !== "https:" || !(/^productionresults[a-z0-9]*\.blob\.core\.windows\.net$/.test(url.hostname) || url.hostname.endsWith(".githubusercontent.com"))) throw new TypeError("Untrusted artifact redirect");
-      response = await this.http(url, { redirect: "error", signal: AbortSignal.timeout(30000) }); // No bearer token crosses origin.
+      if (url.protocol !== "https:" || url.port !== "" || url.username !== "" || url.password !== "" || !(/^productionresults[a-z0-9]*\.blob\.core\.windows\.net$/.test(url.hostname) || url.hostname.endsWith(".githubusercontent.com"))) throw new TypeError("Untrusted artifact redirect");
+      response = await this.http(url, { redirect: "manual", signal: AbortSignal.timeout(30000) }); // No bearer token crosses origin.
     }
     if (!response.ok) throw new TypeError("Authenticated GitHub artifact read unavailable");
     const chunks: Uint8Array[] = []; let length = 0;

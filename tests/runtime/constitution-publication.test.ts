@@ -150,3 +150,56 @@ describe("selected 1.4-to-1.5 successor verification (synthetic provider fixture
   await expect(new GitHubConstitutionPublicationVerifier({http,runtimeRevision:ACTIVE,runtimePolicyVersion:"1.5.0"}).prepare(SHA,RUN)).rejects.toThrow();
  });
 });
+
+
+describe("Cloudflare Workers publication fetch compatibility",()=>{
+ it("uses only manual redirects across the successful evidence and activation paths",async()=>{
+  const original=fixture(undefined,undefined,true);
+  const storage="https://productionresultstest.blob.core.windows.net/evidence.zip";
+  const requests:{url:string;redirect:RequestRedirect|undefined;authorization:string|null}[]=[];
+  const http:typeof fetch=async(input,init)=>{
+   const url=String(input);
+   requests.push({url,redirect:init?.redirect,authorization:new Headers(init?.headers).get("Authorization")});
+   if(init?.redirect!=="manual")throw new TypeError("Edge runtime does not support this redirect mode");
+   if(url.endsWith("/artifacts/1/zip"))return new Response(null,{status:302,headers:{location:storage}});
+   if(url===storage)return new Response(original.archive.bytes);
+   return original.http(input,init);
+  };
+  const inactive=new GitHubConstitutionPublicationVerifier({http,runtimeRevision:SHA,runtimePolicyVersion:"1.3.0",token:"test-session"});
+  const proof=await inactive.prepare(SHA,RUN);
+  expect(proof.attestation.policyVersion).toBe("1.4.0");
+  expect(await inactive.verify(proof.attestation)).toBe(false);
+  const active=new GitHubConstitutionPublicationVerifier({http,runtimeRevision:ACTIVE,runtimePolicyVersion:"1.4.0",token:"test-session"});
+  expect(await active.verify(proof.attestation)).toBe(true);
+  expect(requests.some(r=>r.url===storage)).toBe(true);
+  expect(requests.every(r=>r.redirect==="manual")).toBe(true);
+  expect(requests.filter(r=>!r.url.startsWith("https://api.github.com/")).every(r=>r.authorization===null)).toBe(true);
+ });
+ it.each(["api","raw","storage"])("rejects unexpected redirect at %s without following it",async stage=>{
+  const original=fixture(undefined,undefined,true);
+  const storage="https://productionresultstest.blob.core.windows.net/evidence.zip";
+  const forbidden="https://unexpected.invalid/evidence";
+  const requested:string[]=[];
+  const http:typeof fetch=async(input,init)=>{
+   const url=String(input);requested.push(url);
+   expect(init?.redirect).toBe("manual");
+   if(stage==="api"&&url.endsWith(`/actions/runs/${RUN}`))return new Response(null,{status:307,headers:{location:forbidden}});
+   if(stage==="raw"&&url.startsWith("https://raw.githubusercontent.com/"))return new Response(null,{status:302,headers:{location:forbidden}});
+   if(url.endsWith("/artifacts/1/zip"))return new Response(null,{status:302,headers:{location:storage}});
+   if(url===storage)return new Response(null,{status:302,headers:{location:forbidden}});
+   return original.http(input,init);
+  };
+  await expect(new GitHubConstitutionPublicationVerifier({http,runtimeRevision:SHA,runtimePolicyVersion:"1.3.0",token:"test-session"}).prepare(SHA,RUN)).rejects.toThrow(stage==="api"?/Trusted GitHub evidence unavailable/:stage==="raw"?/Canonical GitHub source unavailable/:/Authenticated GitHub artifact read unavailable/);
+  expect(requested).not.toContain(forbidden);
+ });
+ it.each(["https://productionresultstest.blob.core.windows.net:8443/evidence.zip","https://user@productionresultstest.blob.core.windows.net/evidence.zip","http://productionresultstest.blob.core.windows.net/evidence.zip"])("rejects invalid artifact origin %s",async destination=>{
+  const original=fixture(undefined,undefined,true);const requested:string[]=[];
+  const http:typeof fetch=async(input,init)=>{
+   const url=String(input);requested.push(url);
+   if(url.endsWith("/artifacts/1/zip"))return new Response(null,{status:302,headers:{location:destination}});
+   return original.http(input,init);
+  };
+  await expect(new GitHubConstitutionPublicationVerifier({http,runtimeRevision:SHA,runtimePolicyVersion:"1.3.0",token:"test-session"}).prepare(SHA,RUN)).rejects.toThrow(/Untrusted artifact redirect/);
+  expect(requested).not.toContain(destination);
+ });
+});
