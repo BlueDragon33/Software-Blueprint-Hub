@@ -1,0 +1,152 @@
+name: C6 GitHub client header contract (isolated workerd)
+on:
+  push:
+    branches: [candidate/c6-pr189-native-header-20261129]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact:
+    if: github.repository == 'BlueDragon33/Software-Blueprint-Hub'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 8687cec518d26ac1d7ad6788fe6654a99d1b5b3e
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.4.0
+          run_install: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify exact candidate and locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 8687cec518d26ac1d7ad6788fe6654a99d1b5b3e
+          test "$(git rev-parse HEAD^{tree})" = 9a61b7620e2ca878a72ee694128cf8bdbb7f8508
+          test "$(git hash-object packages/runtime/src/constitution-publication.ts)" = 2c5643183436eb060ca7c5cb2f114b2debd1d0db
+          test "$(git hash-object tests/runtime/constitution-publication.test.ts)" = 118e51f29aa7a5e69220eee113ec5a7d2d178bab
+          node -e 'if(process.versions.node.split(".")[0]!=="24")process.exit(1);console.log(process.version)'
+          pnpm install --frozen-lockfile
+          npm ci --prefix experiments/d1-publication --no-audit --no-fund
+      - name: Retain original evidence from GitHub without exporting credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/BlueDragon33/Software-Blueprint-Hub/actions/artifacts/15278259231/zip > "$RUNNER_TEMP/c6-original-gate.zip"
+          printf '%s  %s\n' bd947d78602fadcd03383c7d18a051755546b32d8cb256e64fac60f4589f4a31 "$RUNNER_TEMP/c6-original-gate.zip" | sha256sum -c
+          gh api repos/BlueDragon33/Software-Blueprint-Hub/actions/runs/46183757009 > "$RUNNER_TEMP/c6-run.json"
+          ATTEMPT=$(node -p 'require(process.env.RUNNER_TEMP+"/c6-run.json").run_attempt')
+          gh api "repos/BlueDragon33/Software-Blueprint-Hub/actions/runs/46183757009/attempts/$ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/c6-jobs.json"
+          gh api 'repos/BlueDragon33/Software-Blueprint-Hub/actions/runs/46183757009/artifacts?per_page=100' > "$RUNNER_TEMP/c6-artifacts.json"
+      - name: Native workerd exact class before and after, real source and retained archive
+        env:
+          CLOUDFLARE_TELEMETRY_DISABLED: '1'
+          WRANGLER_SEND_METRICS: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/c6-native.cjs" <<'JS'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+          const {createRequire}=require('node:module'),{execFileSync}=require('node:child_process'),{createHash}=require('node:crypto');
+          const root=process.cwd(),req=createRequire(path.join(root,'package.json')),ts=req('typescript');
+          const local=createRequire(path.join(root,'experiments/d1-publication/package.json'));
+          const {Miniflare,Response:FixtureResponse}=local('miniflare');
+          const read=p=>fs.readFileSync(p,'utf8');
+          const git=(rev,p)=>execFileSync('git',['show',rev+':'+p],{encoding:'utf8',maxBuffer:4000000});
+          const transpile=source=>ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+          const original='0a45e2457946c227a6ebd688762f16cca4c5ac6d',base='59508fd7b1b83ca905a3bc4a0b3c1887beab0f6c',candidate='8687cec518d26ac1d7ad6788fe6654a99d1b5b3e',runId='46183757009';
+          const verifierPath='packages/runtime/src/constitution-publication.ts';
+          const sources=read('packages/application/src/constitution-publication-sources.ts');
+          const authority=read('packages/application/src/constitution-authority.ts');
+          const ast=ts.createSourceFile('authority.ts',authority,ts.ScriptTarget.Latest,true);
+          const required=new Set(['CONSTITUTION_POLICY_ID','authoritySetComponentIds','authoritySetPaths','sha256Value','stableAuthorityValue','validateConstitutionAuthoritySetAttestation','nonEmpty','semver','sha256Digest']);
+          const selected=[];
+          for(const node of ast.statements){
+           const names=ts.isVariableStatement(node)?node.declarationList.declarations.map(d=>d.name.getText(ast)):ts.isFunctionDeclaration(node)?[node.name?.text]:[];
+           const found=names.filter(n=>required.has(n));
+           if(found.length){assert.equal(found.length,names.length);for(const n of found)required.delete(n);selected.push(node.getText(ast));}
+          }
+          assert.equal(required.size,0);
+          const app=transpile(sources+'\n'+selected.join('\n'));
+          const parser=transpile(read('packages/runtime/src/constitution-artifact.ts'));
+          const archive=fs.readFileSync(path.join(process.env.RUNNER_TEMP,'c6-original-gate.zip'));
+          const digest='sha256:'+createHash('sha256').update(archive).digest('hex');
+          assert.equal(digest,'sha256:bd947d78602fadcd03383c7d18a051755546b32d8cb256e64fac60f4589f4a31');
+          const jsonFile=name=>JSON.parse(read(path.join(process.env.RUNNER_TEMP,name)));
+          const run=jsonFile('c6-run.json'),jobs=jsonFile('c6-jobs.json'),artifacts=jsonFile('c6-artifacts.json');
+          assert.equal(run.id,Number(runId));assert.equal(run.head_sha,original);
+          assert.equal(artifacts.artifacts.find(a=>a.id===15278259231).digest,digest);
+          const prefix='/repos/BlueDragon33/Software-Blueprint-Hub/';
+          const rawPrefix='/BlueDragon33/Software-Blueprint-Hub/';
+          const storage='https://productionresultstest.blob.core.windows.net/c6-retained.zip';
+          const calls=[];
+          const outboundService=async request=>{
+           const u=new URL(request.url);calls.push(u.href);
+           const auth=request.headers.get('authorization');
+           assert.equal(request.method,'GET');
+           if(u.hostname==='api.github.com'){
+            assert.equal(auth,'Bearer fixture-only');
+            // Synthetic upstream client-identity requirement, not a live GitHub diagnosis.
+            if(request.headers.get('user-agent')!=='Software-Blueprint-Hub/constitution-publication')return new FixtureResponse(null,{status:403});
+            const tail=u.pathname.slice(prefix.length);assert.ok(u.pathname.startsWith(prefix));
+            if(tail==='actions/runs/'+runId)return FixtureResponse.json(run);
+            if(tail==='actions/runs/'+runId+'/attempts/'+run.run_attempt+'/jobs')return FixtureResponse.json(jobs);
+            if(tail==='actions/runs/'+runId+'/artifacts')return FixtureResponse.json(artifacts);
+            if(tail==='actions/artifacts/15278259231/zip')return new FixtureResponse(null,{status:302,headers:{location:storage}});
+           }else if(u.hostname==='raw.githubusercontent.com'){
+            assert.equal(auth,null);assert.ok(u.pathname.startsWith(rawPrefix));
+            const tail=u.pathname.slice(rawPrefix.length),i=tail.indexOf('/'),rev=tail.slice(0,i),p=tail.slice(i+1);
+            assert.ok([original,base,candidate].includes(rev));assert.ok(!p.includes('..'));
+            return new FixtureResponse(git(rev,p));
+           }else if(u.href===storage){assert.equal(auth,null);return new FixtureResponse(archive);}
+           throw Error('unplanned outbound destination');
+          };
+          const entry=rev=>transpile("import {GitHubConstitutionPublicationVerifier} from './verifier.mjs';\nexport default {async fetch(){try{const v=new GitHubConstitutionPublicationVerifier({runtimeRevision:'"+rev+"',runtimePolicyVersion:'1.3.0',tokenProvider:async()=> 'fixture-only'});const p=await v.prepare('"+original+"','"+runId+"');return Response.json({ok:true,policy:p.attestation.policyVersion,seal:p.attestation.authoritySetDigest,patch:p.publicationPatchDigest,artifact:p.artifactDigest});}catch(e){return Response.json({ok:false,error:String(e.message)},{status:400});}}};");
+          async function probe(rev,source,expected){
+           calls.length=0;
+           // Entire verifier class retained; only module import specifiers projected into isolated worker.
+           const verifier=transpile(source.replace('"@blueprint-os/application"','"./application.mjs"').replace('"./constitution-artifact"','"./artifact.mjs"'));
+           const mf=new Miniflare({modules:[
+            {type:'ESModule',path:'entry.mjs',contents:entry(rev)},
+            {type:'ESModule',path:'verifier.mjs',contents:verifier},
+            {type:'ESModule',path:'application.mjs',contents:app},
+            {type:'ESModule',path:'artifact.mjs',contents:parser}
+           ],compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],host:'127.0.0.1',port:0,cf:false,outboundService});
+           try{
+            const res=await mf.dispatchFetch('http://localhost/verify');const result=await res.json();
+            if(expected==='baseline'){
+             assert.equal(res.status,400,JSON.stringify(result));assert.match(result.error,/Trusted GitHub evidence unavailable \(403\)/);
+             assert.equal(calls.length,1);console.log('NATIVE_SYNTHETIC_CLIENT_POLICY_BASELINE',result.error);
+            }else{
+             assert.equal(res.status,200,JSON.stringify(result));
+             assert.deepEqual(result,{ok:true,policy:'1.4.0',seal:'sha256:229b4084e5f4efe0a70432bb447ca76cf6e1101790ba3d79e5066775d5cbea2d',patch:'sha256:332dd1e6d0780b2ab3000284665b6384134922aca8457c39038c24cd8266ed3d',artifact:digest});
+             assert.equal(calls.filter(u=>u===storage).length,1);console.log('NATIVE_HEADER_CONTRACT_PREPARE_PASS',calls.length,JSON.stringify(result));
+            }
+            return {status:res.status,result,calls:[...calls]};
+           }finally{await mf.dispose();}
+          }
+          (async()=>{
+           const baseline=await probe(base,git(base,verifierPath),'baseline');
+           const fixed=await probe(candidate,read(verifierPath),'fixed');
+           fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'c6-native-default-result.json'),JSON.stringify({revision:candidate,baseline,fixed,scope:'actual verifier class and full prepare under synthetic explicit-client-identity upstream policy; real retained metadata/archive and git sources; not live provider root cause',productionAuthority:false}));
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+          node "$RUNNER_TEMP/c6-native.cjs"
+      - name: Retain scoped proof
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: c6-header-native-8687cec518d26ac1d7ad6788fe6654a99d1b5b3e
+          path: |
+            ${{ runner.temp }}/c6-native-default-result.json
+          retention-days: 7
+          if-no-files-found: warn
