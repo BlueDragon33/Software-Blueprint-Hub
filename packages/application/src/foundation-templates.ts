@@ -23,7 +23,7 @@ const levelTemplate = (
 export const universalConstitutionTemplateV1 = Object.freeze({
     schemaVersion: "1.0.0",
     id: "template:constitution:universal-v1",
-    version: "1.3.0",
+    version: "1.4.0",
     authorityLayer: "constitution",
     requirements: [
       {
@@ -63,7 +63,7 @@ export const universalConstitutionTemplateV1 = Object.freeze({
         depth: "standard",
         tags: ["ux"],
         dependsOn: ["module:product:purpose"],
-        description: "Define information architecture and critical user journeys."
+        description: "Define information architecture and critical user journeys. R33 requires compact navigation support, three execution depths, exact-prompt review, truthful host fallback and separate protected authority; navigation-first routing is Owner opt-in."
       },
       {
         id: "module:quality:evidence",

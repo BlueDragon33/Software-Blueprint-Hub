@@ -62,10 +62,15 @@ export function buildGovernanceCurrentView(baseline, queue, ledger, policy) {
   assert(queue.scope === "bounded-observation-not-constitutional-authority", "onboarding source cannot grant authority");
   assert(ledger?.schemaVersion === "1.0.0" && ledger.kind === "governed-repository-registration-ledger", "invalid registration ledger");
   assert(ledger.authority === "operational-registration-not-constitutional-amendment", "registration ledger claims constitutional authority");
-  assert(policy?.policyVersion === "1.3.0", "only the sealed 1.3 policy is supported");
+  // Registration observations are historical 1.3 records; a constitutional
+  // successor does not reinterpret or re-ratify those observations.
+  assert(["1.3.0", "1.4.0"].includes(policy?.policyVersion), "unsupported policy version");
+  assert(policy.schemaVersion === "1.0.0" && policy.productionReleaseAuthority === false &&
+    ["normativeDocument", "machineContract", "universalTemplate", "policySource"].every(
+      key => policy[key]?.version === policy.policyVersion), "policy authority component version mismatch");
   assert(baseline.policyId === policy.policyId && ledger.policyId === policy.policyId, "baseline/ledger policy mismatch");
-  assert(ledger.policyVersion === policy.policyVersion, "ledger policy version mismatch");
-  assert(queue.sealedBaseline?.policyVersion === policy.policyVersion, "queue policy mismatch");
+  assert(ledger.policyVersion === "1.3.0", "ledger historical policy version mismatch");
+  assert(queue.sealedBaseline?.policyVersion === ledger.policyVersion, "queue historical policy mismatch");
   assert(queue.sealedBaseline?.registryPath === BASELINE && ledger.sealedBaseline?.registryPath === BASELINE, "unexpected baseline path");
   assert(Array.isArray(baseline.repositories) && Array.isArray(queue.entries) && Array.isArray(ledger.migrations), "missing repository collections");
   assert(queue.sealedBaseline.governedCount === baseline.repositories.length, "historical baseline count drift");

@@ -27,3 +27,14 @@ test("rejects source ref/branch/PR/CI spoofing",()=>{for(const change of [
  x=>x.entries[0].constitutionCi=x.entries[1].constitutionCi
  ]){const x=structuredClone(input);change(x);assert.ok(check(x).length>0);}});
 test("rejects missing a private service",()=>{const x=structuredClone(input);x.entries.pop();assert.ok(check(x).length>0);});
+
+test("historical private observations remain 1.3 and grant no successor authority",()=>{
+ const successor=structuredClone(policy); successor.policyVersion="1.4.0";
+ for(const key of ["normativeDocument","machineContract","universalTemplate","policySource"])successor[key].version="1.4.0";
+ assert.deepEqual(validatePrivateServices(input,base,publicQ,successor),[]);
+ const relabelled=structuredClone(input);relabelled.policyVersion="1.4.0";
+ assert.ok(validatePrivateServices(relabelled,base,publicQ,successor).some(e=>e.includes("policy mismatch")));
+ const bad=structuredClone(successor);bad.machineContract.version="1.3.0";
+ assert.ok(validatePrivateServices(input,base,publicQ,bad).some(e=>e.includes("policy mismatch")));
+ assert.ok(input.entries.every(e=>e.complianceState==="UNVERIFIED"&&!e.liveCrossRepoVerified&&!e.productionAuthority));
+});
