@@ -105,8 +105,11 @@ test("rejects fake or missing observed commit SHA and evidence origin", () => {
 });
 
 test("rejects forged policy, timestamp and branch identity", () => {
-  const p = clone(policy); p.policyVersion = "1.4.0";
-  assert.throws(() => build(baseline,pending,ledger,p), /only the sealed 1.3 policy/);
+  const p = clone(policy); p.policyVersion = "9.9.9";
+  assert.throws(() => build(baseline,pending,ledger,p), /unsupported policy version/);
+  const mismatch = clone(policy);
+  mismatch.policyVersion = policy.policyVersion === "1.3.0" ? "1.4.0" : "1.3.0";
+  assert.throws(() => build(baseline,pending,ledger,mismatch), /policy authority component version mismatch/);
   const q = clone(pending); q.recordedAt = "yesterday";
   assert.throws(() => build(baseline,q), /exact ISO/);
   const q2 = clone(pending); q2.entries[0].branch = "unknown";
@@ -147,4 +150,19 @@ test("RUE observedAt must be an exact later historical record and registration m
     }]
   });
   assert.throws(() => build(baseline,pending,ledgerWrong), /registration migration queue source mismatch/);
+});
+
+test("1.4 projection preserves historical 1.3 registration evidence and no authority", () => {
+  const versions = ["1.3.0", "1.4.0"].map(version => {
+    const p = clone(policy); p.policyVersion = version;
+    for (const key of ["normativeDocument", "machineContract", "universalTemplate", "policySource"]) p[key].version = version;
+    return build(baseline,pending,ledger,p);
+  });
+  assert.equal(versions[1].policyVersion, "1.4.0");
+  assert.deepEqual(versions[1], { ...versions[0], policyVersion: "1.4.0" });
+  assert.equal(versions[1].repositories.every(e => e.complianceState === "UNVERIFIED" && e.productionAuthority === false), true);
+  const l = clone(ledger); l.policyVersion = "1.4.0";
+  assert.throws(() => build(baseline,pending,l), /ledger historical policy version mismatch/);
+  const q = clone(pending); q.sealedBaseline.policyVersion = "1.4.0";
+  assert.throws(() => build(baseline,q,ledger), /queue historical policy mismatch/);
 });
