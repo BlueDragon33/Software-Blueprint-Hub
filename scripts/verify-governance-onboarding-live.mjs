@@ -36,7 +36,11 @@ export async function inspectPendingOnboarding(queue, contract, getJson = github
       queue.entries[0].visibility === "private", "private verification requires a single private RUE entry");
   }
   requireEvidence(queue?.scope === "bounded-observation-not-constitutional-authority", "untrusted queue");
-  requireEvidence(queue.sealedBaseline?.policyVersion === contract?.policyVersion, "policy mismatch");
+  const historicalPolicyVersion = queue.sealedBaseline?.policyVersion;
+  requireEvidence(historicalPolicyVersion === "1.3.0" &&
+    ["1.3.0", "1.4.0"].includes(contract?.policyVersion), "policy mismatch");
+  // The R33 successor preserves the seven pillars. Inspect the exact queued
+  // historical adoption, never relabel it as adoption of the successor.
   requireEvidence(Array.isArray(queue.entries) && queue.entries.length > 0, "no pending entries");
   requireEvidence(Array.isArray(contract?.pillars), "missing canonical pillars");
   const expectedPillars = pillars(contract.pillars.map(item => item.id));
@@ -85,7 +89,7 @@ export async function inspectPendingOnboarding(queue, contract, getJson = github
       throw new Error("[governance-live] malformed adoption manifest: " + entry.repository);
     }
     requireEvidence(adoption.schemaVersion === "1.0.0" && adoption.policyId === contract.policyId &&
-      adoption.policyVersion === contract.policyVersion && adoption.projectId === entry.projectId &&
+      adoption.policyVersion === historicalPolicyVersion && adoption.projectId === entry.projectId &&
       adoption.blueprintLevel === entry.proposedBlueprintLevel && adoption.enforcementMode === "enforced",
       "adoption policy/identity mismatch: " + entry.repository);
     requireEvidence(pillars(adoption.inheritedPillars) === expectedPillars &&
@@ -109,9 +113,11 @@ export async function inspectPendingOnboarding(queue, contract, getJson = github
       projectId: entry.projectId,
       branch: entry.branch,
       exactHead: branch.commit.sha,
-      constitutionVersion: contract.policyVersion,
+      constitutionVersion: adoption.policyVersion,
+      currentPolicyVersion: contract.policyVersion,
       verifiedCiRunId: String(run.id),
-      adoptionState: "verified-at-exact-head",
+      adoptionState: adoption.policyVersion === contract.policyVersion ?
+        "verified-at-exact-head" : "historical-verified-migration-required",
       evidenceScope: "READ_ONLY_SOURCE_AND_CI_NOT_COMPLIANCE_CERTIFICATION",
       complianceState: "UNVERIFIED",
       qualityGatePassAllowed: false,

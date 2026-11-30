@@ -7,7 +7,12 @@ export function validateOnboardingQueue(queue, governed, policy) {
   const reject = (message) => errors.push(message);
   if (!queue || queue.schemaVersion !== "1.0.0" || queue.kind !== "governed-repository-onboarding-queue") return ["invalid onboarding queue"];
   if (queue.scope !== "bounded-observation-not-constitutional-authority") reject("queue cannot claim constitutional authority");
-  if (queue.sealedBaseline?.policyVersion !== policy?.policyVersion) reject("queue policy must agree with active Constitution");
+  // The queue records the historical 1.3 registration scope, not current adoption.
+  if (queue.sealedBaseline?.policyVersion !== "1.3.0" ||
+      !["1.3.0", "1.4.0"].includes(policy?.policyVersion) ||
+      policy?.schemaVersion !== "1.0.0" || policy?.productionReleaseAuthority !== false ||
+      !["normativeDocument", "machineContract", "universalTemplate", "policySource"].every(
+        key => policy[key]?.version === policy.policyVersion)) reject("queue historical policy or active authority version mismatch");
   if (!Array.isArray(governed?.repositories) || !Array.isArray(queue.entries)) return [...errors, "invalid repository arrays"];
   if (queue.sealedBaseline?.governedCount !== governed.repositories.length) reject("sealed baseline count drift");
   const isExactIso = value => typeof value === "string" && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value;
