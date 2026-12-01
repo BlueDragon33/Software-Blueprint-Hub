@@ -1,0 +1,38 @@
+name: AERG exact-candidate Node24 scoped QA
+on:
+  push:
+    branches: [candidate/aerg-native-qa-20261201]
+    paths: ['.github/workflows/aerg-native-qa.yml']
+permissions:
+  contents: read
+jobs:
+  exact-candidate:
+    if: github.repository == 'BlueDragon33/Software-Blueprint-Hub' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 6e97c138d6db2f186f474b04baef1d3af5418f53
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check frozen source and run exact native selector cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 6e97c138d6db2f186f474b04baef1d3af5418f53
+          test "$(git rev-parse 'HEAD^{tree}')" = c924262773202edd5662fa9c922ec793b07b95f1
+          test "$(git hash-object control/auto-execution-resource-governance.v1.candidate.json)" = 3601c114fd5dbea03007c2663bdbbae6684b8491
+          test "$(git hash-object scripts/aerg-resource-selection.candidate.mjs)" = 3d37c009d592902a024feef5daf3f858e2f8db3a
+          test "$(git hash-object tests/governance/aerg-resource-selection.candidate.test.mjs)" = b0e53e04de13b94090d76a448ab03c587587e7ea
+          node -e 'if(process.versions.node.split(".")[0]!=="24")process.exit(1);console.log(process.version)'
+          node --test --test-reporter=tap tests/governance/aerg-resource-selection.candidate.test.mjs | tee "$RUNNER_TEMP/aerg.tap"
+          grep -Fx '# tests 22' "$RUNNER_TEMP/aerg.tap"
+          grep -Fx '# pass 22' "$RUNNER_TEMP/aerg.tap"
+          grep -Fx '# fail 0' "$RUNNER_TEMP/aerg.tap"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/aerg.tap"
+          grep -Fx '# cancelled 0' "$RUNNER_TEMP/aerg.tap"
+          echo 'AERG_EXACT_NODE24_SCOPED_PASS'
