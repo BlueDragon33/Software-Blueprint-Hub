@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ec3266e85af28a3e99f3fc494ef4ae4e83fff985
+          ref: c267737b1fff0f5ae354f62dcb3dd8a9c218b926
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -30,10 +30,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = ec3266e85af28a3e99f3fc494ef4ae4e83fff985
-          test "$(git rev-parse 'HEAD^{tree}')" = 5df2d8d110cda0e59ae1f08ba6c0cd4aaa684605
+          test "$(git rev-parse HEAD)" = c267737b1fff0f5ae354f62dcb3dd8a9c218b926
+          test "$(git rev-parse 'HEAD^{tree}')" = 5414c8ee5caadbfa116c27d27562188a5b9a6f92
           test "$(git hash-object experiments/d1-publication/tests/hub-recovery-candidate.test.ts)" = b9226d6600e248c8cea0533ae2d7f7363718db76
           test "$(git hash-object packages/application/src/dependency-sovereignty-recorder.ts)" = c11307832e0d6472df6d588dba559fefeccd527b
+          test "$(git hash-object experiments/d1-publication/d1-fixture.ts)" = b00caea545881e95f5733ce94cc0e0257e939d26
+          test "$(git hash-object packages/persistence/d1/migrations/0001_candidate_schema.sql)" = ada8967dcdac74c709d59c07389aafbc23f21bb9
           node -e 'if(process.versions.node.split(".")[0]!=="24")process.exit(1);console.log(process.version)'
           pnpm install --frozen-lockfile
           npm ci --prefix experiments/d1-publication --no-audit --no-fund
@@ -51,5 +53,5 @@ jobs:
           assert.equal(r.numFailedTests,0);
           assert.equal(r.testResults.length,1);
           assert.ok(r.testResults[0].name.endsWith("/experiments/d1-publication/tests/hub-recovery-candidate.test.ts"));
-          console.log("R33_RECORDER_NATIVE_EVIDENCE",JSON.stringify({revision:"ec3266e85af28a3e99f3fc494ef4ae4e83fff985",total:r.numTotalTests,passed:r.numPassedTests,failed:r.numFailedTests,cases:r.testResults[0].assertionResults.map(x=>({name:x.title,status:x.status})),scope:"disposable workerd D1 fixture; no live human authentication, no acceptance or production authority"}));
+          console.log("R33_RECORDER_NATIVE_EVIDENCE",JSON.stringify({revision:"c267737b1fff0f5ae354f62dcb3dd8a9c218b926",total:r.numTotalTests,passed:r.numPassedTests,failed:r.numFailedTests,cases:r.testResults[0].assertionResults.map(x=>({name:x.title,status:x.status})),scope:"disposable workerd D1 fixture; no live human authentication, no acceptance or production authority"}));
           JS
