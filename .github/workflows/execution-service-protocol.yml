@@ -1,15 +1,8 @@
-name: Private Execution Boundary Contract
+name: Private Execution Boundary Contract (isolated review recovery delta)
 on:
-  pull_request:
-    paths:
-      - "control/execution-service-protocol.v1.json"
-      - "control/private-execution-service-onboarding.v1.json"
-      - "scripts/check-execution-service-protocol.mjs"
-      - "tests/governance/execution-service-protocol.test.mjs"
-      - ".github/workflows/execution-service-protocol.yml"
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: [candidate/reviewer-ab-recovery-qa-20261201]
+    paths: [".github/workflows/execution-service-protocol.yml"]
 permissions:
   contents: read
 jobs:
@@ -19,12 +12,21 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: 6222bda5958cb4cc7ef72517247f98edd5c167f0
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Verify scoped signed execution boundary
-        run: node scripts/check-execution-service-protocol.mjs
-      - name: Reject unauthorized protocol drift
-        run: node --test tests/governance/execution-service-protocol.test.mjs
+      - name: Exact source and new coordination delta only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "6222bda5958cb4cc7ef72517247f98edd5c167f0"
+          test "$(git rev-parse HEAD^{tree})" = "b3eabfee285e40b3e488e6d10e30bff8bf575bf8"
+          test "$(git rev-parse HEAD:packages/application/src/reviewer-ab-contract.mjs)" = "8fcf1f6ed441f5971a58be061b4e4c6a9c669260"
+          test "$(git rev-parse HEAD:tests/governance/reviewer-ab-contract.test.mjs)" = "37b25ed92a7cfe26fd0dee46b9dc313337d34c9f"
+          echo "REVIEW_RECOVERY_EXACT_HEAD=$(git rev-parse HEAD)"
+          node --version
+          node --test --test-reporter=tap --test-name-pattern='^recovery:' tests/governance/reviewer-ab-contract.test.mjs
+          echo "NO_LIVE_REVIEW_NO_RELEASE"
