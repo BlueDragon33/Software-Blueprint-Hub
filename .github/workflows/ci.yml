@@ -35,7 +35,7 @@ jobs:
           node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
       - name: Scoped Dual Intelligence contract and PROJECT_READ admission
         if: ${{ hashFiles('projects/dual-intelligence/verify-offline.mjs') != '' }}
-        run: node --test tests/contracts/intelligence-exchange.test.mjs tests/governance/intelligence-reference.test.mjs
+        run: node --experimental-transform-types --test tests/contracts/intelligence-exchange.test.mjs tests/governance/intelligence-reference.test.mjs tests/governance/intelligence-authority-real.test.mjs
 
       - name: Universal Constitution compliance
         run: node scripts/check-constitution-adoption.mjs
