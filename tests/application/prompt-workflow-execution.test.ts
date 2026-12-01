@@ -1,4 +1,5 @@
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { CONSTITUTION_POLICY_VERSION } from "../../packages/application/src/constitution-authority";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
@@ -6,6 +7,7 @@ import {
   executeBoundedWorkflowNode,
   executeEvidenceBoundWorkflowNode,
   verifyWorkflowExecutionGrant,
+  verifyReviewSourceAdmission,
   workflowExecutionGrantSigningPayload,
   type WorkflowAttemptResult,
   type WorkflowExecutionGrantPayload,
@@ -277,5 +279,91 @@ describe("Phase 5B opt-in bounded execution and recovery", () => {
     };
     await expect(verifyWorkflowExecutionGrant(grant(), approved, context, authority, fixed))
       .rejects.toThrow("No pinned issuer");
+  });
+});
+
+
+describe("G3 read-only source admission (reuses real Ed25519 + WorkPackage CAS)",()=>{
+
+  const currentContext = { ...context, policyVersion: CONSTITUTION_POLICY_VERSION };
+  const currentGrant = (nodeId = "inventory") => grant(nodeId, { policyVersion: CONSTITUTION_POLICY_VERSION });
+
+  function orderPin(g = currentGrant()) {
+    return {
+      policyVersion: CONSTITUTION_POLICY_VERSION, projectId: currentContext.projectId,
+      repository: currentContext.repository, workflowId: approved.workflowId,
+      workflowNodeId: g.nodeId, workflowDigest: digest,
+      sourceRevision: currentContext.appHead, canonicalSourceRevision: currentContext.canonicalDigest,
+      issuerGrantDigest: "sha256:" + requireSha(g),
+      workPackageId: "r2-r3-qa", workPackageRecordVersion: 4,
+      expectedStateVersion: 4,
+      scope: {allowedPaths:[...g.allowedPaths],maxFiles:g.maxFiles,
+        maxAttempts:g.maxAttempts,maxTokensUsed:0 as const}
+    };
+  }
+  const requireSha=(g:WorkflowExecutionGrant)=>
+    createHash("sha256").update(JSON.stringify(stableGrant(g))).digest("hex");
+  const stableGrant=(g:WorkflowExecutionGrant): Record<string, unknown>=>
+    Object.fromEntries(Object.entries(g).sort(([a],[b])=>a.localeCompare(b)));
+  const workRepo=(version=4,projectId=currentContext.projectId)=>({
+    findWorkPackageById:vi.fn(async(id:string)=>({
+      id, projectId, meta:{recordVersion:version}
+    }))
+  });
+  it("verifies existing Ed25519/adoption/issuer and canonical WorkPackage version without reviewer PASS",async()=>{
+    const g=currentGrant(),a=harness();
+    const result=await verifyReviewSourceAdmission(
+      orderPin(g),g,approved,currentContext,a.authority,workRepo(),fixed);
+    expect(result.sourceInspectionGrantVerified).toBe(true);
+    expect(result.canonicalWorkPackageVersionVerified).toBe(true);
+    expect(result.independentReviewerBVerified).toBe(false);
+    expect(result.qualityGatePassed).toBe(false);
+    expect(result.productionAuthorized).toBe(false);
+  });
+  it("rejects stale policy order or stale policy context even when its grant is signed",async()=>{
+    const g=currentGrant(),a=harness();
+    const stale={...orderPin(g),policyVersion:"1.3.0"} as unknown as ReturnType<typeof orderPin>;
+    await expect(verifyReviewSourceAdmission(stale,g,approved,currentContext,a.authority,workRepo(),fixed))
+      .rejects.toThrow(/WorkPackage\/CAS/);
+    await expect(verifyReviewSourceAdmission(orderPin(g),grant(),approved,context,a.authority,workRepo(),fixed))
+      .rejects.toThrow(/WorkPackage\/CAS/);
+  });
+  it("rejects a revoked/unauthorized issuer (not just a string token)",async()=>{
+    const g=currentGrant(),a=harness({permitted:false});
+    await expect(verifyReviewSourceAdmission(orderPin(g),g,approved,currentContext,
+      a.authority,workRepo(),fixed)).rejects.toThrow(/permission/);
+  });
+  it("rejects forged grant signature and stale SHA",async()=>{
+    const g=currentGrant(),a=harness();
+    await expect(verifyReviewSourceAdmission(orderPin(g),{...g,appHead:"f".repeat(40)},
+      approved,currentContext,a.authority,workRepo(),fixed)).rejects.toThrow(/source|signature/);
+  });
+  it("rejects changed signed-grant digest without replacing review authority",async()=>{
+    const g=currentGrant(),a=harness();
+    await expect(verifyReviewSourceAdmission({...orderPin(g),
+      issuerGrantDigest:"sha256:"+"f".repeat(64)},g,approved,currentContext,
+      a.authority,workRepo(),fixed)).rejects.toThrow(/scope mismatch/);
+  });
+  it("rejects foreign/stale canonical WorkPackage and CAS",async()=>{
+    const g=currentGrant(),a=harness();
+    for(const repo of [workRepo(5),workRepo(4,"project:other")]) {
+      await expect(verifyReviewSourceAdmission(orderPin(g),g,approved,currentContext,
+        a.authority,repo,fixed)).rejects.toThrow(/canonical WorkPackage CAS/);
+    }
+    await expect(verifyReviewSourceAdmission({...orderPin(g),expectedStateVersion:5},
+      g,approved,currentContext,a.authority,workRepo(),fixed))
+      .rejects.toThrow(/WorkPackage\/CAS/);
+  });
+  it("rejects attempts to widen source scope, paid token budget or impersonate a review node",async()=>{
+    const g=currentGrant(),a=harness();
+    await expect(verifyReviewSourceAdmission({...orderPin(g),scope:{
+      ...orderPin(g).scope,allowedPaths:["outside.ts"]}},g,approved,
+      currentContext,a.authority,workRepo(),fixed)).rejects.toThrow(/scope mismatch/);
+    await expect(verifyReviewSourceAdmission({...orderPin(g),scope:{
+      ...orderPin(g).scope,maxTokensUsed:1 as 0}},g,approved,
+      currentContext,a.authority,workRepo(),fixed)).rejects.toThrow(/WorkPackage\/CAS/);
+    await expect(verifyReviewSourceAdmission(orderPin(currentGrant("release-check")),
+      currentGrant("release-check"),approved,currentContext,a.authority,workRepo(),fixed))
+      .rejects.toThrow(/Human\/release/);
   });
 });
