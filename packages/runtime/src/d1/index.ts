@@ -1,6 +1,8 @@
 // Candidate composition only. Existing web runtime must not select this
 // provider until actual D1 gate and migration admission. No implicit fallback.
+import { createHash } from "node:crypto";
 import {
+  validateReviewCoordinationPlan, validateReviewWorkOrder, verifyWorkflowExecutionGrant, workflowExecutionGrantSigningPayload,
   ConstitutionAuthorityApplicationService,
   CONSTITUTION_POLICY_VERSION,
   ConstitutionLockedTemplateCatalog,
@@ -21,6 +23,8 @@ import { GitHubConstitutionPublicationVerifier } from "../constitution-publicati
 import { publicationRuntimeRevision } from "../publication-runtime-revision";
 import { AuthorityService } from "@blueprint-os/core";
 import type { SsoIdentityStore } from "../sso-identity-store";
+import { ReviewerBSourceAdmissionService } from "./reviewer-b-source-admission";
+import { PostgresWorkflowExecutionAuthority } from "../workflow-execution-authority";
 import { D1WorkflowExecutionJournal } from "./workflow-execution-journal";
 import { D1WorkflowInspectionQaJournal } from "./workflow-inspection-qa-journal";
 import { createD1AuthorityRepository,createD1ConstitutionAuthorityRepository,D1DomainStore,D1LogStore,D1SsoStore,D1ProjectProfileRepository,D1WorkQualityRepository,D1GovernanceRepository,D1ReleaseRepository,D1PromptProjectionHistoryRepository,D1HumanProfessionalReviewDecisionRepository,D1WorkflowExecutionAuthorityRepository,type D1CanonicalBinding } from "@blueprint-os/persistence/d1";
@@ -96,6 +100,19 @@ export function createD1BlueprintServerRuntime(db:D1CanonicalBinding,publication
   const workflowExecutionJournal = new D1WorkflowExecutionJournal(logs);
   const workflowExecutionAuthority = new D1WorkflowExecutionAuthorityRepository(logs);
 
+  const workflowInspectionQaJournal = new D1WorkflowInspectionQaJournal(logs);
+  // Existing authority loader has a structural read-only store interface despite
+  // its historical class name. Here it uses only the existing D1 repository.
+  const reviewerBSourceAdmission = new ReviewerBSourceAdmissionService({
+    authority, work:workRepository, execution:workflowExecutionJournal, qa:workflowInspectionQaJournal,
+    validatePlan:validateReviewCoordinationPlan,validateOrder:validateReviewWorkOrder,
+    verifyGrant:verifyWorkflowExecutionGrant,
+    grantDigest:grant=>"sha256:"+createHash("sha256").update(workflowExecutionGrantSigningPayload(grant)).digest("hex"),
+    loadWorkflowAuthority:(projectId,workflowId,policyVersion)=>
+      PostgresWorkflowExecutionAuthority.load(workflowExecutionAuthority,projectId,workflowId,policyVersion)
+    // No readCurrentBinding until a lawful host resolver is established.
+  });
+
   const sso:SsoIdentityStore = new D1SsoStore(db);
   return Object.freeze({
     sso,
@@ -106,7 +123,8 @@ export function createD1BlueprintServerRuntime(db:D1CanonicalBinding,publication
       return {authorityReady:row.authorityReady===1,reviewDecisionReady:row.reviewDecisionReady===1};
     },
     resolveLinkedAppManagementPrincipal: (subject:string,principalId:string) => logs.linkedPrincipal('application-management',subject,principalId),
-    workflowInspectionQaJournal: new D1WorkflowInspectionQaJournal(logs),
+    workflowInspectionQaJournal,
+    reviewerBSourceAdmission,
     authority,
     constitutionAuthority,
     profiles,
