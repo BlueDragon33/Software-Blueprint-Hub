@@ -182,3 +182,20 @@ export function ActionGroup({
     </div>
   );
 }
+
+/** Non-modal, read-only progressive disclosure. Native summary owns keyboard and
+ * expanded state; domain actions, dialogs and authority remain feature-owned. */
+export interface ContextDisclosureProps {
+  readonly label: string;
+  readonly children: ReactNode;
+  readonly className?: string;
+}
+
+export function ContextDisclosure({ label, children, className }: ContextDisclosureProps) {
+  return (
+    <details className={classes("bp-context-disclosure", className)}>
+      <summary className="bp-context-disclosure__summary">{label}</summary>
+      <div className="bp-context-disclosure__content">{children}</div>
+    </details>
+  );
+}
