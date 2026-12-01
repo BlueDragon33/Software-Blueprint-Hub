@@ -145,3 +145,6 @@ Representative Human UX review:
 P6-009 — Phase 6 Product UX Gate is the next dependency Work Package.
 
 Production deployment remains unauthorized.
+
+## Proposed monitor-first extension — not yet adopted
+[MONITOR-FIRST-UI-001 v1 candidate](../../docs/design/monitor-first-interface-profile.v1.candidate.md) is a proposed non-sovereign extension to this existing Design System, originating from BP-12's scoped local UI pilot. It specifies monitoring-first overview, contextual disclosure, grouped secondary actions, truthful telemetry, app-specific inheritance and incremental evidence. Existing P6-008 completion evidence, R33, design primitives, authority and acceptance gates are unchanged. Candidate review/admission and actual implementation/adoption are separate; no current product PASS or publication claim.
