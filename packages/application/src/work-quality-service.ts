@@ -64,6 +64,25 @@ function parseCommunicationStatusRequest(input: unknown): CommunicationStatusReq
   return Object.freeze({schemaVersion, kind, projectId, workPackageId, expectedRecordVersion});
 }
 
+/** Normalize the recorded instant for the shared read-only envelope.
+ * Never rewrite the canonical row or silently discard sub-millisecond precision.
+ * The current local consumers use UTC millisecond timestamps.
+ */
+function communicationObservationTime(recordUpdatedAt: string) {
+  const fractional = /\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/i.exec(recordUpdatedAt)?.[1];
+  const recordedMs = Date.parse(recordUpdatedAt);
+  const observedMs = Date.now();
+  if ((fractional && /[1-9]/.test(fractional.slice(3))) ||
+      !Number.isFinite(recordedMs) || !Number.isFinite(observedMs) ||
+      recordedMs > observedMs) {
+    throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
+  }
+  return {
+    recordUpdatedAt: new Date(recordedMs).toISOString(),
+    observedAt: new Date(observedMs).toISOString()
+  };
+}
+
 export class WorkQualityApplicationService {
   constructor(
     private readonly repository: WorkQualityRepository,
@@ -100,13 +119,13 @@ export class WorkQualityApplicationService {
     if (JSON.stringify(first) !== JSON.stringify(last)) {
       throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
     }
-    return Object.freeze({
+    const response = Object.freeze({
       schemaVersion: "1.0.0" as const,
       kind: "work-package-status-observation" as const,
       projectId: request.projectId,
       workPackageId: request.workPackageId,
       ...last,
-      observedAt: new Date().toISOString(),
+      ...communicationObservationTime(last.recordUpdatedAt),
       observationScope: "SERVER_INTERNAL_RECORDED_STATUS_ONLY" as const,
       sourceRevision: null,
       activePolicyVersion: null,
@@ -117,6 +136,10 @@ export class WorkQualityApplicationService {
       resultAccepted: false as const,
       productionAuthorized: false as const
     });
+    if (!validateCommunicationMessage("StatusResponse", response).valid) {
+      throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
+    }
+    return response;
   }
 
   /** Reuses dependency readiness. No dispatch, result acceptance or new authority. */
@@ -149,17 +172,21 @@ export class WorkQualityApplicationService {
       work.status === "in-progress" ? "AWAIT_RECORDED_RESULT" :
       work.status === "testing" ? "AWAIT_RECORDED_TEST" :
       work.status === "review" ? "AWAIT_RECORDED_REVIEW" : "REVIEW_PLAN_STATE";
-    return Object.freeze({
+    const response = Object.freeze({
       schemaVersion: "1.0.0" as const, kind: "work-package-next-action-observation" as const,
       projectId: request.projectId, workPackageId: request.workPackageId,
       recordVersion: work.meta.recordVersion, recordedStatus: work.status,
-      recordUpdatedAt: work.meta.updatedAt, observedAt: new Date().toISOString(),
+      ...communicationObservationTime(work.meta.updatedAt),
       observationScope: "SERVER_INTERNAL_NON_ATOMIC_DEPENDENCY_OBSERVATION" as const,
       dependencyReadiness: readiness.state, blockedDependencyCount: readiness.blockers.length, nextAction,
       sourceRevision: null, activePolicyVersion: null, authoritySetDigest: null,
       technicalStatus: "UNVERIFIED" as const, canonicalAcceptance: "NOT_ASSERTED" as const,
       dispatchAuthorized: false as const, resultAccepted: false as const, productionAuthorized: false as const
     });
+    if (!validateCommunicationMessage("NextActionResponse", response).valid) {
+      throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
+    }
+    return response;
   }
 
   async createWorkPackage(
