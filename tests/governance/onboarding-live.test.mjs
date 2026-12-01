@@ -19,7 +19,7 @@ function provider(overrides = {}) {
     if (path.includes("/contents/.blueprint/constitution-adoption.json")) {
       const adoption = {
         schemaVersion: "1.0.0",
-        policyId: contract.policyId, policyVersion: contract.policyVersion,
+        policyId: contract.policyId, policyVersion: overrides.policyVersion ?? queue.sealedBaseline.policyVersion,
         projectId: overrides.projectId ?? entry.projectId,
         blueprintLevel: entry.proposedBlueprintLevel, enforcementMode: "enforced",
         inheritedPillars: contract.pillars.map(x => x.id),
@@ -42,7 +42,11 @@ function provider(overrides = {}) {
 test("live inspection verifies SHA-pinned adoption and CI, but never quality gate or Production", async () => {
   const out = await inspectPendingOnboarding(queue, contract, provider());
   assert.equal(out.length, 3);
-  assert.equal(out.filter(x=>x.adoptionState==="verified-at-exact-head").length,2);
+  const expectedState = contract.policyVersion === queue.sealedBaseline.policyVersion ?
+    "verified-at-exact-head" : "historical-verified-migration-required";
+  assert.equal(out.filter(x=>x.adoptionState===expectedState).length,2);
+  assert.ok(out.filter(x=>x.adoptionState===expectedState).every(x=>
+    x.constitutionVersion===queue.sealedBaseline.policyVersion && x.currentPolicyVersion===contract.policyVersion));
   const rue=out.find(x=>x.repository==="BlueDragon33/Blueprint-Russian-Expert-Engine");
   assert.ok(rue);
   assert.equal(rue.adoptionState,"PRIVATE_ACCESS_REQUIRED");
@@ -83,4 +87,17 @@ test("private RUE never gets false verified status from public CI even when prov
   const forged=structuredClone(queue);
   forged.entries.at(-1).productionAuthority=true;
   await assert.rejects(inspectPendingOnboarding(forged,contract,provider()),/private pending item cannot claim/);
+});
+
+test("historical verification under R33 never claims current adoption or trusts a relabelled queue", async () => {
+  const successor = {...contract, policyVersion:"1.4.0"};
+  const result = await inspectPendingOnboarding(queue, successor, provider());
+  const observed = result.filter(x=>x.verifiedCiRunId!==null);
+  assert.equal(observed.length,2);
+  assert.ok(observed.every(x=>x.adoptionState==="historical-verified-migration-required" &&
+    x.constitutionVersion==="1.3.0" && x.currentPolicyVersion==="1.4.0" &&
+    x.complianceState==="UNVERIFIED" && x.qualityGatePassAllowed===false && x.productionReleaseAuthority===false));
+  const relabelled = structuredClone(queue); relabelled.sealedBaseline.policyVersion="1.4.0";
+  await assert.rejects(inspectPendingOnboarding(relabelled, successor, provider()), /policy mismatch/);
+  await assert.rejects(inspectPendingOnboarding(queue, successor, provider({policyVersion:"1.4.0"})), /adoption policy\/identity mismatch/);
 });

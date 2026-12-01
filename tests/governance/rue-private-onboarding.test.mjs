@@ -6,7 +6,10 @@ import {inspectPendingOnboarding} from "../../scripts/verify-governance-onboardi
 
 const load = path => JSON.parse(readFileSync(path,"utf8"));
 const queue=load("control/governance-onboarding-queue.v1.json");
-const contract=load("control/universal-constitution.contract.json");
+const currentContract=load("control/universal-constitution.contract.json");
+// Existing cases exercise the historical queue contract; the successor is
+// separately tested below and must never certify old private adoption.
+const contract={...currentContract,policyVersion:queue.sealedBaseline.policyVersion};
 const name="BlueDragon33/Blueprint-Russian-Expert-Engine";
 const entry=queue.entries.find(e=>e.repository===name);
 const selected={...queue,entries:[entry]};
@@ -80,4 +83,9 @@ test("manual Preview workflow disables setup-node auto pnpm cache before token i
   assert.match(workflow,/permission-contents: read/);
   assert.match(workflow,/permission-actions: read/);
   assert.doesNotMatch(workflow,/pnpm install|pnpm exec|pnpm\/action-setup/);
+});
+
+test("private historical proof cannot be promoted to current R33 onboarding", async()=>{
+  const successor={...currentContract,policyVersion:"1.4.0"};
+  await assert.rejects(verifyRuePrivateOnboarding(queue,successor,mock()), /private verification is not ready/);
 });

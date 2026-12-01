@@ -1,6 +1,6 @@
 import {
   applyConstitutionPublicationPatch, attestConstitutionAuthoritySources,
-  constitutionPublicationPaths, constitutionPublicationPatchPath, constitutionSourceDigest,
+  constitutionPublicationPaths, constitutionPublicationProfile, constitutionSourceDigest,
   validateConstitutionAuthoritySetAttestation,
   type ConstitutionPublicationAttestationVerifier, type ConstitutionPublicationCandidate,
   type ConstitutionSourceFiles
@@ -9,6 +9,7 @@ import { readConstitutionArtifactZip } from "./constitution-artifact";
 import type { ConstitutionAuthoritySetAttestation } from "@blueprint-os/core";
 
 const repository = "BlueDragon33/Software-Blueprint-Hub";
+const githubUserAgent = "Software-Blueprint-Hub/constitution-publication";
 const requiredSteps = ["Install dependencies", "Generate Prisma Client", "Validate Prisma schema", "Migrate empty PostgreSQL database",
   "Verify migration status", "Universal Constitution compliance", "Constitution authority-set atomicity", "Constitution ecosystem snapshot",
   "Constitution compliance matrix snapshot", "Generated contract drift", "Schema compatibility", "Source-of-truth contradiction gate",
@@ -24,23 +25,31 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
   readonly id = "github:canonical-constitution-publication-readback:v1";
   private readonly http: typeof fetch;
   constructor(private readonly options: { http?: typeof fetch; runtimeRevision?: string; runtimePolicyVersion: string; token?: string; tokenProvider?: () => Promise<string | null> }) {
-    this.http = options.http ?? fetch;
+    // Native Workers fetch requires the global receiver, not the verifier instance.
+    this.http = options.http ?? ((input, init) => globalThis.fetch(input, init));
   }
-  private async request(url: string): Promise<Response> {
+  // Workers supports manual, not error. Only successful responses pass the existing status guards;
+  // the sole accepted redirect is the explicitly validated artifact download below.
+  private async request(url: string, stage: "run" | "jobs" | "artifacts" | "main"): Promise<Response> {
     const token = this.options.token ?? await this.options.tokenProvider?.();
-    const response = await this.http(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
-      headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+    const response = await this.http(url, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000),
+      headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": githubUserAgent,
         ...(token ? { Authorization: "Bearer " + token } : {}) } });
-    if (!response.ok) throw new TypeError("Trusted GitHub evidence unavailable (" + response.status + ")");
+    if (!response.ok) {
+      // Fixed diagnostic categories only; never expose tokens, provider bodies or arbitrary headers.
+      const rateLimited = (response.status === 403 || response.status === 429) &&
+        (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after") || response.status === 429);
+      throw new TypeError(`Trusted GitHub evidence unavailable (${response.status}) [${stage}; ${rateLimited ? "rate-limit" : "provider-rejected"}]`);
+    }
     return response;
   }
-  private async api<T>(path: string): Promise<T> {
-    return (await this.request(`https://api.github.com/repos/${repository}/${path}`)).json() as Promise<T>;
+  private async api<T>(path: string, stage: "run" | "jobs" | "artifacts" | "main"): Promise<T> {
+    return (await this.request(`https://api.github.com/repos/${repository}/${path}`, stage)).json() as Promise<T>;
   }
   private async raw(revision: string, path: string): Promise<string> {
     // Authorization is never sent to raw.githubusercontent.com.
     const response = await this.http(`https://raw.githubusercontent.com/${repository}/${revision}/${path}`,
-      { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000) });
+      { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new TypeError("Canonical GitHub source unavailable");
     const bytes = await response.text();
     if (bytes.length > 2_000_000) throw new TypeError("Constitution source exceeds bounded size");
@@ -52,13 +61,13 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
   private async archive(id: number, digest: string): Promise<Record<string, unknown>> {
     const token = this.options.token ?? await this.options.tokenProvider?.();
     const initial = await this.http(`https://api.github.com/repos/${repository}/actions/artifacts/${id}/zip`, {
-      redirect: "manual", signal: AbortSignal.timeout(30000), headers: { Accept: "application/vnd.github+json", ...(token ? { Authorization: "Bearer " + token } : {}) }
+      redirect: "manual", signal: AbortSignal.timeout(30000), headers: { Accept: "application/vnd.github+json", "User-Agent": githubUserAgent, ...(token ? { Authorization: "Bearer " + token } : {}) }
     });
     let response = initial;
     if (initial.status === 302) {
       const url = new URL(initial.headers.get("location") ?? "");
-      if (url.protocol !== "https:" || !(/^productionresults[a-z0-9]*\.blob\.core\.windows\.net$/.test(url.hostname) || url.hostname.endsWith(".githubusercontent.com"))) throw new TypeError("Untrusted artifact redirect");
-      response = await this.http(url, { redirect: "error", signal: AbortSignal.timeout(30000) }); // No bearer token crosses origin.
+      if (url.protocol !== "https:" || url.port !== "" || url.username !== "" || url.password !== "" || !(/^productionresults[a-z0-9]*\.blob\.core\.windows\.net$/.test(url.hostname) || url.hostname.endsWith(".githubusercontent.com"))) throw new TypeError("Untrusted artifact redirect");
+      response = await this.http(url, { redirect: "manual", signal: AbortSignal.timeout(30000) }); // No bearer token crosses origin.
     }
     if (!response.ok) throw new TypeError("Authenticated GitHub artifact read unavailable");
     const chunks: Uint8Array[] = []; let length = 0;
@@ -75,15 +84,15 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
   async prepare(revision: string, runId: string): Promise<ConstitutionPublicationCandidate> {
     if (!/^[a-f0-9]{40}$/.test(revision) || !/^\d+$/.test(runId)) throw new TypeError("Exact publication SHA/run required");
     if (!/^[a-f0-9]{40}$/.test(this.options.runtimeRevision ?? "")) throw new TypeError("Trusted deployment workflow revision unavailable");
-    const run = await this.api<ProviderRun>(`actions/runs/${runId}`);
+    const run = await this.api<ProviderRun>(`actions/runs/${runId}`, "run");
     if (run.id !== Number(runId) || run.head_sha !== revision || run.status !== "completed" || run.conclusion !== "success" ||
         run.repository?.full_name !== repository || !["push", "workflow_dispatch"].includes(run.event) ||
         ![".github/workflows/ci.yml", ".github/workflows/release-gate.yml"].includes(run.path) ||
         !Number.isInteger(run.run_attempt) || run.run_attempt < 1) throw new TypeError("Full Gate provenance mismatch");
-    const [{ jobs }, { artifacts }, patch, originals, workflow, trustedWorkflow] = await Promise.all([
-      this.api<{ jobs: ProviderJob[] }>(`actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`),
-      this.api<{ artifacts: ProviderArtifact[] }>(`actions/runs/${runId}/artifacts?per_page=100`),
-      this.raw(revision, constitutionPublicationPatchPath), this.files(revision),
+    const [{ jobs }, { artifacts }, originals, workflow, trustedWorkflow] = await Promise.all([
+      this.api<{ jobs: ProviderJob[] }>(`actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`, "jobs"),
+      this.api<{ artifacts: ProviderArtifact[] }>(`actions/runs/${runId}/artifacts?per_page=100`, "artifacts"),
+      this.files(revision),
       this.raw(revision, run.path), this.raw(this.options.runtimeRevision!, run.path)
     ]);
     if (workflow !== trustedWorkflow) throw new TypeError("Full Gate workflow differs from trusted deployment");
@@ -95,13 +104,16 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
     const artifact = artifacts.filter(item => Number.isInteger(item.id) && item.id > 0 && item.name === `release-gate-evidence-${revision}` && item.expired === false &&
       item.workflow_run?.id === Number(runId) && item.workflow_run.head_sha === revision && /^sha256:[a-f0-9]{64}$/.test(item.digest)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
     if (!artifact) throw new TypeError("Full Gate artifact missing/expired");
+    const expectedBaseline = attestConstitutionAuthoritySources(originals, revision, runId);
+    const profile = constitutionPublicationProfile(expectedBaseline.policyVersion);
+    const patch = await this.raw(revision, profile.patchPath);
     const files = applyConstitutionPublicationPatch(originals, patch);
     const attestation = validateConstitutionAuthoritySetAttestation(attestConstitutionAuthoritySources(files, revision, runId));
+    if (attestation.policyVersion !== profile.targetVersion) throw new TypeError("Publication transition target mismatch");
     const evidence = await this.archive(artifact.id, artifact.digest);
-    const recorded = evidence["artifacts/constitution-1.3-authority-set.json"] as ConstitutionAuthoritySetAttestation;
+    const recorded = evidence[profile.attestationPath] as ConstitutionAuthoritySetAttestation;
     const recordedBaseline = evidence["artifacts/constitution-authority-set.json"] as ConstitutionAuthoritySetAttestation;
-    const expectedBaseline = attestConstitutionAuthoritySources(originals, revision, runId);
-    const descriptor = evidence["artifacts/constitution-1.3-candidate.json"] as Record<string, unknown>;
+    const descriptor = evidence[profile.descriptorPath] as Record<string, unknown>;
     const manifest = evidence["artifacts/release-gate-evidence.json"] as Record<string, unknown>;
     if (JSON.stringify(validateConstitutionAuthoritySetAttestation(recorded)) !== JSON.stringify(attestation) ||
         JSON.stringify(validateConstitutionAuthoritySetAttestation(recordedBaseline)) !== JSON.stringify(expectedBaseline) ||
@@ -127,7 +139,7 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
       if (JSON.stringify(candidate.attestation) !== JSON.stringify(attestation) ||
           this.options.runtimePolicyVersion !== attestation.policyVersion ||
           !/^[a-f0-9]{40}$/.test(this.options.runtimeRevision ?? "")) return false;
-      const main = await this.api<{ object: { sha: string } }>("git/ref/heads/main");
+      const main = await this.api<{ object: { sha: string } }>("git/ref/heads/main", "main");
       if (main.object.sha !== this.options.runtimeRevision) return false;
       const active = await this.files(main.object.sha);
       return constitutionPublicationPaths.every(path => active[path] === candidate.files[path]) &&

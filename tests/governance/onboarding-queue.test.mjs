@@ -43,3 +43,12 @@ test("new RUE observation is later than historic sealed queue source", () => {
   q.entries.at(-1).observedAt=entry.observedAt;
   assert.deepEqual(check(q),[]);
 });
+
+test("preserves historical queue version and rejects forged or unsupported successor", () => {
+  const historical = structuredClone(queue); historical.sealedBaseline.policyVersion = "1.4.0";
+  assert.ok(check(historical).some(s => s.includes("historical policy")));
+  const unsupported = structuredClone(policy); unsupported.policyVersion = "9.9.9";
+  assert.ok(validateOnboardingQueue(queue, governed, unsupported).some(s => s.includes("authority version mismatch")));
+  const mismatch = structuredClone(policy); mismatch.policyVersion = policy.policyVersion === "1.3.0" ? "1.4.0" : "1.3.0";
+  assert.ok(validateOnboardingQueue(queue, governed, mismatch).some(s => s.includes("authority version mismatch")));
+});

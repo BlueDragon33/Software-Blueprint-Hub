@@ -16,6 +16,7 @@ import {
   WorkQualityApplicationService
 } from "@blueprint-os/application";
 import { GitHubConstitutionPublicationVerifier } from "./constitution-publication";
+import { publicationRuntimeRevision } from "./publication-runtime-revision";
 import { PostgresWorkflowExecutionJournal } from "./workflow-execution-journal";
 export { PostgresWorkflowExecutionAuthority } from "./workflow-execution-authority";
 export { PostgresWorkflowExecutionJournal } from "./workflow-execution-journal";
@@ -24,6 +25,7 @@ export { PinnedInspectionQaVerifier } from "./workflow-observation-qa";
 export { executeAndVerifyScopedInspection } from "./workflow-inspection-pipeline";
 export { PostgresWorkflowInspectionQaJournal } from "./workflow-inspection-qa-journal";
 import { AuthorityService } from "@blueprint-os/core";
+import { PostgresSsoIdentityStore, type SsoIdentityStore } from "./sso-identity-store";
 import {
   createPrismaClient,
   PostgresAuthorityRepository,
@@ -40,6 +42,9 @@ import {
 
 export interface BlueprintServerRuntime {
   readonly prisma: BlueprintPrismaClient;
+  readonly sso: SsoIdentityStore;
+  readonly probeReviewSchema:()=>Promise<{authorityReady:boolean;reviewDecisionReady:boolean}>;
+  readonly resolveLinkedAppManagementPrincipal: (subject:string,principalId:string)=>Promise<string|null>;
   readonly authority: AuthorityService;
   readonly constitutionAuthority: ConstitutionAuthorityApplicationService;
   readonly profiles: ProjectProfileApplicationService;
@@ -70,13 +75,14 @@ export function createBlueprintServerRuntime(
   const authority = new AuthorityService(authorityRepository);
   const constitutionAuthorityRepository =
     new PostgresConstitutionAuthorityRepository(prisma);
+  const runtimeRevision = publicationRuntimeRevision(process.env.BLUEPRINT_LOCAL_RUNTIME_REVISION, process.env.VERCEL_GIT_COMMIT_SHA);
   const constitutionAuthority = new ConstitutionAuthorityApplicationService(
     constitutionAuthorityRepository,
     authority,
     new GitHubConstitutionPublicationVerifier({
       runtimePolicyVersion: CONSTITUTION_POLICY_VERSION,
       ...(publicationTokenProvider ? { tokenProvider: publicationTokenProvider } : {}),
-      ...(process.env.VERCEL_GIT_COMMIT_SHA ? { runtimeRevision: process.env.VERCEL_GIT_COMMIT_SHA } : {}),
+      ...(runtimeRevision ? { runtimeRevision } : {}),
       ...(process.env.CONSTITUTION_GITHUB_READ_TOKEN ? { token: process.env.CONSTITUTION_GITHUB_READ_TOKEN } : {})
     })
   );
@@ -134,8 +140,16 @@ export function createBlueprintServerRuntime(
   const workflowExecutionJournal = new PostgresWorkflowExecutionJournal(prisma);
   const workflowExecutionAuthority = new PostgresWorkflowExecutionAuthorityRepository(prisma);
 
+  const sso = new PostgresSsoIdentityStore(prisma);
   return Object.freeze({
     prisma,
+    sso,
+    probeReviewSchema: async () => {
+      const rows = await prisma.$queryRaw<{authorityReady:boolean;reviewDecisionReady:boolean}[]>`SELECT to_regclass('public."SystemBootstrap"') IS NOT NULL AS "authorityReady", to_regclass('public."HumanProfessionalReviewDecision"') IS NOT NULL AS "reviewDecisionReady"`;
+      if(rows.length!==1||!rows[0])throw Error('Canonical schema probe unavailable');
+      return rows[0];
+    },
+    resolveLinkedAppManagementPrincipal:(subject:string,principalId:string)=>sso.resolveLinkedPrincipal(subject,principalId),
     authority,
     constitutionAuthority,
     profiles,
