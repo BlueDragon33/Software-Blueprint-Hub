@@ -154,3 +154,49 @@ export function validateCommunicationMessage(name: CommunicationMessageName, val
   const valid = validator(value);
   return Object.freeze({ valid: Boolean(valid), errors: Object.freeze(normalizeErrors(validator.errors)) });
 }
+
+/** Expected observations must be obtained independently by the caller from the
+ * pinned schema and the actual owning repository/revision, never from the
+ * submitted report. This comparison does not authenticate the caller or sender.
+ * A matching report remains an observation, not an accepted canonical receipt.
+ */
+export interface CommunicationPortReportExpectation {
+  readonly appId: string;
+  readonly repositoryId: number;
+  readonly sourceRevision: string;
+  readonly contractDigest: string;
+}
+
+export function compareCommunicationPortReport(
+  value: unknown,
+  expected: CommunicationPortReportExpectation
+): ContractValidationResult {
+  const shape = validateCommunicationMessage("PortReport", value);
+  if (!shape.valid) return shape;
+  const keys = ["appId", "repositoryId", "sourceRevision", "contractDigest"] as const;
+  const errors: ContractValidationError[] = [];
+  if (!expected || typeof expected !== "object" ||
+      !keys.every(key => Object.hasOwn(expected, key)) ||
+      typeof expected.appId !== "string" ||
+      !/^BP-(00|01|04|06|07|08|09A|09B|11|12)$/.test(expected.appId) ||
+      !Number.isSafeInteger(expected.repositoryId) || expected.repositoryId < 1 ||
+      typeof expected.sourceRevision !== "string" ||
+      !/^(?!0{40}$)[a-f0-9]{40}$/.test(expected.sourceRevision) ||
+      typeof expected.contractDigest !== "string" ||
+      !/^sha256:[a-f0-9]{64}$/.test(expected.contractDigest)) {
+    return Object.freeze({ valid: false, errors: Object.freeze([{
+      instancePath: "", schemaPath: "#/reportBinding", keyword: "expectedBinding",
+      message: "Independent expected report binding is unavailable or invalid"
+    }]) });
+  }
+  const report = value as CommunicationPortReportExpectation;
+  for (const key of keys) {
+    if (report[key] !== expected[key]) {
+      errors.push({
+        instancePath: "/" + key, schemaPath: "#/reportBinding", keyword: "bindingMismatch",
+        message: "does not match the independently supplied expected binding"
+      });
+    }
+  }
+  return Object.freeze({ valid: errors.length === 0, errors: Object.freeze(errors) });
+}
