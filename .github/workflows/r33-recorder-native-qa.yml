@@ -1,4 +1,4 @@
-name: R33 Canonical Recorder scoped Worker build
+name: R33 Canonical Recorder scoped disconnected D1 QA
 on:
   push:
     branches: [candidate/r33-recorder-native-qa-20261201]
@@ -10,6 +10,9 @@ jobs:
     if: github.repository == 'BlueDragon33/Software-Blueprint-Hub' && github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    env:
+      CLOUDFLARE_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v5
         with:
@@ -23,37 +26,99 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Build exact isolated Worker using existing retained mechanism
+      - name: Pin product source and prepare only new isolated QA overlay
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = c267737b1fff0f5ae354f62dcb3dd8a9c218b926
           test "$(git rev-parse 'HEAD^{tree}')" = 5414c8ee5caadbfa116c27d27562188a5b9a6f92
-          test "$(git hash-object experiments/d1-publication/retain-worker-bundle.sh)" = c2374d869e6ed4757ebf9ba04ebb67eb813be984
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-          p=Path("experiments/d1-publication/retain-worker-bundle.sh").read_bytes()
-          old=b"export EXPECTED_CANDIDATE_REVISION=0c2243342f0bb787fd93d3351c1a1a1d7f30e4f0"
-          assert p.count(old)==1
-          Path(os.environ["RUNNER_TEMP"],"retain-exact.sh").write_bytes(p.replace(old,b"export EXPECTED_CANDIDATE_REVISION=c267737b1fff0f5ae354f62dcb3dd8a9c218b926"))
-          PY
-          bash "$RUNNER_TEMP/retain-exact.sh" "$PWD"
-      - name: Verify changed Recorder is present in compiled server and check affected workspaces
+          test "$(git hash-object experiments/d1-publication/d1-fixture.ts)" = b00caea545881e95f5733ce94cc0e0257e939d26
+          test "$(git hash-object apps/web/worker/d1-worker-host.mjs)" = 3669151c7019666db9e9e2fe1c33af32b817a10b
+          test "$(git hash-object packages/application/src/dependency-sovereignty-recorder.ts)" = c11307832e0d6472df6d588dba559fefeccd527b
+          pnpm install --frozen-lockfile
+          npm ci --prefix experiments/d1-publication --no-audit --no-fund
+          test -z "$(git status --porcelain --untracked-files=all)"
+          cat > experiments/d1-publication/tests/r33-recorder-degraded.test.ts <<'TEST'
+          // QA-only overlay; exact product source remains frozen. Isolated fixture identity, not live Owner.
+          import { newD1Fixture } from "../d1-fixture";
+          import { describe, expect, it } from "vitest";
+          import type { ProjectProfile } from "../../../packages/contracts/src";
+          import { recordHubRecoveryCandidate, hubRecorderProjectId, retainedRecoveryEvidence } from "../../../packages/application/src";
+          import { createD1BlueprintServerRuntime } from "../../../packages/runtime/src/d1";
+          import { createD1WorkerHost } from "../../../apps/web/worker/d1-worker-host.mjs";
+          
+          describe("R33 recorder disconnected degradation and recovery", () => {
+            it("preserves native candidate across denied host requests and resumes native readback without fallback", async () => {
+              const f=await newD1Fixture();
+              try {
+                const now="2026-12-01T10:00:00Z";
+                const p:ProjectProfile={
+                  id:"profile:blueprint-os",projectId:hubRecorderProjectId,name:"Disposable recorder fixture",
+                  projectType:"web-application",blueprintLevel:"B4",primaryUsers:["fixture"],
+                  jobsToBeDone:["Verify degraded candidate readback."],dataSensitivity:"internal",
+                  persistence:"server",authentication:"required",authorization:"role-based",
+                  deploymentTarget:"managed-web",expectedLifetime:"long-lived",
+                  meta:{schemaVersion:"1.0.0",recordVersion:1,createdAt:now,updatedAt:now}
+                };
+                const runtime=createD1BlueprintServerRuntime(f.binding);
+                await runtime.profiles.create(f.admin,p);
+                const staged=await recordHubRecoveryCandidate(runtime.authority,runtime.profiles,runtime.workQuality,f.admin,0,now);
+                let reads=0, bridgeCalls=0, interrupt=false;
+                const host=createD1WorkerHost({async fetch(){
+                  reads++;
+                  const reader=createD1BlueprintServerRuntime(f.binding);
+                  return Response.json(await reader.workQuality.listQualityGates(f.admin,hubRecorderProjectId));
+                }},async (binding,callback)=>{
+                  bridgeCalls++;
+                  expect(binding).toBe(f.binding);
+                  if(interrupt)throw new Error("fixture-private-runtime-failure");
+                  return callback();
+                });
+                const request=new Request("http://localhost/isolated-readback");
+                const correct={BLUEPRINT_PERSISTENCE_PROVIDER:"d1",BLUEPRINT_CANONICAL_DB:f.binding};
+                for(const env of [{BLUEPRINT_PERSISTENCE_PROVIDER:"d1"},{BLUEPRINT_PERSISTENCE_PROVIDER:"postgres",BLUEPRINT_CANONICAL_DB:f.binding}]){
+                  const denied=await host.fetch(request,env,{});
+                  expect(denied.status).toBe(503);
+                  expect(denied.headers.get("cache-control")).toBe("private, no-store");
+                  expect(await denied.text()).toBe("Canonical persistence unavailable");
+                }
+                expect(bridgeCalls).toBe(0);
+                expect(reads).toBe(0);
+                interrupt=true;
+                const failed=await host.fetch(request,correct,{});
+                expect(failed.status).toBe(503);
+                expect(await failed.text()).toBe("Canonical persistence unavailable");
+                expect(reads).toBe(0);
+                interrupt=false;
+                const recovered=await host.fetch(request,correct,{});
+                expect(recovered.status).toBe(200);
+                expect(await recovered.json()).toEqual([{gate:staged,evidence:[retainedRecoveryEvidence]}]);
+                expect(reads).toBe(1);
+                expect(bridgeCalls).toBe(2);
+                expect(staged.status).toBe("candidate");
+              }finally{await f.dispose();}
+            });
+          });
+          TEST
+          sha256sum experiments/d1-publication/tests/r33-recorder-degraded.test.ts
+      - name: New disconnected native readback and host failure scenario only
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          from hashlib import sha256
-          import json
-          root=Path("apps/web/dist")
-          files=sorted(p for p in root.rglob("*") if p.is_file())
-          server=[p.read_bytes() for p in files if "server" in p.parts and p.suffix in (".js",".mjs",".cjs")]
-          for marker in (b"Candidate evidence recorded (version ", b"evidence:dependency-sovereignty:restore-7293153239",b"Canonical Hub required gate not established"):
-              assert any(marker in c for c in server), marker
-          manifest=[{"path":str(p.relative_to(root)),"sha256":sha256(p.read_bytes()).hexdigest(),"bytes":p.stat().st_size} for p in files]
-          print("R33_RECORDER_COMPILED_PROOF",json.dumps({"revision":"c267737b1fff0f5ae354f62dcb3dd8a9c218b926","files":len(files),"manifest_sha256":sha256(json.dumps(manifest,sort_keys=True,separators=(",",":")).encode()).hexdigest(),"scope":"isolated build only; no retained binary, no deployment, no human session"}))
-          PY
-          pnpm --filter @blueprint-os/application typecheck
-          pnpm --filter @blueprint-os/web exec tsc --noEmit --incremental false
+          sudo -n unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            test -z "$(ip -6 route show default)"
+            echo "R33_NETWORK_ISOLATION loopback-only; no IPv4/IPv6 default route"
+            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/r33-recorder-degraded.test.ts --reporter=default --reporter=json --outputFile.json="$4/r33-degraded.json"
+          ' _ "$(id -un)" "$PATH" "$HOME" "$RUNNER_TEMP"
+          node --input-type=module - <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync} from "node:fs";
+          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/r33-degraded.json","utf8"));
+          assert.equal(r.numTotalTests,1);assert.equal(r.numPassedTests,1);assert.equal(r.numFailedTests,0);
+          assert.equal(r.testResults.length,1);assert.ok(r.testResults[0].name.endsWith("/r33-recorder-degraded.test.ts"));
+          console.log("R33_DEGRADED_NATIVE_EVIDENCE",JSON.stringify({revision:"c267737b1fff0f5ae354f62dcb3dd8a9c218b926",total:1,passed:1,network:"loopback-only",scope:"QA-only overlay, actual native D1, host failure and same-fixture readback; injected runtime failure; not full offline app or human authentication",productionAuthority:false}));
+          JS
