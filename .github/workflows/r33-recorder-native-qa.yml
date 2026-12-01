@@ -1,0 +1,55 @@
+name: R33 Canonical Recorder scoped native D1 QA
+on:
+  push:
+    branches: [candidate/r33-recorder-native-qa-20261201]
+    paths: ['.github/workflows/r33-recorder-native-qa.yml']
+permissions:
+  contents: read
+jobs:
+  exact-candidate:
+    if: github.repository == 'BlueDragon33/Software-Blueprint-Hub' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CLOUDFLARE_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ec3266e85af28a3e99f3fc494ef4ae4e83fff985
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.4.0
+          run_install: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify frozen candidate and install existing locked test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ec3266e85af28a3e99f3fc494ef4ae4e83fff985
+          test "$(git rev-parse 'HEAD^{tree}')" = 5df2d8d110cda0e59ae1f08ba6c0cd4aaa684605
+          test "$(git hash-object experiments/d1-publication/tests/hub-recovery-candidate.test.ts)" = b9226d6600e248c8cea0533ae2d7f7363718db76
+          test "$(git hash-object packages/application/src/dependency-sovereignty-recorder.ts)" = c11307832e0d6472df6d588dba559fefeccd527b
+          node -e 'if(process.versions.node.split(".")[0]!=="24")process.exit(1);console.log(process.version)'
+          pnpm install --frozen-lockfile
+          npm ci --prefix experiments/d1-publication --no-audit --no-fund
+      - name: Execute only the three new isolated workerd D1 tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/hub-recovery-candidate.test.ts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/r33-recorder-native.json"
+          node --input-type=module - <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/r33-recorder-native.json","utf8"));
+          assert.equal(r.numTotalTests,3);
+          assert.equal(r.numPassedTests,3);
+          assert.equal(r.numFailedTests,0);
+          assert.equal(r.testResults.length,1);
+          assert.ok(r.testResults[0].name.endsWith("/experiments/d1-publication/tests/hub-recovery-candidate.test.ts"));
+          console.log("R33_RECORDER_NATIVE_EVIDENCE",JSON.stringify({revision:"ec3266e85af28a3e99f3fc494ef4ae4e83fff985",total:r.numTotalTests,passed:r.numPassedTests,failed:r.numFailedTests,cases:r.testResults[0].assertionResults.map(x=>({name:x.title,status:x.status})),scope:"disposable workerd D1 fixture; no live human authentication, no acceptance or production authority"}));
+          JS
