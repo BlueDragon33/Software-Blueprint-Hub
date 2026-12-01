@@ -1,0 +1,94 @@
+name: BACI exact scoped UI candidate
+on:
+  push:
+    branches: [candidate/baci-readiness-qa-20261201]
+    paths: ['.github/workflows/baci-readiness-qa.yml']
+permissions:
+  contents: read
+jobs:
+  scoped:
+    if: github.repository == 'BlueDragon33/Software-Blueprint-Hub' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 302cb01119ad57b418b2f2fd4a2146e42639f60f
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.4.0
+          run_install: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Exact source and scoped render checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 302cb01119ad57b418b2f2fd4a2146e42639f60f
+          test "$(git rev-parse 'HEAD^{tree}')" = aeb68f7dc02a2787df65692fd15bf1c853828200
+          test "$(git hash-object 'packages/ui/src/index.tsx')" = cd922b1f4d0154d23ec29dbb41564f3471b03a6c
+          test "$(git hash-object 'apps/web/app/projects/[projectId]/_components/readiness-overview.tsx')" = 422e511d22479a4c71bfdb99c0f89c967c108324
+          test "$(git hash-object 'apps/web/app/globals.css')" = 65453fc19a26fa47749dfc8f9121ee69dc335eb8
+          test "$(git hash-object 'tests/web/baci-readiness.test.tsx')" = f4ffd531bc7061b4707e755e3328ac2b1aff20b7
+          node -e 'if(process.versions.node.split(".")[0]!=="24")process.exit(1);console.log(process.version)'
+          pnpm install --frozen-lockfile
+          pnpm --filter @blueprint-os/ui typecheck
+          BACI_RENDER_FIXTURE="$RUNNER_TEMP/baci.html" pnpm exec vitest run tests/web/baci-readiness.test.tsx --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/baci.json"
+          node -e 'const r=JSON.parse(require("node:fs").readFileSync(process.env.RUNNER_TEMP+"/baci.json","utf8"));if(r.numTotalTests!==6||r.numPassedTests!==6||r.numFailedTests!==0)process.exit(1);console.log("BACI_RENDER_6_OF_6")'
+      - name: Native Chromium actual fixture interaction
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm exec playwright install chromium
+          node --input-type=module - <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          import { chromium } from "@playwright/test";
+          const html=readFileSync(process.env.RUNNER_TEMP+"/baci.html","utf8");
+          const browser=await chromium.launch({headless:true});
+          try {
+            for(const view of [{width:1280,height:800},{width:390,height:844},{width:320,height:800}]){
+              const page=await browser.newPage({viewport:view,hasTouch:view.width<500,reducedMotion:"reduce"});
+              const errors=[];page.on("pageerror",e=>errors.push(String(e)));
+              await page.setContent(html);
+              const disclosures=page.locator("details.bp-context-disclosure");
+              const visibleRows=()=>page.locator(".readiness-gate-row:visible,.readiness-blocker:visible").count();
+              assert.equal(await disclosures.count(),2);
+              assert.equal(await visibleRows(),2);
+              assert.ok(await page.getByText("missing-gate",{exact:true}).first().isVisible());
+              assert.ok(await page.getByText("primary-work",{exact:true}).first().isVisible());
+              assert.ok(await page.getByText("1 failed gates",{exact:true}).isVisible());
+              assert.ok(await page.getByRole("heading",{name:"Define missing gate"}).isVisible());
+              const first=disclosures.nth(0).locator("summary");
+              await first.focus();
+              await first.press("Enter");
+              assert.equal(await visibleRows(),4);
+              assert.ok(await page.getByText("failed-gate",{exact:true}).first().isVisible());
+              await first.press("Space");
+              assert.equal(await visibleRows(),2);
+              assert.ok(await first.evaluate(e=>document.activeElement===e));
+              const second=disclosures.nth(1).locator("summary");
+              if(view.width<500)await second.tap();else await second.click();
+              assert.equal(await visibleRows(),3);
+              assert.ok(await page.getByText("secondary-work",{exact:true}).first().isVisible());
+              const geometry=await page.evaluate(()=>{
+                const el=document.querySelector("summary.bp-context-disclosure__summary");
+                const p=el.parentElement;
+                const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
+                const lum=a=>a.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
+                const a=lum(rgb(getComputedStyle(el).color)),b=lum(rgb(getComputedStyle(p).backgroundColor));
+                return {width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,height:el.getBoundingClientRect().height,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+              });
+              assert.ok(geometry.scrollWidth<=geometry.width+1,JSON.stringify(geometry));
+              assert.ok(geometry.height>=44,JSON.stringify(geometry));
+              assert.ok(geometry.contrast>=4.5,JSON.stringify(geometry));
+              assert.equal(errors.length,0);
+              console.log("BACI_CHROMIUM_FIXTURE",JSON.stringify({view,defaultRows:2,totalRows:5,keyboard:true,secondaryClickOrTap:true,...geometry,pageErrors:errors.length}));
+              await page.close();
+            }
+          }finally{await browser.close()}
+          console.log("BACI_CHROMIUM_3_VIEWPORTS_PASS");
+          JS
