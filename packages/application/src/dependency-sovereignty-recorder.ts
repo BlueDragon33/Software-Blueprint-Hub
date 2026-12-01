@@ -3,6 +3,14 @@ import type { AuthenticatedActor, AuthorityService } from "@blueprint-os/core";
 import type { WorkQualityApplicationService } from "./work-quality-service";
 
 export const dependencySovereigntyGateId = "gate:operations:dependency-sovereignty";
+export const sovereigntyReviewRequirements = Object.freeze([
+  "Dependency inventory and budget",
+  "Canonical owner for durable data",
+  "Applicable offline and degraded behavior",
+  "Export, restore or migration path",
+  "No unjustified mandatory paid-provider lock-in",
+  "Security controls appropriate to data consequence"
+] as const);
 const exactRevision = /^[a-f0-9]{40}$/;
 const evidenceId = /^evidence:dependency-sovereignty:[a-z0-9-]+$/;
 
@@ -151,14 +159,7 @@ export async function recordHubRecoveryCandidate(
       id: dependencySovereigntyGateId,
       projectId: hubRecorderProjectId,
       name: "Operational sovereignty and dependency minimization",
-      requirements: [
-        "Dependency inventory and budget",
-        "Canonical owner for durable data",
-        "Applicable offline and degraded behavior",
-        "Export, restore or migration path",
-        "No unjustified mandatory paid-provider lock-in",
-        "Security controls appropriate to data consequence"
-      ],
+      requirements: [...sovereigntyReviewRequirements],
       status: "not-ready",
       evidenceIds: [],
       meta: { schemaVersion: "1.0.0", recordVersion: 1, createdAt: now, updatedAt: now }

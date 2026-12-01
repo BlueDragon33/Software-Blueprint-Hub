@@ -43,3 +43,6 @@ function getPostgresRuntime(): BlueprintServerRuntime {
 export function getBlueprintServerRuntime(): WebBlueprintServerRuntime {
   return d1Scope.select(process.env.BLUEPRINT_PERSISTENCE_PROVIDER,getPostgresRuntime);
 }
+
+// Only the compiled Cloudflare host supplies this provenance; local Node is not an admitted review runtime.
+export function trustedD1ReviewRevision(): string | null { return null; }

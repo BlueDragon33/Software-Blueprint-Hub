@@ -1,9 +1,9 @@
 "use server";
 
-import { recordHubRecoveryCandidate } from "@blueprint-os/application";
+import { recordHubRecoveryCandidate, recordHubSovereigntyDeferral } from "@blueprint-os/application";
 import { revalidatePath } from "next/cache";
 import { resolveWebActor } from "../../../../src/auth/server-actor";
-import { getBlueprintServerRuntime, hasD1WorkerRuntime } from "../../../../src/server/runtime";
+import { getBlueprintServerRuntime, hasD1WorkerRuntime, trustedD1ReviewRevision } from "../../../../src/server/runtime";
 
 export interface RecorderActionState {
   readonly ok: boolean;
@@ -32,5 +32,29 @@ export async function recordRecoveryCandidateAction(
     return { ok: true, message: "Candidate evidence recorded (version " + gate.meta.recordVersion + "). No PASS or release authority." };
   } catch {
     return { ok: false, message: "Candidate intake rejected or interrupted. Reload the canonical register before retrying." };
+  }
+}
+
+export async function recordSovereigntyDeferralAction(
+  _previous: RecorderActionState, form: FormData
+): Promise<RecorderActionState> {
+  const revision = trustedD1ReviewRevision();
+  if (!hasD1WorkerRuntime() || !revision) return { ok: false, message: "Trusted native D1 review runtime required." };
+  const version = form.get("version");
+  const packetDigest = form.get("packetDigest");
+  if (form.get("decision") !== "defer" || form.get("confirm") !== "on" ||
+      typeof version !== "string" || !/^[1-9][0-9]*$/.test(version) ||
+      typeof packetDigest !== "string" || !/^[a-f0-9]{64}$/.test(packetDigest)) {
+    return { ok: false, message: "Review the exact packet and explicitly confirm deferral." };
+  }
+  try {
+    const actor = await resolveWebActor();
+    const runtime = getBlueprintServerRuntime();
+    const result = await recordHubSovereigntyDeferral(runtime.authority, runtime.profiles, runtime.workQuality,
+      actor, revision, { expectedRecordVersion: Number(version), packetDigest, decision: "defer" }, new Date().toISOString());
+    revalidatePath("/projects/project%3Ablueprint-os/quality");
+    return { ok: true, message: "Authenticated deferral recorded and read back (version " + result.gate.meta.recordVersion + "). Gate remains candidate. No PASS or release authority." };
+  } catch {
+    return { ok: false, message: "Review rejected, interrupted or changed. Reload the canonical register; no acceptance claimed." };
   }
 }

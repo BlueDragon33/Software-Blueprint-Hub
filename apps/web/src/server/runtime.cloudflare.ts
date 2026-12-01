@@ -30,3 +30,7 @@ export function getBlueprintServerRuntime():WebBlueprintServerRuntime {
   // module instances do not share the entry module's AsyncLocalStorage.
   return scope.hasD1Context()?scope.select("d1",()=>{throw Error("No PostgreSQL fallback")}):runtime();
 }
+
+export function trustedD1ReviewRevision(): string | null {
+  return hasD1WorkerRuntime() && /^[a-f0-9]{40}$/.test(workerBuildRevision) ? workerBuildRevision : null;
+}

@@ -4,9 +4,10 @@ import {
 } from "../_components/project-workspace";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
 import { QualityGateRegister } from "./quality-gate-register";
-import { dependencySovereigntyGateId, hubRecorderProjectId } from "@blueprint-os/application";
-import { hasD1WorkerRuntime } from "../../../../src/server/runtime";
+import { dependencySovereigntyGateId, hubRecorderProjectId, prepareHubSovereigntyReview } from "@blueprint-os/application";
+import { hasD1WorkerRuntime, trustedD1ReviewRevision } from "../../../../src/server/runtime";
 import { RecoveryCandidateIntake } from "./recovery-candidate-intake";
+import { SovereigntyReviewPanel } from "./sovereignty-review-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,15 @@ export default async function ProjectQualityPage({
     hasD1WorkerRuntime() &&
     (!recorderGate || recorderGate.status === "not-ready" || recorderGate.status === "candidate") &&
     await workspace.runtime.authority.canExerciseConstitutionalAuthority(workspace.actor);
+
+  const reviewRevision = recorderAvailable ? trustedD1ReviewRevision() : null;
+  let reviewPacket: Awaited<ReturnType<typeof prepareHubSovereigntyReview>> | null = null;
+  if (reviewRevision && recorderGate?.status === "candidate") {
+    try {
+      reviewPacket = await prepareHubSovereigntyReview(workspace.runtime.authority, workspace.runtime.profiles,
+        workspace.runtime.workQuality, workspace.actor, reviewRevision);
+    } catch { /* Do not hide canonical register if the separate review is unavailable. */ }
+  }
 
   const pass = gateModels.filter((item) => item.gate.status === "pass").length;
   const candidate = gateModels.filter(
@@ -89,6 +99,9 @@ export default async function ProjectQualityPage({
         </div>
 
         {recorderAvailable ? <RecoveryCandidateIntake version={recorderGate?.meta.recordVersion ?? 0} /> : null}
+        {reviewPacket ? <SovereigntyReviewPanel packet={reviewPacket} /> :
+          recorderAvailable && recorderGate?.status === "candidate" ?
+            <p className="workspace-empty-inline">Exact authenticated review packet unavailable. No acceptance or review mutation enabled.</p> : null}
 
         {gateModels.length ? (
           <QualityGateRegister gateModels={gateModels} />
