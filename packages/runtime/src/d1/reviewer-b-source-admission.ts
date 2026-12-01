@@ -42,7 +42,7 @@ export interface ReviewSourceReadPorts {
   readonly execution: Pick<D1WorkflowExecutionJournal, "read">;
   readonly qa: Pick<D1WorkflowInspectionQaJournal, "readVerified">;
   readonly validatePlan: (plan: unknown) => unknown;
-  readonly validateOrder: (order: unknown) => unknown;
+  readonly validateOrder: (order: unknown, expectedPolicyVersion: string) => unknown;
   readonly verifyGrant: typeof verifyWorkflowExecutionGrant;
   readonly grantDigest: (grant: Awaited<ReturnType<typeof verifyWorkflowExecutionGrant>>["grant"]) => string;
   readonly loadWorkflowAuthority: (projectId: string, workflowId: string, policyVersion: string) => Promise<WorkflowExecutionAuthority>;
@@ -108,7 +108,8 @@ export class ReviewerBSourceAdmissionService {
   }>) {
     const {plan,order,grant,requestId} = structuredClone(input);
     this.ports.validatePlan(plan);
-    this.ports.validateOrder(order);
+    // This first comparison is structural only; the proposed plan is not law.
+    this.ports.validateOrder(order,plan.policyVersion);
     if (!DIGEST.test(requestId) || requestId !== order.issuerGrantDigest) return fail("REQUEST_ID");
     for (const key of ["projectId","repository","pullRequestNumber","workPackageId",
       "workPackageRecordVersion","workflowId","workflowDigest","sourceRevision",
@@ -132,7 +133,11 @@ export class ReviewerBSourceAdmissionService {
           binding.context.canonicalDigest !== plan.canonicalSourceRevision ||
           binding.context.policyVersion !== plan.policyVersion ||
           binding.workflow.workflowId !== plan.workflowId) return fail("CURRENT_BINDING");
-      const authority = await this.ports.loadWorkflowAuthority(plan.projectId,plan.workflowId,plan.policyVersion);
+      // readCurrentBinding is a mandatory host-owned trust boundary. Its
+      // independently resolved policy, not the proposal or compiled source
+      // marker, determines which order schema instance is admitted.
+      this.ports.validateOrder(order,binding.context.policyVersion);
+      const authority = await this.ports.loadWorkflowAuthority(plan.projectId,plan.workflowId,binding.context.policyVersion);
       const now = clock();
       if (!Number.isFinite(now.getTime()) || Date.parse(order.issuedAt)>now.getTime() ||
           Date.parse(order.expiresAt)<=now.getTime()) return fail("ORDER_EXPIRED");

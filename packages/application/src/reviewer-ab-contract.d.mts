@@ -2,7 +2,8 @@
 export interface ReviewWorkOrder {
   readonly schemaVersion: "1.0.0";
   readonly kind: "review-work-order";
-  readonly policyVersion: "1.3.0";
+  /** Must equal the independently observed ACTIVE policy in runtime admission. */
+  readonly policyVersion: string;
   readonly projectId: string;
   readonly repository: string;
   readonly pullRequestNumber: number;
@@ -33,7 +34,7 @@ export interface ReviewSourceFile {
 }
 export function reviewOrderKey(order: ReviewWorkOrder): string;
 export function reviewSourceDigestV1(files: readonly ReviewSourceFile[]): string;
-export function validateReviewWorkOrder(order: unknown): Readonly<{
+export function validateReviewWorkOrder(order: unknown, expectedPolicyVersion?: string): Readonly<{
   valid: true;
   advisoryOnly: true;
   canonicalMutationAllowed: false;

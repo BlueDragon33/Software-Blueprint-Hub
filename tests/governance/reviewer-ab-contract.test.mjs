@@ -31,7 +31,7 @@ function report(o,role="A",patch={}){
 function trust(o,patch={}){
   return {verifyIssuerGrant:async()=>true,
     readCanonicalSnapshot:async()=>({
-      projectId:o.projectId,repository:o.repository,pullRequestNumber:o.pullRequestNumber,
+      policyVersion:o.policyVersion,projectId:o.projectId,repository:o.repository,pullRequestNumber:o.pullRequestNumber,
       workPackageId:o.workPackageId,workPackageRecordVersion:o.workPackageRecordVersion,
       workflowId:o.workflowId,workflowNodeId:o.workflowNodeId,workflowDigest:o.workflowDigest,sourceRevision:o.sourceRevision,
       canonicalSourceRevision:o.canonicalSourceRevision,issuerGrantDigest:o.issuerGrantDigest,
@@ -400,4 +400,36 @@ test("recovery: missing or malformed plan and reader failure do not schedule ret
   const r=await projectReviewCoordination(p,{readCanonicalReviewSnapshot:async()=>{throw Error("fixture unavailable")}},recoveryAt);
   assert.equal(r.status,"REVIEW_BLOCKED_EXTERNAL");assert.equal(r.grantIssued,false);
   assert.equal((await projectReviewCoordination({...p,allowedPaths:[]},{},recoveryAt)).blocker,"COORDINATION_READBACK_INVALID");
+});
+
+// New policy-binding delta. Synthetic contract inputs, not live ACTIVE readback.
+test("policy-recovery: explicit expected version binds order and evidence without granting authority",()=>{
+  const legacy=workOrder();
+  assert.equal(validateReviewWorkOrder(legacy).valid,true);
+  for(const policyVersion of ["1.4.0","1.5.0"]){
+    const order=workOrder({policyVersion});
+    assert.notEqual(order.orderKey,legacy.orderKey);
+    assert.throws(()=>validateReviewWorkOrder(order),/expected authority version/);
+    const v=validateReviewWorkOrder(order,policyVersion);
+    assert.equal(v.valid,true);assert.equal(v.productionAuthorized,false);
+    assert.equal(validateReviewEvidence(order,report(order),policyVersion).independenceUnverified,true);
+    assert.throws(()=>validateReviewEvidence(order,report(order),"1.3.0"),/expected authority version/);
+  }
+  assert.throws(()=>validateReviewWorkOrder(legacy,"1.03.0"),/expected authority version/);
+});
+test("policy-recovery: canonical policy mismatch or absent policy blocks advisory handoff",async()=>{
+  const order=workOrder({policyVersion:"1.4.0"}), t=trust(order);
+  assert.equal((await assess(order,report(order),report(order,"B"),t)).status,"CANONICAL_GATES_REQUIRED");
+  for(const policyVersion of ["1.3.0",undefined]){
+    await blocked(assess(order,report(order),report(order,"B"),{
+      ...t,readCanonicalSnapshot:async()=>({...await t.readCanonicalSnapshot(),policyVersion})
+    }));
+  }
+});
+test("policy-recovery: policy change during independent readback blocks completion",async()=>{
+  const order=workOrder({policyVersion:"1.4.0"}),t=trust(order);
+  let reads=0;
+  await blocked(assess(order,report(order),report(order,"B"),{
+    ...t,readCanonicalSnapshot:async()=>({...await t.readCanonicalSnapshot(),policyVersion:++reads===1?"1.4.0":"1.5.0"})
+  }));
 });

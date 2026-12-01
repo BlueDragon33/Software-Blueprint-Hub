@@ -68,10 +68,14 @@ export function reviewOrderKey(o){
     o.issuerGrantDigest,o.issuedAt,o.expiresAt,[...o.scope.allowedPaths].sort(),
     o.scope.maxFiles,o.scope.maxBytes,o.scope.maxAttempts,o.scope.maxTokensUsed]));
 }
-export function validateReviewWorkOrder(o){
+/** Legacy one-argument validation is structural/advisory for the archived 1.3
+ * wire contract. A runtime must pass its independently observed ACTIVE policy,
+ * never derive authority from this default, a Git source marker or a request. */
+export function validateReviewWorkOrder(o,expectedPolicyVersion="1.3.0"){
   exact(o,ORDER_KEYS,"work order");
-  check(o.schemaVersion==="1.0.0"&&o.kind==="review-work-order"&&o.policyVersion==="1.3.0",
-    "must preserve published Constitution 1.3.0");
+  check(typeof expectedPolicyVersion==="string"&&/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(expectedPolicyVersion)&&
+    o.schemaVersion==="1.0.0"&&o.kind==="review-work-order"&&o.policyVersion===expectedPolicyVersion,
+    "work order policy must match expected authority version");
   check(PROJECT.test(o.projectId)&&REPO.test(o.repository),"project/repository identity");
   check(positive(o.pullRequestNumber)&&positive(o.workPackageRecordVersion)&&positive(o.expectedStateVersion),
     "PR/workPackage record and canonical CAS version");
@@ -97,8 +101,8 @@ export function validateReviewWorkOrder(o){
   return Object.freeze({valid:true,advisoryOnly:true,canonicalMutationAllowed:false,
     qualityGatePassed:false,productionAuthorized:false});
 }
-export function validateReviewEvidence(o,e){
-  validateReviewWorkOrder(o);
+export function validateReviewEvidence(o,e,expectedPolicyVersion="1.3.0"){
+  validateReviewWorkOrder(o,expectedPolicyVersion);
   exact(e,EVIDENCE_KEYS,"review evidence");
   check(e.schemaVersion==="1.0.0"&&e.kind==="review-evidence"&&["A","B"].includes(e.role),
     "invalid review evidence role");
@@ -159,7 +163,9 @@ export async function assessReviewHandoff({order,aEvidence=null,bEvidence=null,n
   try{
     // Async trust callbacks cannot change the request that was admitted.
     ({order,aEvidence,bEvidence}=immutableCopy({order,aEvidence,bEvidence}));
-    validateReviewWorkOrder(order);
+    // Structural admission only; the independently read snapshot below
+    // must establish the actual ACTIVE policy before any review is accepted.
+    validateReviewWorkOrder(order,order?.policyVersion);
     check(timestamp(now)&&Date.parse(now)>=Date.parse(order.issuedAt)&&
       Date.parse(now)<Date.parse(order.expiresAt),"expired or not-yet-effective grant");
     check(trust&&typeof trust.verifyIssuerGrant==="function"&&
@@ -169,18 +175,19 @@ export async function assessReviewHandoff({order,aEvidence=null,bEvidence=null,n
     const verifyCurrentAuthority=async()=>{
       check((await trust.verifyIssuerGrant(order))===true,"unverified issuer grant");
       const state=await trust.readCanonicalSnapshot(order);
-      for(const key of ["projectId","repository","pullRequestNumber","workPackageId",
+      for(const key of ["policyVersion","projectId","repository","pullRequestNumber","workPackageId",
         "workPackageRecordVersion","workflowId","workflowNodeId","workflowDigest","sourceRevision",
         "canonicalSourceRevision","issuerGrantDigest"]){
         check(record(state)&&state[key]===order[key],"stale canonical readback: "+key);
       }
+      validateReviewWorkOrder(order,state.policyVersion);
       check(state.stateVersion===order.expectedStateVersion,"stale CAS state version");
       check(Date.parse(now)+Math.max(0,performance.now()-started)<Date.parse(order.expiresAt),
         "grant expired during asynchronous verification");
     };
     await verifyCurrentAuthority();
     if(!aEvidence)return result("A_REVIEW_REQUIRED","A execution NOT_RUN",order);
-    validateReviewEvidence(order,aEvidence);
+    validateReviewEvidence(order,aEvidence,order.policyVersion);
     check(Date.parse(aEvidence.observedAt)<=Date.parse(now),"A evidence from the future");
     check(aEvidence.role==="A"&&(await trust.verifyReviewEvidence(aEvidence,"A"))===true,
       "A source/actor/test evidence not independently verified");
@@ -189,7 +196,7 @@ export async function assessReviewHandoff({order,aEvidence=null,bEvidence=null,n
       await verifyCurrentAuthority();
       return result("B_REVIEW_REQUIRED","A handoff verified; B execution NOT_RUN",order);
     }
-    validateReviewEvidence(order,bEvidence);
+    validateReviewEvidence(order,bEvidence,order.policyVersion);
     check(Date.parse(bEvidence.observedAt)>=Date.parse(aEvidence.observedAt)&&
       Date.parse(bEvidence.observedAt)<=Date.parse(now),"B must independently follow A");
     check(bEvidence.role==="B"&&
