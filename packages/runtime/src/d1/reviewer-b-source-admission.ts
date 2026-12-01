@@ -22,6 +22,20 @@ const fail = (code: string): never => { throw new Error("REVIEW_SOURCE_BLOCKED: 
 const hash = (value: string) => "sha256:" + createHash("sha256").update(value).digest("hex");
 export const reviewCriteriaDigest = (criteria: readonly string[]) => hash(JSON.stringify(criteria));
 
+
+/** Stable intent marker, not a credential, case seal or request authorization.
+ * It must be recorded before computing the canonical prompt revision. Including
+ * caseKey (which itself includes that revision) in purpose is self-referential.
+ * CAS and canonicalSourceRevision remain in the full plan/order and are checked
+ * independently; neither is omitted from admission or grant verification.
+ */
+export function reviewCoordinationAnchor(plan: ReviewCoordinationPlan): string {
+  return hash(JSON.stringify(["review-coordination-anchor:1",plan.policyVersion,
+    plan.authoritySetDigest,plan.projectId,plan.repository,plan.pullRequestNumber,
+    plan.workPackageId,plan.workflowId,plan.workflowDigest,plan.sourceRevision,
+    [...plan.allowedPaths].sort(),plan.criteriaDigest,plan.createdAt,plan.aDueAt,plan.bDueAt]));
+}
+
 export interface ReviewSourceReadPorts {
   readonly authority: Pick<AuthorityService, "require">;
   readonly work: Pick<WorkQualityRepository, "findWorkPackageById" | "findQualityGateById" | "listGateEvidenceByGate">;
@@ -50,7 +64,9 @@ export class ReviewerBSourceAdmissionService {
     const work = await this.ports.work.findWorkPackageById(plan.workPackageId);
     if (!work || work.id !== plan.workPackageId || work.projectId !== plan.projectId ||
         work.meta.recordVersion !== plan.workPackageRecordVersion ||
-        !work.purpose.split(/\r?\n/).includes("review-coordination:" + plan.caseKey) ||
+        work.purpose.split(/\r?\n/).filter(line => line.startsWith("review-coordination-anchor:")).length !== 1 ||
+        !work.purpose.split(/\r?\n/).includes("review-coordination-anchor:" + reviewCoordinationAnchor(plan)) ||
+        work.purpose.split(/\r?\n/).some(line => line.startsWith("review-coordination:")) ||
         reviewCriteriaDigest(work.acceptanceCriteria) !== plan.criteriaDigest)
       return fail("WORKPACKAGE_CASE_OR_CAS");
     return work;

@@ -7,7 +7,7 @@ import {AuthorityService} from "../../packages/core/src/authority.ts";
 import {D1WorkflowExecutionJournal} from "../../packages/runtime/src/d1/workflow-execution-journal.ts";
 import {D1WorkflowInspectionQaJournal} from "../../packages/runtime/src/d1/workflow-inspection-qa-journal.ts";
 import {PostgresWorkflowExecutionAuthority} from "../../packages/runtime/src/workflow-execution-authority.ts";
-import {ReviewerBSourceAdmissionService,reviewCriteriaDigest} from "../../packages/runtime/src/d1/reviewer-b-source-admission.ts";
+import {ReviewerBSourceAdmissionService,reviewCriteriaDigest,reviewCoordinationAnchor} from "../../packages/runtime/src/d1/reviewer-b-source-admission.ts";
 import {reviewCoordinationKey,reviewOrderKey,validateReviewCoordinationPlan,validateReviewWorkOrder}
   from "../../packages/application/src/reviewer-ab-contract.mjs";
 // Native Node test only: resolve the one existing TS extensionless import.
@@ -54,7 +54,7 @@ const order={...o,orderKey:reviewOrderKey(o)};
 const evidenceId="evidence:fixture",gateId="gate:fixture";
 function harness(){
   const state={role:"REVIEWER",issuer:"allow",adoption:"adopt",time:now,reads:0,journalReads:0,qaReads:0,bindingReads:0,
-    work:{id:plan.workPackageId,projectId:plan.projectId,purpose:"Fixture purpose\nreview-coordination:"+plan.caseKey,
+    work:{id:plan.workPackageId,projectId:plan.projectId,purpose:"Fixture purpose\nreview-coordination-anchor:"+reviewCoordinationAnchor(plan),
       acceptanceCriteria:criteria,qualityGateIds:[gateId],meta:{recordVersion:1}},
     gate:{id:gateId,projectId:plan.projectId,status:"pass",evidenceIds:[evidenceId,"evidence:old"]},
     evidence:[{id:evidenceId,gateId,revision:sourceRevision,source:"canonical:fixture-test"},
@@ -155,4 +155,39 @@ test("D1 review: expired grant before or during read never reused",async()=>{
   await assert.rejects(service.verifySource(actor,input),/ORDER_EXPIRED/);
   state.time=now;state.onQa=()=>{state.time=payload.expiresAt};
   await assert.rejects(service.verifySource(actor,input),/ORDER_EXPIRED/);
+});
+
+
+test("D1 anchor: immutable intent survives canonical source digest and CAS change, full case seal does not",()=>{
+  const changed={...plan,canonicalSourceRevision:hash("new canonical"),workPackageRecordVersion:2};
+  assert.equal(reviewCoordinationAnchor(plan),reviewCoordinationAnchor(changed));
+  assert.notEqual(reviewCoordinationKey(plan),reviewCoordinationKey(changed));
+  const work={purpose:"Fixture purpose\nreview-coordination-anchor:"+reviewCoordinationAnchor(plan),meta:{recordVersion:2}};
+  // A local hash of fixture work illustrates dependency ordering; it is not
+  // a replacement for the canonical PromptProjection digest algorithm.
+  const sealed={...changed,canonicalSourceRevision:hash(JSON.stringify(work))};
+  assert.equal(reviewCoordinationAnchor(sealed),reviewCoordinationAnchor(plan));
+  assert.notEqual(reviewCoordinationKey(sealed),reviewCoordinationKey(plan));
+});
+test("D1 anchor: any substantive scope, policy, criteria or deadline change requires new intent",()=>{
+  for(const delta of [{projectId:"project:other"},{repository:"BlueDragon33/Other"},{pullRequestNumber:2},
+    {workPackageId:"work-package:other"},{workflowId:"other-workflow"},{workflowDigest:hash("other workflow")},
+    {sourceRevision:"b".repeat(40)},{allowedPaths:["src/other.ts"]},{criteriaDigest:hash("other criteria")},
+    {authoritySetDigest:hash("other policy")},{policyVersion:"1.4.0"},{aDueAt:"2026-12-02T00:00:00.000Z"}]){
+    assert.notEqual(reviewCoordinationAnchor({...plan,...delta}),reviewCoordinationAnchor(plan));
+  }
+});
+test("D1 anchor: legacy circular marker and ambiguous duplicate anchors fail closed",async()=>{
+  for(const purpose of ["review-coordination:"+plan.caseKey,
+    "review-coordination-anchor:"+reviewCoordinationAnchor(plan)+"\nreview-coordination-anchor:"+reviewCoordinationAnchor(plan),
+    "review-coordination-anchor:"+reviewCoordinationAnchor(plan)+"\nreview-coordination:"+plan.caseKey]){
+    const {state,service}=harness();state.work.purpose=purpose;
+    await assert.rejects(service.readCanonicalContext(actor,plan),/WORKPACKAGE_CASE_OR_CAS/);
+  }
+});
+test("D1 anchor: stable intent is not a grant or an independently approved case/request binding",async()=>{
+  const {ports,state,input}=harness();delete ports.readCurrentBinding;
+  const service=new ReviewerBSourceAdmissionService(ports);
+  await assert.rejects(service.verifySource(actor,input),/ACTIVE_POLICY_AND_SOURCE_BINDING/);
+  assert.equal(state.journalReads,0);assert.equal(state.qaReads,0);
 });
