@@ -5895,3 +5895,49 @@ textarea:focus-visible,
   .project-workspace-header h1 { font-size: clamp(1.6rem, 5vw, 2.2rem); }
   .project-workspace-header { gap: .6rem; }
 }
+
+
+/* BACI candidate: native non-modal contextual detail, existing P6-008 tokens. */
+.bp-context-disclosure {
+  min-width: 0;
+  margin-top: var(--bp-space-3);
+  border: 1px solid var(--bp-color-border);
+  border-radius: var(--bp-radius-md);
+  background: var(--bp-color-bg-subtle);
+  color: var(--bp-color-fg-strong);
+}
+.bp-context-disclosure__summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--bp-space-3) var(--bp-space-4);
+  cursor: pointer;
+  font-weight: 650;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.bp-context-disclosure__summary:focus-visible {
+  outline: 3px solid var(--bp-color-primary-strong);
+  outline-offset: 2px;
+}
+.bp-context-disclosure__content {
+  min-width: 0;
+  padding: 0 var(--bp-space-3) var(--bp-space-3);
+}
+.readiness-critical-count {
+  color: var(--bp-color-danger-fg);
+  font-weight: 650;
+}
+.readiness-panel,
+.readiness-gate-row > div,
+.readiness-blocker {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.readiness-metric > span,
+.readiness-metric small,
+.readiness-gate-row span:not(.bp-status-chip),
+.readiness-gate-row small,
+.readiness-blocker span,
+.readiness-blocker small {
+  color: var(--bp-color-fg-default);
+}
