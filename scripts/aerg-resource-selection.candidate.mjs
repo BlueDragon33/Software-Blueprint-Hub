@@ -14,5 +14,6 @@ export function selectExecutionMode(policy, input={}){
   ids.add(a.id);
   if(a.remainingPercent<=reserve||a.remainingPercent-a.estimatedConsumptionPercent<reserve)return fail('RESERVE_PROTECTED');
  }
+ if(input.chatAvailable!==true)return fail('CHAT_UNAVAILABLE_OR_UNKNOWN');
  return {mode:input.requestedMode+'_CANDIDATE',reason:'BOUNDED_EXCEPTION_ELIGIBLE_FOR_EXISTING_AUTHORITY_REVIEW',launchAuthorized:false};
 }

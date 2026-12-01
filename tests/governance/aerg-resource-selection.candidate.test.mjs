@@ -21,6 +21,8 @@ const cases=[
  ['one of two allowances protected',{allowances:[valid.allowances[0],{...valid.allowances[0],id:'b',remainingPercent:20}]},'CHAT_ONLY','RESERVE_PROTECTED'],
  ['duplicate allowance',{allowances:[valid.allowances[0],valid.allowances[0]]},'CHAT_ONLY','USAGE_UNVERIFIED'],
  ['Chat unavailable with unknown usage',{chatAvailable:false,allowances:[]},'BLOCKED','USAGE_UNVERIFIED'],
+ ['Chat unavailable with verified usage',{chatAvailable:false},'BLOCKED','CHAT_UNAVAILABLE_OR_UNKNOWN'],
+ ['Chat availability unknown with verified usage',{chatAvailable:undefined},'BLOCKED','CHAT_UNAVAILABLE_OR_UNKNOWN'],
  ['bounded exception',{},'WORK_CANDIDATE','BOUNDED_EXCEPTION_ELIGIBLE_FOR_EXISTING_AUTHORITY_REVIEW'],
  ['bounded Codex exception',{requestedMode:'CODEX'},'CODEX_CANDIDATE','BOUNDED_EXCEPTION_ELIGIBLE_FOR_EXISTING_AUTHORITY_REVIEW'],
  ['ends exactly at reserve',{allowances:[{...valid.allowances[0],remainingPercent:21,estimatedConsumptionPercent:1}]},'WORK_CANDIDATE','BOUNDED_EXCEPTION_ELIGIBLE_FOR_EXISTING_AUTHORITY_REVIEW']
