@@ -68,3 +68,22 @@ export async function prepareIntelligenceReference(wire, { readTrust, observedAt
   });
   return Object.freeze({ status: "REFERENCE_PREPARED", reference });
 }
+
+
+// Hub-side candidate bridge for server-owned AuthorityService and authenticated
+// actor. A remote caller must NEVER supply authority/readTrust implementations.
+// Reuse the canonical PROJECT_READ gate before any trusted reference lookup.
+// This function does not publish, persist, grant, promote or mutate gates.
+export async function prepareProjectAuthorizedIntelligenceReference(wire,{
+  actor,projectId,authority,readTrust,observedAt
+}={}){
+  if(!authority||typeof authority.require!=='function')
+    throw exchangeError("AUTHORITY_CONTEXT_REQUIRED");
+  if(!actor||typeof actor.principalId!=='string'||actor.principalId.length===0)
+    throw exchangeError("AUTHENTICATION_REQUIRED");
+  const manifest=decodeIntelligenceManifest(wire);
+  if(projectId!==manifest.producer)
+    throw exchangeError("PROJECT_SCOPE_MISMATCH");
+  await authority.require(actor,projectId,"PROJECT_READ");
+  return prepareIntelligenceReference(wire,{readTrust,observedAt});
+}
