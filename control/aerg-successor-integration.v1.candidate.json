@@ -1,0 +1,237 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "aerg-successor-integration-projection",
+  "status": "REVIEW_ONLY_NOT_ADMITTED",
+  "authority": {
+    "targetVersion": null,
+    "versionClassProposal": "compatible subsequent minor amendment after verified predecessor publication",
+    "noRuleNumberAssigned": true,
+    "ratified": false,
+    "published": false,
+    "productionReleaseAuthority": false,
+    "placeholder": "__AUTHORITY_SELECTED_VERSION__",
+    "placeholderIsNotSemver": true
+  },
+  "base": {
+    "selectedUnadmittedRevision": "0cc16e2f47468c8680f7d2a4f2cbb5a24d6fe4c4",
+    "tree": "e73a377f2e7fd907ec24095784ed0211f8386777",
+    "version": "1.5.0",
+    "authoritySetDigest": "sha256:5e802bf1cf50c6947f7c8b335d35acc20782ebda12fb4ce8af7e4d79c74ae6cb",
+    "actualPublishedPredecessorRequired": true,
+    "reconcileExactLiveSourceBeforeMaterialization": true
+  },
+  "aergEvidence": {
+    "revision": "6e97c138d6db2f186f474b04baef1d3af5418f53",
+    "tree": "c924262773202edd5662fa9c922ec793b07b95f1",
+    "policyBlob": "3601c114fd5dbea03007c2663bdbbae6684b8491",
+    "selectorBlob": "3d37c009d592902a024feef5daf3f858e2f8db3a",
+    "testBlob": "b0e53e04de13b94090d76a448ab03c587587e7ea",
+    "node24Run": 46624463321,
+    "node24Job": 142562414227,
+    "scope": "22/22 exact candidate advisory selector only",
+    "independentReview": "REQUEST_REQUIRED"
+  },
+  "publicationSourceProjection": [
+    {
+      "path": "docs/UNIVERSAL-CONSTITUTION.md",
+      "blob": "d356a13a44e54d5cb43791a113923342e4e5dfee",
+      "edits": [
+        {
+          "replaceExact": "Policy version: **1.5.0**",
+          "with": "Policy version: **__AUTHORITY_SELECTED_VERSION__**"
+        },
+        {
+          "insertBeforeExact": "## 11. Computed contrast and legibility",
+          "text": "## 10A. AUTO Execution & Resource Governance — AERG v1.0\n\n### AERG-01 — Resource admission and connected execution\nUse Chat and already authorized GitHub capabilities first, consistently with R22 and R35. Consider Work/Codex only for a named bounded task that the current Chat/GitHub surface cannot complete, with actual availability, existing scope authority, verified zero incremental spend, fresh authoritative evidence for every relevant allowance and a conservative consumption estimate. At or below 20% remaining, or when any relevant allowance or estimate is unknown, stale or invalid, use CHAT_ONLY if Chat is available; if unavailable, checkpoint and resume when access is restored. Above 20%, do not start optional work expected to consume the final 20% of any relevant allowance. Do not infer shared or separate quotas, launch authority, unlimited execution or permission to evade limits. Existing stricter CHAT_ONLY restrictions and product-specific runtime constraints prevail. PowerShell is a last resort for an unavoidable authorized operation without a safe Chat/GitHub alternative.\n\n### AERG-02 — Bounded recovery and evidence\nContinue independent authorized READY work through available connected capabilities. On context or quota exhaustion, preserve project, WorkPackage, exact base/head revision, changed scope, actual evidence, blocker and next eligible action in existing canonical records and resume when a lawful execution surface is available. Preserve R7's three distinct failed-remedy cap and require materially new evidence before renewed diagnosis; never substitute budget, schedules, heartbeat or a prompt for actual execution evidence. Mandatory security, acceptance, quality and release checks remain binding. Evidence reuse requires actual scope and revision validity; unknown usage/outcomes remain UNVERIFIED.\n\n### AERG-03 — Canonical portfolio coordination\nReuse existing authorized WorkPackages, canonical Hub coordination and project-owned source/evidence. Establish a single actual writer per repository/work scope and exact revision-safe updates; uncertain ownership or conflict requires reconciliation rather than a speculative lease. Existing read-only and narrower scopes remain read-only. Mandatory policy, safety, data and recovery duties take precedence, followed by Owner-authorized product priority and other independent READY work. Temporary product priority is an operating preference, not permanent law. Measure accepted outcomes, defects, reopen/regression, elapsed time and verified usage where available. Do not create a second ledger, control plane, duplicate task or new authority; minimize disclosure of project data.\n\n### AERG-04 — Owner-controlled AUTO and migration\nEnable, pause, resume or run an existing scheduled task only through its supported controls and within actual Owner authority. Saved task state is not runtime execution or constitutional evidence. Do not duplicate paused tasks, change cadence, guarantee cancellation of in-flight work, or silently suspend independent writers. A proposed consolidation requires at least three meaningful actual coordination cycles, exact checkpoints, dispatch acknowledgment or executed work, throughput and writer-conflict evidence, and Owner decision before pausing existing tasks. Incomplete evidence remains unverified; preserve fallback and scope. Apply this annex only after lawful authenticated ratification and exact publication; use existing per-project adoption routes and evidence. This annex never grants constitutional, project, security, Quality Gate or Production authority and never weakens existing law.\n\n"
+        }
+      ]
+    },
+    {
+      "path": "control/universal-constitution.contract.json",
+      "blob": "100d921da6cd0ae846829ca4a38c4297e3d58615",
+      "jsonEdits": [
+        {
+          "pointer": "/policyVersion",
+          "expected": "1.5.0",
+          "value": "__AUTHORITY_SELECTED_VERSION__"
+        },
+        {
+          "pointer": "/constitutionTemplate/version",
+          "expected": "1.5.0",
+          "value": "__AUTHORITY_SELECTED_VERSION__"
+        },
+        {
+          "pointer": "/operationalExecution/autoExecutionResourceGovernance",
+          "expectedAbsent": true,
+          "value": {
+            "annexId": "AERG",
+            "annexVersion": "1.0.0",
+            "appliesOnlyAfterLawfulPublication": true,
+            "requirementId": "module:governance:evolution",
+            "relatedExecutionRules": [
+              "R3",
+              "R5",
+              "R7",
+              "R9",
+              "R15",
+              "R16",
+              "R17",
+              "R19",
+              "R21",
+              "R22",
+              "R33",
+              "R34",
+              "R35",
+              "R36",
+              "R38"
+            ],
+            "primarySurface": "CHAT_GITHUB",
+            "strictScopePreserved": true,
+            "reserveRemainingPercent": 20,
+            "scope": "every relevant verified optional-tool allowance",
+            "unknownUsage": "CHAT_ONLY_IF_AVAILABLE_ELSE_BLOCKED_CHECKPOINT",
+            "chatUnavailable": "BLOCKED_CHECKPOINT_RESUME",
+            "optionalWorkCodex": "AUTHORIZED_BOUNDED_EXCEPTION_ONLY",
+            "zeroIncrementalSpendRequired": true,
+            "projectRuntimePolicyPreserved": true,
+            "powerShell": "AUTHORIZED_LAST_RESORT",
+            "noQuotaEvasion": true,
+            "oneActualWriter": true,
+            "existingCanonicalCoordinationOnly": true,
+            "mandatoryChecksPreserved": true,
+            "maxDistinctRemedies": 3,
+            "ownerTaskControlOnly": true,
+            "automaticConsolidation": false,
+            "minimumMeaningfulConsolidationCycles": 3,
+            "actualDispatchOrExecutionEvidenceRequired": true,
+            "throughputAndConflictEvidenceRequired": true,
+            "ownerApprovalBeforePause": true,
+            "adoptionEvidenceRequired": true,
+            "grantsAuthority": false,
+            "productionReleaseAuthority": false
+          }
+        }
+      ]
+    },
+    {
+      "path": "packages/application/src/foundation-templates.ts",
+      "blob": "f8f93fea52e232a320d8107da3d8992f856239a2",
+      "edits": [
+        {
+          "replaceExact": "version: \"1.5.0\",",
+          "with": "version: \"__AUTHORITY_SELECTED_VERSION__\",",
+          "scope": "universalConstitutionTemplateV1 only"
+        },
+        {
+          "replaceExact": "Define ADR, compatibility, deprecation, and debt policy. Apply R8/R16/R22/R35/R38: durable scoped checkpoints, one dependency-aware work queue, evidence of actual authorized runner capability, no routine approvals, policy-first authenticated atomic publication and actual adoption readback.",
+          "with": "Define ADR, compatibility, deprecation, and debt policy. Apply R8/R16/R22/R35/R38: durable scoped checkpoints, one dependency-aware work queue, evidence of actual authorized runner capability, no routine approvals, policy-first authenticated atomic publication and actual adoption readback. Apply AERG-01–04 after lawful publication: Chat/GitHub-first, verified per-allowance 20% reserve and fail-closed optional-tool selection, bounded continuity, canonical one-writer coordination and Owner-controlled AUTO; no new authority or duplicate control plane."
+        }
+      ]
+    },
+    {
+      "path": "packages/application/src/constitution-authority.ts",
+      "blob": "ad9e86654be83b41da5663e193fd35e7c0c67894",
+      "edits": [
+        {
+          "replaceExact": "CONSTITUTION_POLICY_VERSION = \"1.5.0\" as const;",
+          "with": "CONSTITUTION_POLICY_VERSION = \"__AUTHORITY_SELECTED_VERSION__\" as const;"
+        }
+      ]
+    },
+    {
+      "path": "control/universal-constitution-version.json",
+      "blob": "ee89ab034d048c5a866b13429958d225cffd157a",
+      "jsonEdits": [
+        {
+          "pointer": "/policyVersion",
+          "expected": "1.5.0",
+          "value": "__AUTHORITY_SELECTED_VERSION__"
+        },
+        {
+          "pointer": "/normativeDocument/version",
+          "expected": "1.5.0",
+          "value": "__AUTHORITY_SELECTED_VERSION__"
+        },
+        {
+          "pointer": "/machineContract/version",
+          "expected": "1.5.0",
+          "value": "__AUTHORITY_SELECTED_VERSION__"
+        },
+        {
+          "pointer": "/universalTemplate/version",
+          "expected": "1.5.0",
+          "value": "__AUTHORITY_SELECTED_VERSION__"
+        },
+        {
+          "pointer": "/policySource/version",
+          "expected": "1.5.0",
+          "value": "__AUTHORITY_SELECTED_VERSION__"
+        }
+      ]
+    },
+    {
+      "path": ".blueprint/constitution-adoption.json",
+      "blob": "4985caa612eb60e8addd9d7fc6f25ad23a61bed0",
+      "jsonEdits": [
+        {
+          "pointer": "/policyVersion",
+          "expected": "1.5.0",
+          "value": "__AUTHORITY_SELECTED_VERSION__"
+        }
+      ],
+      "preserveAllOtherFields": true
+    },
+    {
+      "path": "control/constitution-ecosystem-snapshot.json",
+      "blob": "bb7a571a7a92d50a11340c4d2107e89fe48be065",
+      "jsonEdits": [
+        {
+          "pointer": "/activePolicyVersion",
+          "expected": "1.5.0",
+          "value": "__AUTHORITY_SELECTED_VERSION__"
+        }
+      ],
+      "preserveAllOtherFields": true
+    },
+    {
+      "path": "control/constitution-compliance-snapshot.json",
+      "blob": "ab1afdeb4ee9839b6e1e6a87813a9fe460ed3420",
+      "jsonEdits": [
+        {
+          "pointer": "/policyVersion",
+          "expected": "1.5.0",
+          "value": "__AUTHORITY_SELECTED_VERSION__"
+        }
+      ],
+      "preserveAllOtherFields": true
+    }
+  ],
+  "reviewQuestions": [
+    "Confirm annex binding under R35/38 and module:governance:evolution is sufficient; otherwise specify exact independently reviewed rule mapping, without changing R1–R38 or an old seal.",
+    "Assess optional-tool fail-closed and Owner task authority semantics; no new enforcement gate or provider preference.",
+    "Confirm historical snapshot version-only projection is not adoption evidence.",
+    "Confirm version class and actual published predecessor before binding any version."
+  ],
+  "existingPublicationRoute": {
+    "status": "NOT_ADMITTED",
+    "observedMainProfile": "1.3.0→1.4.0, 1.4.0→1.5.0 only",
+    "observedMainSourceBlob": "ca0094ffd6249766a80d421a53f4205749b2e0c4",
+    "successorGateBlob": "07559317efee268264a3ca67428401b7fad7b182",
+    "currentSelectedCheckerBlob": "aab7f0e8fb5013f3fde9647438ddd1a35498078e",
+    "requiredAfterAuthoritySelection": [
+      "Reconcile actual published predecessor and preserve all sealed historical transitions.",
+      "Generate strict exact eight-path patch and target authority-set from approved version; verify all source identities, all prior laws/requirements and historical snapshot records.",
+      "Extend existing publication profile, successor checker and trusted CI/runtime verifier for only the approved transition with exact digest and evidence. Review reject-unknown/stale/wrong-base/wrong-digest and no proof before admission; no environment override or duplicate publication mechanism.",
+      "Authenticate human ratification bound to exact revision/digest; canonical publication and actual readback; separately verify each governed project's adoption."
+    ],
+    "selector": "draft advisory only; do not activate by changing status or use it as canonical authority"
+  },
+  "validation": {
+    "type": "source-pin and unique-anchor/JSON-path executor check only",
+    "verifiedPaths": 8,
+    "materializedVersion": false,
+    "attestationProduced": false,
+    "publicationPatchProduced": false,
+    "independentReview": false
+  }
+}
