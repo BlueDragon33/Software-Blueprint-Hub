@@ -4,6 +4,7 @@ import addFormats from "ajv-formats";
 
 import referenceImportSchema from "../../../schemas/reference-import-manifest.v1.json";
 import canonicalSchema from "../../../schemas/vertical-slice.contracts.v1.json";
+import communicationSchema from "../../../schemas/communication-profile.v1.json";
 
 export const verticalSliceContractNames = [
   "ProjectProfile",
@@ -25,6 +26,9 @@ export function contractSchemaRef(name: VerticalSliceContractName): string {
   return `${canonicalSchema.$id}#/$defs/${name}`;
 }
 
+export const communicationMessageNames = ["CapabilityRequest", "CapabilityResponse", "TaskInput", "TaskReceipt", "ResultInput", "ResultReceipt", "StatusRequest", "StatusResponse", "NextActionRequest", "NextActionResponse", "PortReport"] as const;
+export type CommunicationMessageName = (typeof communicationMessageNames)[number];
+
 export const referenceImportSchemaId = referenceImportSchema.$id;
 
 export function createContractSchemaCompiler(code: NonNullable<Options["code"]> = {}) {
@@ -38,6 +42,7 @@ export function createContractSchemaCompiler(code: NonNullable<Options["code"]> 
   addFormats(ajv, { mode: "full" });
   ajv.addSchema(canonicalSchema);
   ajv.addSchema(referenceImportSchema);
+  ajv.addSchema(communicationSchema);
 
   const validators = new Map<VerticalSliceContractName, ValidateFunction>();
 
@@ -56,5 +61,10 @@ export function createContractSchemaCompiler(code: NonNullable<Options["code"]> 
   const referenceImportValidator =
     ajv.getSchema(referenceImportSchemaId) ?? ajv.compile(referenceImportSchema);
 
-  return { ajv, getValidator, referenceImportValidator };
+  function getCommunicationValidator(name: CommunicationMessageName): ValidateFunction {
+    if (!communicationMessageNames.includes(name)) throw new TypeError("Unsupported communication schema");
+    const ref = `${communicationSchema.$id}#/$defs/${name}`;
+    return ajv.getSchema(ref) ?? ajv.compile({ $ref: ref });
+  }
+  return { ajv, getValidator, referenceImportValidator, getCommunicationValidator };
 }

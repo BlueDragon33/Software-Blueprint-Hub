@@ -695,21 +695,29 @@
             "state": "DESIGN_ONLY",
             "request": [
               "schemaVersion",
+              "kind",
               "targetAppId"
             ],
             "response": [
+              "schemaVersion",
+              "kind",
               "declaredAppId",
               "capabilitySchemaVersions",
               "engineRevision",
               "observedAt",
               "availabilityOrUnknown"
             ],
-            "binding": "stable specialist and repository identity from existing authorized source; declaration is not enrollment"
+            "binding": "stable specialist and repository identity from existing authorized source; declaration is not enrollment",
+            "schemaDefinitions": {
+              "request": "CapabilityRequest",
+              "response": "CapabilityResponse"
+            }
           },
           "task": {
             "state": "NOT_CONFIGURED",
             "request": [
               "schemaVersion",
+              "kind",
               "requestId",
               "correlationRef",
               "idempotencyKey",
@@ -740,18 +748,25 @@
               "dataClassification"
             ],
             "response": [
+              "schemaVersion",
+              "kind",
               "requestId",
               "workPackageId",
               "workPackageRecordVersion",
               "inputDigest",
               "receiptRefOrBlocker"
             ],
-            "binding": "logical proposal only; existing approved issuance, adopted workflow and independently verified case/request association required. Do not append these fields to signed v1."
+            "binding": "logical proposal only; existing approved issuance, adopted workflow and independently verified case/request association required. Do not append these fields to signed v1.",
+            "schemaDefinitions": {
+              "request": "TaskInput",
+              "response": "TaskReceipt"
+            }
           },
           "result": {
             "state": "NOT_CONFIGURED",
             "request": [
               "schemaVersion",
+              "kind",
               "requestId",
               "workPackageId",
               "expectedRecordVersion",
@@ -773,11 +788,17 @@
               "nextActionOrBlocker"
             ],
             "response": [
+              "schemaVersion",
+              "kind",
               "requestId",
               "recordedReceiptRefOrBlocker",
               "canonicalAcceptanceDisposition"
             ],
-            "binding": "logical proposal only; verify real issuer, scoped actor, immutable request association, input digest, CAS, provenance and disclosure before existing canonical receipt. No new journal, no acceptance by schema validation."
+            "binding": "logical proposal only; verify real issuer, scoped actor, immutable request association, input digest, CAS, provenance and disclosure before existing canonical receipt. No new journal, no acceptance by schema validation.",
+            "schemaDefinitions": {
+              "request": "ResultInput",
+              "response": "ResultReceipt"
+            }
           },
           "status": {
             "state": "SOURCE_CANDIDATE_SERVER_INTERNAL",
@@ -816,7 +837,20 @@
               "activePolicyVersion",
               "authoritySetDigest"
             ],
-            "requestAdditionalProperties": false
+            "requestAdditionalProperties": false,
+            "schemaDefinitions": {
+              "request": "StatusRequest",
+              "response": "StatusResponse"
+            },
+            "nextAction": {
+              "state": "SOURCE_CANDIDATE_SERVER_INTERNAL",
+              "method": "WorkQualityApplicationService.readCommunicationNextAction",
+              "schemaDefinitions": {
+                "request": "NextActionRequest",
+                "response": "NextActionResponse"
+              },
+              "binding": "Existing WorkQuality readiness function and PROJECT_READ, exact WorkPackage version, non-atomic observation only, never dispatch or acceptance."
+            }
           }
         },
         "stateSemantics": {
@@ -830,52 +864,122 @@
           {
             "appId": "BP-00",
             "role": "existing WorkQuality/AuthorityService status; canonical task/result through existing reviewed authority",
-            "transport": "NOT_CONFIGURED"
+            "transport": "NOT_CONFIGURED",
+            "localMapping": {
+              "capability": "existing WorkQuality / AuthorityService",
+              "task": "existing WorkPackage / Prompt Workflow; dispatch unconfigured",
+              "result": "existing Evidence Graph / D1 journals; business receipt unconfigured",
+              "status": "server-internal recorded status and dependency next action",
+              "state": "MAPPING_CANDIDATE_NOT_ADMITTED"
+            }
           },
           {
             "appId": "BP-01",
             "role": "strategy alternatives and master-plan candidate; domain contract reference only",
-            "transport": "NOT_CONFIGURED"
+            "transport": "NOT_CONFIGURED",
+            "localMapping": {
+              "capability": "local advisory capability declaration",
+              "task": "local specialist task envelope",
+              "result": "correlated advisory result and review packet",
+              "status": "local project progress",
+              "state": "MAPPING_CANDIDATE_NOT_ADMITTED"
+            }
           },
           {
             "appId": "BP-04",
             "role": "research/design evidence and limits; BP-05 remains logical",
-            "transport": "NOT_CONFIGURED"
+            "transport": "NOT_CONFIGURED",
+            "localMapping": {
+              "capability": "local read-only capability metadata",
+              "task": "no admitted remote dispatch",
+              "result": "selected local handoff references only",
+              "status": "local progress checkpoints",
+              "state": "MAPPING_CANDIDATE_NOT_ADMITTED"
+            }
           },
           {
             "appId": "BP-06",
             "role": "bounded defensive assessment and evidence; no offensive execution",
-            "transport": "NOT_CONFIGURED"
+            "transport": "NOT_CONFIGURED",
+            "localMapping": {
+              "capability": "local defensive capability declaration",
+              "task": "local bounded assessment order",
+              "result": "local structural report receipt",
+              "status": "local progress snapshot",
+              "state": "MAPPING_CANDIDATE_NOT_ADMITTED"
+            }
           },
           {
             "appId": "BP-07",
             "role": "existing scoped grant enforcement only; no new issuer",
-            "transport": "NOT_CONFIGURED"
+            "transport": "NOT_CONFIGURED",
+            "localMapping": {
+              "capability": "existing strict inspect-scoped boundary",
+              "task": "existing grant enforcement only",
+              "result": "existing bounded dispatch observation",
+              "status": "unconfigured business status",
+              "state": "MAPPING_CANDIDATE_NOT_ADMITTED"
+            }
           },
           {
             "appId": "BP-08",
             "role": "authorized engineering candidate and evidence, no self-approval",
-            "transport": "NOT_CONFIGURED"
+            "transport": "NOT_CONFIGURED",
+            "localMapping": {
+              "capability": "candidate read-only capability API",
+              "task": "local factory only; no business task ingress",
+              "result": "candidate scoped evidence metadata",
+              "status": "candidate status/progress read",
+              "state": "MAPPING_CANDIDATE_NOT_ADMITTED"
+            }
           },
           {
             "appId": "BP-09A",
             "role": "technical findings and exact-scope advisory evidence",
-            "transport": "NOT_CONFIGURED"
+            "transport": "NOT_CONFIGURED",
+            "localMapping": {
+              "capability": "existing advisory review contract",
+              "task": "existing exact-scope review request",
+              "result": "advisory A-to-B handoff",
+              "status": "unconfigured common status",
+              "state": "MAPPING_CANDIDATE_NOT_ADMITTED"
+            }
           },
           {
             "appId": "BP-09B",
             "role": "separate identity/run and independently verified evidence",
-            "transport": "NOT_CONFIGURED"
+            "transport": "NOT_CONFIGURED",
+            "localMapping": {
+              "capability": "existing independent QA/advisory candidate",
+              "task": "actual independent principal and request association missing",
+              "result": "existing scoped inspection evidence, no canonical semantic receipt",
+              "status": "unconfigured common status",
+              "state": "MAPPING_CANDIDATE_NOT_ADMITTED"
+            }
           },
           {
             "appId": "BP-11",
             "role": "existing management surface, metadata-only Portfolio, scoped feedback",
-            "transport": "NOT_CONFIGURED"
+            "transport": "NOT_CONFIGURED",
+            "localMapping": {
+              "capability": "existing app registry metadata",
+              "task": "authorized command via existing Hub only",
+              "result": "existing operations feedback reference",
+              "status": "existing management route; metadata-only portfolio",
+              "state": "MAPPING_CANDIDATE_NOT_ADMITTED"
+            }
           },
           {
             "appId": "BP-12",
             "role": "progress/risk recommendations and verified observations, no dispatch authority",
-            "transport": "NOT_CONFIGURED"
+            "transport": "NOT_CONFIGURED",
+            "localMapping": {
+              "capability": "local analysis capability declaration",
+              "task": "local JSON/CLI advisory input",
+              "result": "local observation/assessment reference",
+              "status": "local progress/health export",
+              "state": "MAPPING_CANDIDATE_NOT_ADMITTED"
+            }
           }
         ],
         "exclusions": [
@@ -884,7 +988,21 @@
           "No proof emission, policy activation or publication dependency",
           "No cross-app operation without current scoped authority",
           "No repeated unchanged QA"
-        ]
+        ],
+        "schemaReference": {
+          "path": "schemas/communication-profile.v1.json",
+          "version": "1.0.0",
+          "digest": "sha256:910748d0bf6c11a8aed663a91832576eb2188086ffc67ab248922069e56ab93a",
+          "digestEncoding": "SHA-256 of exact UTF-8 file bytes",
+          "status": "DESIGN_CANDIDATE_NOT_ADMITTED",
+          "authority": "NONE"
+        },
+        "portReport": {
+          "schemaDefinition": "PortReport",
+          "state": "STRUCTURAL_CANDIDATE_ONLY",
+          "transport": "existing owning GitHub record; minimized Hub reference on material result only",
+          "verification": "actual repository/actor/authority, expected schema digest, provenance and disclosure independently verified before any canonical receipt"
+        }
       },
       "transport": "reuse versioned execution protocol/Gateway; each app has independent lifecycle, scope, data, tests and failure mode; no direct arbitrary cross-app writes",
       "workOrder": [

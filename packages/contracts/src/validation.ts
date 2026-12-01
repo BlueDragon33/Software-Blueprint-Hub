@@ -2,10 +2,11 @@ import type { ErrorObject } from "ajv";
 
 import {
   createContractSchemaCompiler,
-  type VerticalSliceContractName
+  type VerticalSliceContractName,
+  type CommunicationMessageName
 } from "./schema-compiler";
 
-export type { VerticalSliceContractName } from "./schema-compiler";
+export type { VerticalSliceContractName, CommunicationMessageName } from "./schema-compiler";
 
 export interface ContractValidationError {
   readonly instancePath: string;
@@ -19,7 +20,7 @@ export interface ContractValidationResult {
   readonly errors: readonly ContractValidationError[];
 }
 
-const { getValidator, referenceImportValidator } = createContractSchemaCompiler();
+const { getValidator, referenceImportValidator, getCommunicationValidator } = createContractSchemaCompiler();
 
 function normalizeErrors(
   errors: ErrorObject[] | null | undefined
@@ -145,4 +146,11 @@ export function validateReferenceImportManifest(
     valid: semanticErrors.length === 0,
     errors: semanticErrors
   });
+}
+
+/** Structural validation only: never establishes identity, policy, a grant or canonical receipt. */
+export function validateCommunicationMessage(name: CommunicationMessageName, value: unknown): ContractValidationResult {
+  const validator = getCommunicationValidator(name);
+  const valid = validator(value);
+  return Object.freeze({ valid: Boolean(valid), errors: Object.freeze(normalizeErrors(validator.errors)) });
 }

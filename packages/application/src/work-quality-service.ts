@@ -3,7 +3,7 @@ import type {
   QualityGate,
   WorkPackage
 } from "@blueprint-os/contracts";
-import { validateContract } from "@blueprint-os/contracts";
+import { validateContract, validateCommunicationMessage } from "@blueprint-os/contracts";
 import {
   assertQualityGateCanPass,
   AuthorityService,
@@ -116,6 +116,49 @@ export class WorkQualityApplicationService {
       dispatchAuthorized: false as const,
       resultAccepted: false as const,
       productionAuthorized: false as const
+    });
+  }
+
+  /** Reuses dependency readiness. No dispatch, result acceptance or new authority. */
+  async readCommunicationNextAction(actor: AuthenticatedActor | null, input: unknown) {
+    if (!validateCommunicationMessage("NextActionRequest", input).valid) {
+      throw new TypeError("INVALID_COMMUNICATION_NEXT_ACTION_REQUEST");
+    }
+    const request = input as Omit<CommunicationStatusRequest, "kind">;
+    await this.authority.require(actor, request.projectId, "PROJECT_READ");
+    const rows = await this.repository.listWorkPackagesByProject(request.projectId);
+    if (rows.some(row => row.projectId !== request.projectId) ||
+        new Set(rows.map(row => row.id)).size !== rows.length) {
+      throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
+    }
+    const work = rows.find(row => row.id === request.workPackageId);
+    if (!work || work.meta.recordVersion !== request.expectedRecordVersion ||
+        !validateContract("WorkPackage", work).valid) {
+      throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
+    }
+    const readiness = explainWorkPackageReadiness(work, rows);
+    const confirmed = await this.repository.findWorkPackageById(request.workPackageId);
+    await this.authority.require(actor, request.projectId, "PROJECT_READ");
+    if (!confirmed || JSON.stringify(confirmed) !== JSON.stringify(work)) {
+      throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
+    }
+    const nextAction =
+      work.status === "completed" || work.status === "archived" ? "NO_OPEN_ACTION" :
+      readiness.state === "blocked" ? "RESOLVE_DEPENDENCIES" :
+      work.status === "ready" ? "REQUIRES_AUTHORIZED_DISPATCH" :
+      work.status === "in-progress" ? "AWAIT_RECORDED_RESULT" :
+      work.status === "testing" ? "AWAIT_RECORDED_TEST" :
+      work.status === "review" ? "AWAIT_RECORDED_REVIEW" : "REVIEW_PLAN_STATE";
+    return Object.freeze({
+      schemaVersion: "1.0.0" as const, kind: "work-package-next-action-observation" as const,
+      projectId: request.projectId, workPackageId: request.workPackageId,
+      recordVersion: work.meta.recordVersion, recordedStatus: work.status,
+      recordUpdatedAt: work.meta.updatedAt, observedAt: new Date().toISOString(),
+      observationScope: "SERVER_INTERNAL_NON_ATOMIC_DEPENDENCY_OBSERVATION" as const,
+      dependencyReadiness: readiness.state, blockedDependencyCount: readiness.blockers.length, nextAction,
+      sourceRevision: null, activePolicyVersion: null, authoritySetDigest: null,
+      technicalStatus: "UNVERIFIED" as const, canonicalAcceptance: "NOT_ASSERTED" as const,
+      dispatchAuthorized: false as const, resultAccepted: false as const, productionAuthorized: false as const
     });
   }
 
