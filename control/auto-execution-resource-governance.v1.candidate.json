@@ -1,0 +1,140 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "auto-execution-resource-governance",
+  "id": "AERG",
+  "version": "1.0.0",
+  "status": "DRAFT_NOT_ACTIVE",
+  "scope": "all-current-and-future-governed-projects-within-existing-authority",
+  "authority": {
+    "activePredecessor": {
+      "policyId": "blueprint-os:universal-century-grade",
+      "version": "1.4.0",
+      "sourceRevision": "b2004b47d3d52c1c0fa1d76c80abf5b17a882baf",
+      "normativeBlob": "70d8de8a95d8e7faad5cf4037701c0f512f65fc1",
+      "contractBlob": "92f40d29f245d65c294b02d11ee3051f806235ee"
+    },
+    "existingRuntimePolicy": "control/development-runtime-policy.v1.json",
+    "protocol": "docs/CONSTITUTION-AUTHORITY-PROTOCOL.v1.md",
+    "selectedSuccessor": {
+      "version": "1.5.0",
+      "revision": "0cc16e2f47468c8680f7d2a4f2cbb5a24d6fe4c4",
+      "status": "PRESERVE_UNADMITTED"
+    },
+    "relatedActiveRules": [
+      "R1",
+      "R3",
+      "R5",
+      "R7",
+      "R8",
+      "R9",
+      "R10",
+      "R15",
+      "R16",
+      "R17",
+      "R19",
+      "R20",
+      "R21",
+      "R22",
+      "R33"
+    ],
+    "constitutionalTarget": "TO_BE_SELECTED_BY_AUTHORITY_AFTER_IMPACT_REVIEW",
+    "ratified": false,
+    "published": false,
+    "productionReleaseAuthority": false,
+    "grantsProjectAuthority": false,
+    "grantsQualityGateAuthority": false
+  },
+  "resource": {
+    "primaryMode": "CHAT",
+    "primaryEngineeringSurface": "GITHUB",
+    "reserveRemainingPercent": 20,
+    "unknownUsageMode": "CHAT_ONLY",
+    "allowanceScope": "every relevant allowance consumed by optional mode; no assumption of shared or separate quotas",
+    "evidence": "fresh authoritative usage measurement and conservative estimate of bounded operation consumption; missing/stale/invalid inputs are UNKNOWN",
+    "optionalModes": [
+      "WORK",
+      "CODEX"
+    ],
+    "optionalModePolicy": "EXCEPTION_ONLY",
+    "zeroSpend": true,
+    "hostedRunner": "NO_UNVERIFIED_COST",
+    "preserveStricterProjectRestrictions": true,
+    "chatUnavailable": "CHECKPOINT_AND_RESUME_WHEN_AVAILABLE",
+    "quotaEvasion": false
+  },
+  "execution": {
+    "mode": "ALL_ELIGIBLE_WORK",
+    "oneWriterPerRepository": true,
+    "expectedRevisionRequired": true,
+    "canonicalCrossProjectLedger": "existing Hub Issue #159 or authorized canonical successor",
+    "projectEvidence": "existing project-controlled state",
+    "priority": [
+      "mandatory policy, safety, data, and existing urgent duties",
+      "authorized owner-prioritized product",
+      "other READY independent packages"
+    ],
+    "ownerControls": [
+      "ENABLE_EXISTING",
+      "PAUSE_EXISTING",
+      "RESUME_EXISTING",
+      "RUN_NOW_WHEN_SUPPORTED"
+    ],
+    "noDuplicateAutomation": true,
+    "automaticConsolidation": false,
+    "trial": {
+      "minMeaningfulCycles": 3,
+      "requiresActualDispatchOrExecution": true,
+      "requiresNoWriterConflict": true,
+      "requiresNoThroughputRegressionEvidence": true,
+      "ownerApprovalBeforePause": true
+    },
+    "toolLimits": {
+      "automaticSchedule": "actual supported provider cadence; do not evade",
+      "continuousExecutionClaim": "requires observed runtime evidence",
+      "powerShell": "ONLY_IF_NECESSARY_AUTHORIZED_AND_NO_SAFE_CHAT_GITHUB_ROUTE",
+      "ownerHandoff": "ONE_CONSOLIDATED_MANDATORY_BOUNDARY_ONLY"
+    },
+    "quality": {
+      "reuseEvidenceOnlyWithinValidScope": true,
+      "mandatoryChecksPreserved": true,
+      "failedRemedyCap": 3,
+      "reportActualResults": true,
+      "checkpointFields": [
+        "project",
+        "workPackage",
+        "baseRevision",
+        "headRevision",
+        "changedScope",
+        "evidence",
+        "unresolvedBlockers",
+        "nextEligibleAction"
+      ],
+      "metrics": [
+        "acceptedWorkPackages",
+        "criticalDefectsResolved",
+        "reopenOrRegressionRate",
+        "elapsedTime",
+        "verifiedUsageIfAvailable"
+      ],
+      "unknownMetrics": "UNVERIFIED"
+    }
+  },
+  "migration": {
+    "existingTaskPreferences": "retain owner-authorized preferences; not adoption or ratification evidence",
+    "phases": [
+      "DRAFT",
+      "IMPACT_REVIEWED",
+      "MIGRATION_READY",
+      "RATIFICATION_READY",
+      "HUMAN_RATIFIED",
+      "PUBLISHED",
+      "PROPAGATING",
+      "VERIFIED"
+    ],
+    "canonicalSourceSet": "select successor and update normative document, machine contract, template and policy source together with exact reviewed digest and required verifier",
+    "runtimeChanges": "none by this candidate",
+    "adoption": "existing canonical registration and adoption contracts only; per-project exact revision and evidence",
+    "rollback": "restore prior task configuration via owner authority; published constitutional correction only via new amendment; no data deletion",
+    "activation": "DENIED_UNTIL_AUTHENTICATED_RATIFICATION_AND_EXACT_PUBLICATION"
+  }
+}
