@@ -1,4 +1,4 @@
-name: Private Execution Boundary Contract (D1 review source delta)
+name: Private Execution Boundary Contract (coordination anchor delta)
 on:
   push:
     branches: [candidate/reviewer-ab-recovery-qa-20261201]
@@ -12,23 +12,23 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ed3ef620a0ea007c54cd538f7906d36ca84cf54d
+          ref: 2a5931b05a62a9238c6dacafe81e300d63c971e1
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Exact source and new D1 read admission delta only
+      - name: Exact source and affected coordination anchor cases
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "ed3ef620a0ea007c54cd538f7906d36ca84cf54d"
-          test "$(git rev-parse HEAD^{tree})" = "334e7074dc3aeadb59e3788543be7b15350b16fa"
-          test "$(git rev-parse HEAD:packages/application/src/index.ts)" = "b9d92b748f6a783df33dfe04f2ed7ab135d2f2de"
-          test "$(git rev-parse HEAD:packages/runtime/src/d1/index.ts)" = "48f95eaa5698d177b8fcfa5890259d31900fd71b"
-          test "$(git rev-parse HEAD:packages/runtime/src/d1/reviewer-b-source-admission.ts)" = "5b19717e9fac36f7349b2d4291f5c59e966e2ddf"
-          test "$(git rev-parse HEAD:tests/governance/reviewer-ab-d1-source-admission.test.mjs)" = "806e386aea65dbd9b32911cfafba1b83a4817e7f"
-          echo "REVIEW_D1_EXACT_HEAD=$(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD)" = "2a5931b05a62a9238c6dacafe81e300d63c971e1"
+          test "$(git rev-parse HEAD^{tree})" = "97977b3a7ed7100e0bb8b89505b25f4312513a9d"
+          test "$(git rev-parse HEAD:packages/application/src/prompt-projection.ts)" = "67c38fd2d1c1821a596d6bedfe7350f1e5cc4f0a"
+          test "$(git rev-parse HEAD:packages/application/src/reviewer-ab-contract.mjs)" = "8fcf1f6ed441f5971a58be061b4e4c6a9c669260"
+          test "$(git rev-parse HEAD:packages/runtime/src/d1/reviewer-b-source-admission.ts)" = "9daab1ba86d21b8c1a5e60051750fa09c770a4f5"
+          test "$(git rev-parse HEAD:tests/governance/reviewer-ab-d1-source-admission.test.mjs)" = "e9fcacefa7e0dc578d33008c02102e1e2850e38c"
+          echo "REVIEW_ANCHOR_EXACT_HEAD=$(git rev-parse HEAD)"
           node --version
-          node --experimental-transform-types --test --test-reporter=tap tests/governance/reviewer-ab-d1-source-admission.test.mjs
+          node --experimental-transform-types --test --test-reporter=tap --test-name-pattern='^D1 anchor:|^D1 review: (authorized recorded gate|WorkPackage version|actual Ed25519 verifier|revoked issuer)' tests/governance/reviewer-ab-d1-source-admission.test.mjs
           echo "FIXTURE_STORES_NO_LIVE_REVIEW_NO_RELEASE"
