@@ -326,3 +326,5 @@ export * from "./constitution-propagation";
 export * from "./constitution-compliance-matrix";
 
 export * from "./constitution-publication-sources";
+
+export * from "./dependency-sovereignty-recorder";

@@ -29,8 +29,8 @@ function sameEvidence(a: GateEvidence, b: GateEvidence): boolean {
 
 /**
  * Candidate evidence stage only. No PASS transition or gate creation.
- * The caller must establish the canonical project and independently reviewed,
- * revision-bound evidence in server composition before exposing an action.
+ * The caller must establish the canonical project and source-reviewed,
+ * revision-bound evidence in server composition. Candidate intake is not independent acceptance.
  * A partial append is resumable: an identical persisted record is reused;
  * a conflicting record or stale gate version fails closed.
  */
@@ -94,4 +94,83 @@ export async function stageDependencySovereigntyEvidence(
     ...gate, status: "candidate", evidenceIds,
     meta: { ...gate.meta, recordVersion: gate.meta.recordVersion + 1, updatedAt: now }
   }, input.expectedRecordVersion);
+}
+
+// The sealed governed-repositories registry identifies this exact authority-self project.
+export const hubRecorderProjectId = "project:blueprint-os";
+export const retainedRecoveryEvidence: Readonly<GateEvidence> = Object.freeze({
+  id: "evidence:dependency-sovereignty:restore-7293153239",
+  gateId: dependencySovereigntyGateId,
+  kind: "test",
+  source: "https://github.com/BlueDragon33/Software-Blueprint-Hub/issues/159#issuecomment-7293153239",
+  revision: "b2004b47d3d52c1c0fa1d76c80abf5b17a882baf",
+  createdAt: "2026-11-30T21:56:15.241225Z"
+});
+
+type HubProfilePort = {
+  read(actor: AuthenticatedActor | null, projectId: string): Promise<{
+    readonly profile: { readonly projectId: string };
+    readonly blueprint: { readonly projectId: string; readonly requiredGates: readonly string[] };
+  } | null>;
+};
+type HubQualityPort = QualityPort & Pick<WorkQualityApplicationService, "createQualityGate">;
+
+/** Authenticated candidate intake only. The historic recovery receipt is not
+ * independent acceptance, current-revision QA, or evidence of all six requirements.
+ * No request-supplied project, evidence source, revision, or PASS status is accepted.
+ */
+export async function recordHubRecoveryCandidate(
+  authority: AuthorityPort,
+  profiles: HubProfilePort,
+  workQuality: HubQualityPort,
+  actor: AuthenticatedActor | null,
+  expectedRecordVersion: number,
+  now: string
+): Promise<QualityGate> {
+  await authority.requireConstitutionalAuthority(actor);
+  if (!Number.isSafeInteger(expectedRecordVersion) || expectedRecordVersion < 0 ||
+      !Number.isFinite(Date.parse(now))) {
+    throw new TypeError("Invalid candidate intake version or time");
+  }
+  const project = await profiles.read(actor, hubRecorderProjectId);
+  if (!project || project.profile.projectId !== hubRecorderProjectId ||
+      project.blueprint.projectId !== hubRecorderProjectId ||
+      !project.blueprint.requiredGates.includes(dependencySovereigntyGateId)) {
+    throw new Error("Canonical Hub required gate not established");
+  }
+  const bundles = await workQuality.listQualityGates(actor, hubRecorderProjectId);
+  const matches = bundles.filter(bundle => bundle.gate.id === dependencySovereigntyGateId);
+  if (matches.length > 1 || matches.some(bundle => bundle.gate.projectId !== hubRecorderProjectId)) {
+    throw new Error("Canonical Hub gate identity conflict");
+  }
+  const current = matches[0]?.gate;
+  let version = expectedRecordVersion;
+  if (!current) {
+    if (version !== 0) throw new Error("Canonical gate changed; reload");
+    const gate: QualityGate = {
+      id: dependencySovereigntyGateId,
+      projectId: hubRecorderProjectId,
+      name: "Operational sovereignty and dependency minimization",
+      requirements: [
+        "Dependency inventory and budget",
+        "Canonical owner for durable data",
+        "Applicable offline and degraded behavior",
+        "Export, restore or migration path",
+        "No unjustified mandatory paid-provider lock-in",
+        "Security controls appropriate to data consequence"
+      ],
+      status: "not-ready",
+      evidenceIds: [],
+      meta: { schemaVersion: "1.0.0", recordVersion: 1, createdAt: now, updatedAt: now }
+    };
+    await workQuality.createQualityGate(actor, gate);
+    version = 1;
+  } else if (current.meta.recordVersion !== version) {
+    throw new Error("Canonical gate changed; reload");
+  }
+  return stageDependencySovereigntyEvidence(authority, workQuality, actor, {
+    projectId: hubRecorderProjectId,
+    evidenceRevision: retainedRecoveryEvidence.revision,
+    reviewedEvidence: [{ ...retainedRecoveryEvidence }]
+  }, { expectedRecordVersion: version, evidenceIds: [retainedRecoveryEvidence.id] }, now);
 }

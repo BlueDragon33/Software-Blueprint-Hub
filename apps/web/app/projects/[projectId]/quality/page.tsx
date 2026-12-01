@@ -4,6 +4,9 @@ import {
 } from "../_components/project-workspace";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
 import { QualityGateRegister } from "./quality-gate-register";
+import { dependencySovereigntyGateId, hubRecorderProjectId } from "@blueprint-os/application";
+import { hasD1WorkerRuntime } from "../../../../src/server/runtime";
+import { RecoveryCandidateIntake } from "./recovery-candidate-intake";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +28,13 @@ export default async function ProjectQualityPage({
     workspace.actor,
     workspace.projectId
   );
+
+  const recorderGate = gateModels.find(item => item.gate.id === dependencySovereigntyGateId)?.gate;
+  const recorderAvailable = workspace.projectId === hubRecorderProjectId &&
+    workspace.project.blueprint.requiredGates.includes(dependencySovereigntyGateId) &&
+    hasD1WorkerRuntime() &&
+    (!recorderGate || recorderGate.status === "not-ready" || recorderGate.status === "candidate") &&
+    await workspace.runtime.authority.canExerciseConstitutionalAuthority(workspace.actor);
 
   const pass = gateModels.filter((item) => item.gate.status === "pass").length;
   const candidate = gateModels.filter(
@@ -77,6 +87,8 @@ export default async function ProjectQualityPage({
             <h3>Acceptance state and evidence provenance</h3>
           </div>
         </div>
+
+        {recorderAvailable ? <RecoveryCandidateIntake version={recorderGate?.meta.recordVersion ?? 0} /> : null}
 
         {gateModels.length ? (
           <QualityGateRegister gateModels={gateModels} />
