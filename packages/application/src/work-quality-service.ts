@@ -90,6 +90,45 @@ export class WorkQualityApplicationService {
   ) {}
 
   /**
+   * Server-internal self-description of the implemented BP-00 read interfaces.
+   * No other app availability, current build attestation, policy or grant is inferred.
+   * Project read scope is required; no project metadata is included or read here.
+   */
+  async readCommunicationCapability(actor: AuthenticatedActor | null, input: unknown) {
+    if (!validateCommunicationMessage("CapabilityRequest", input).valid) {
+      throw new TypeError("INVALID_COMMUNICATION_CAPABILITY_REQUEST");
+    }
+    const scope = await this.authority.readableProjectScope(actor);
+    if (scope.kind === "projects" && scope.assignments.length === 0) {
+      throw new Error("COMMUNICATION_CAPABILITY_UNAVAILABLE");
+    }
+    const request = input as { targetAppId: string };
+    if (request.targetAppId !== "BP-00") {
+      throw new Error("COMMUNICATION_CAPABILITY_UNAVAILABLE");
+    }
+    const response = Object.freeze({
+      schemaVersion: "1.0.0" as const,
+      kind: "capability-observation" as const,
+      declaredAppId: "BP-00" as const,
+      capabilitySchemaVersions: Object.freeze([
+        "communication-profile.v1/CapabilityRequest",
+        "communication-profile.v1/CapabilityResponse",
+        "communication-profile.v1/StatusRequest",
+        "communication-profile.v1/StatusResponse",
+        "communication-profile.v1/NextActionRequest",
+        "communication-profile.v1/NextActionResponse"
+      ]),
+      engineRevision: null,
+      observedAt: new Date().toISOString(),
+      availabilityOrUnknown: "DECLARED_ONLY" as const
+    });
+    if (!validateCommunicationMessage("CapabilityResponse", response).valid) {
+      throw new Error("COMMUNICATION_CAPABILITY_UNAVAILABLE");
+    }
+    return response;
+  }
+
+  /**
    * Bounded status ingress/egress for the existing server-local workspace.
    * The actor comes from the existing trusted server authentication boundary,
    * never from the request body. This is not a public route or permission to
