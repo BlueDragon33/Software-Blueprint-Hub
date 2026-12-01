@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   createIntelligenceManifest, DEFENSE_PRODUCER, encodeIntelligenceManifest, HUB_REPOSITORY, TECH_PRODUCER
 } from "../../packages/contracts/src/intelligence-exchange.mjs";
-import { prepareIntelligenceReference } from "../../packages/application/src/intelligence-reference.mjs";
+import { prepareIntelligenceReference, prepareProjectAuthorizedIntelligenceReference } from "../../packages/application/src/intelligence-reference.mjs";
 
 const observedAt = Date.parse("2026-11-19T12:00:00.000Z");
 
@@ -94,4 +94,53 @@ test("repeat, stale, conflicting and unavailable previous references are disting
   const alternate = packet({ outcome: "RESEARCH_HYPOTHESIS_SUPPORTED" });
   await assert.rejects(prepare(alternate, scope(alternate, { previousReference: previous })), { code: "CONTENT_REVISION_CONFLICT" });
   await assert.rejects(prepare(manifest, scope(manifest, { previousReference: undefined })), { code: "PRIOR_REFERENCE_UNKNOWN" });
+});
+
+
+// The real consumer supplies the Hub AuthorityService; these mocks validate
+// the application boundary, NOT authenticated network enrollment.
+function authorizedDefense(overrides={}){
+ const manifest=packet({producer:DEFENSE_PRODUCER,outcome:"DEFENSE_REVIEW_REQUIRED"});
+ const counters={requires:0,trustReads:0};
+ const authority={async require(actor,projectId,action){
+  counters.requires++;
+  if(actor?.principalId!=="reviewer-1"||projectId!==DEFENSE_PRODUCER||action!=="PROJECT_READ")
+   throw Object.assign(new Error("AUTHORIZATION_DENIED"),{code:"AUTHORIZATION_DENIED"});
+ }};
+ const context={actor:{principalId:"reviewer-1"},projectId:DEFENSE_PRODUCER,
+  authority,observedAt,readTrust:()=>{counters.trustReads++;return scope(manifest);},...overrides};
+ return {manifest,counters,context};
+}
+test("authenticated project read plus source pin returns advisory defense reference",async()=>{
+ const x=authorizedDefense();
+ const r=await prepareProjectAuthorizedIntelligenceReference(encodeIntelligenceManifest(x.manifest),x.context);
+ assert.equal(r.status,"REFERENCE_PREPARED");
+ assert.equal(x.counters.requires,1);
+ assert.equal(x.counters.trustReads,1);
+ assert.equal(r.reference.sourceKind,"defense-regression");
+ assert.equal(r.reference.outcome,"DEFENSE_REVIEW_REQUIRED");
+ assert.equal(Object.hasOwn(r.reference,"canonicalPass"),false);
+ assert.equal(Object.hasOwn(r.reference,"releaseAuthority"),false);
+});
+test("missing real authority or actor fails before trust reads",async()=>{
+ for(const patch of [{authority:null},{actor:null},{actor:{}},{authority:{}}]){
+  const x=authorizedDefense(patch);
+  await assert.rejects(prepareProjectAuthorizedIntelligenceReference(encodeIntelligenceManifest(x.manifest),x.context),
+   {code:patch.authority===null||patch.authority!==undefined&&typeof patch.authority.require!=="function"?"AUTHORITY_CONTEXT_REQUIRED":"AUTHENTICATION_REQUIRED"});
+  assert.equal(x.counters.requires,0);
+  assert.equal(x.counters.trustReads,0);
+ }
+});
+test("wrong project scope and denied PROJECT_READ never reach trust",async()=>{
+ for(const patch of [{projectId:"project:other"},{actor:{principalId:"foreign"}}]){
+  const x=authorizedDefense(patch);
+  await assert.rejects(prepareProjectAuthorizedIntelligenceReference(encodeIntelligenceManifest(x.manifest),x.context),
+   {code:patch.projectId?"PROJECT_SCOPE_MISMATCH":"AUTHORIZATION_DENIED"});
+  assert.equal(x.counters.trustReads,0);
+ }
+});
+test("even with authorized PROJECT_READ, missing source pin blocks intake",async()=>{
+ const x=authorizedDefense({readTrust:()=>null});
+ await assert.rejects(prepareProjectAuthorizedIntelligenceReference(encodeIntelligenceManifest(x.manifest),x.context),{code:"SCOPE_DENIED"});
+ assert.equal(x.counters.requires,1);
 });
