@@ -95,3 +95,105 @@ Exact additional source: [BP-04 proposal](https://github.com/BlueDragon33/BP-04-
 
 ### Hub candidate pilot
 Existing authenticated ReadinessOverview only: three distinct canonical measures, primary gate and dependency blocker (if present) and next action stay visible; counts of missing/failed gates stay visible; remaining rows in two native contextual disclosures. Evidence source/time/revision available from the existing snapshot remains recorded/unverified; no invented live telemetry, polling, endpoint, data/state or permission mutation. Preserve previous direct visible first gate and first dependency reason, add no destructive or dispatch control. Test actual component render and native disclosure, including critical content and empty/candidate states. Existing broader browser/human acceptance remains unclaimed until observed. No additional application-wide migration is authorized here.
+
+## MFI v1.0 — consolidated ecosystem UX standard proposal (2026-12-01)
+
+**DRAFT_NOT_ACTIVE.** This section consolidates BP-08 MFI into the existing **BACI v1.0 (Blueprint Adaptive Command Interface)** candidate, retaining **MFI v1.0 (Monitoring First Interface)** as the named monitoring-primary standard within that adaptive design profile. MONITOR-FIRST-UI-001 remains the single profile ID; this document is the sole Hub candidate source. The BP-04/BP-12 material, existing candidate pilot and all their evidence remain intact. Workspace-first, monitoring-first and headless applicability remain distinct. No second design system or independent version authority is introduced. The following proposed clauses resolve any ambiguity in earlier design suggestions. They do not amend current law, reopen P6-008, assign a constitutional rule number, authorize an app rollout, or change the sealed 1.4/1.5 predecessor.
+
+Source intake: [BP-08 exact proposal](https://github.com/BlueDragon33/BP-08-Nha-May-Phan-Mem/blob/e7a06a60318b746648ec2b8ae5f3d30abca9184b/docs/design/monitoring-first-interface.v1.0.proposal.md), blob 25bf23baebd16e20d75104e42aa82102d6cf1b2e. [BP-08 evidence record](https://github.com/BlueDragon33/BP-08-Nha-May-Phan-Mem/blob/e7a06a60318b746648ec2b8ae5f3d30abca9184b/docs/evidence/UI-mission-control-v0.7.md), blob 00b62e6c45ab6e2c09cbcafabceeeafb3377f294, reports 10/10 distinct scoped Chromium checks, 12 department icons, four native dialogs and three grouped home controls. Source report includes real local time/session metrics, unknown CPU/GPU and unconnected Hub, synthetic imported snapshot only for UI testing, zero outbound requests, no live engine/authority/transport proof. These are retained source-reported pilot results, not independently rerun. BP-12's 21/21 scoped results remain separate; do not aggregate into universal coverage or product progress. Neither reference proves adoption by Hub or other apps.
+
+### Proposed normative annex text (for review, not yet published)
+
+- **MFI-01 — Monitor first, purpose first.** On surfaces whose primary user objective is supervision, make the default view a compact, glanceable overview of meaningful state, metrics, exceptions, risk and next action. Use progressive disclosure for lengthy forms, logs and secondary details. The product purpose determines applicability; do not turn lessons, authoring, design canvases, critical medical workflows or accessibility needs into a forced dashboard. Preserve domain terminology and efficient core journeys.
+- **MFI-02 — Icon navigation and grouped operations.** Prefer familiar phone-style icon tiles or a compact dock where they improve navigation; give icons accessible names, clear labels and visible status where needed. Group actions by intent; open contextual dialogs, drawers or native disclosures for infrequent operations. Consolidate only proven redundant controls; keep frequent, essential, urgent and safety controls discoverable without extra barriers. Preserve keyboard/touch use, escape/close, focus return for modal dialogs, responsive scrolling and necessary bulk operations. Never hide material blockers, required authority, R33 execution controls or explicit send/review steps.
+- **MFI-03 — Real observations, not decorative telemetry.** Every metric must have known scope, unit, source, observation time/freshness when available, and honest state. Distinguish observed live, local session, pinned snapshot, imported/unattested, historical, estimated, stale and unavailable. Live data requires an actual authorized producer and measured freshness; use existing APIs and bounded event-driven or polling cadence, no mandatory remote feed. Device clock is not service health. Never fabricate computation, CPU/GPU, queue length, progress, receipt, training, performance or apparent activity. Counts of tests or historical jobs are not overall completion.
+- **MFI-04 — Cohesive technology visual language.** Prefer calm modern/futuristic styling for monitoring surfaces using existing semantic tokens, restrained navy/cyan where appropriate, aligned numbers, purposeful visualization and consistent icons. Theme and color palette remain adaptable; respect reduced motion, accessibility, localization, contrast and non-color state cues. No mandated dark theme, decorative movement implying computation, unreadable dense panels or universal fixed pixel count. Preserve existing computed WCAG contrast and human UX obligations.
+- **MFI-05 — One existing UI and authority boundary.** Reuse the product's existing route, shell, state, data contracts, permissions and shared Application-Management navigation vocabulary. Hub/P6-008 supplies presentation guidance and primitives, not another catalog, authority, approval UI or runtime. Views and opening dialogs do not perform protected mutations. Deliberate commands retain existing server authorization, review, concurrency, replay and destructive-operation protections. Keep secrets/raw sensitive data out of overview. Explain unavailable actions without implying execution. No new hosting, provider, paid service or mandatory shared UI library.
+- **MFI-06 — Incremental versioned adoption and real evidence.** Adopt through existing project work packages and versioned presentation profile; assess applicability by actual user journey, preserve essential functionality, compare before/after changed paths, verify exact revision and applicable existing UX/security/quality gates. Record real technical, user-value, deployment and observed adoption evidence separately; no blanket PASS, mandatory redesign or extra gate. Roll back the changed presentation slice without altering canonical data or prior decisions. Keep exceptions explicit and reviewed under the existing project authority.
+
+### Contract and template projection — proposed, not executable law
+
+Preferred implementation is an annex/section binding under existing R13/R33 and, after lawful 1.5 activation, R36, rather than a new numbered rule or pillar. R6 and §11 are the existing UX acceptance route; R14 protects authority; R18 bounds entropy; R20 requires exact evidence; R28 protects learning workflow. R36 is prospective until verified publication. The independent impact review must confirm the mapping and version class. This projection does not add a new gate or claim compatibility of untested source changes.
+
+```json
+{
+  "standardId": "MFI",
+  "standardVersion": "1.0.0",
+  "profileId": "MONITOR-FIRST-UI-001",
+  "parentDesignProfile": "BACI v1.0",
+  "status": "DRAFT_NOT_ACTIVE",
+  "targetPolicyVersion": null,
+  "proposedContractPath": "monitoringFirstInterface",
+  "applicability": "monitoring-primary-surfaces; adaptive elsewhere; non-UI not applicable",
+  "moduleId": "module:ux:product-elegance",
+  "existingAcceptanceGateId": "gate:ux:commercial-quality",
+  "clauses": {
+    "MFI-01": ["R13", "R15", "R28"],
+    "MFI-02": ["R13", "R33"],
+    "MFI-03": ["R3", "R5", "R20"],
+    "MFI-04": ["R6", "R13"],
+    "MFI-05": ["R13", "R14", "R18", "R33"],
+    "MFI-06": ["R6", "R18", "R20", "R21"]
+  },
+  "prospectivePredecessorBindings": ["R36"],
+  "newGateIds": [],
+  "newRuntimeDependencies": [],
+  "productionReleaseAuthority": false
+}
+```
+
+Normative projection: add the reviewed annex under existing §4 UI/UX (or its reviewed precise anchor), preserving every R1–R38 body and §11. Machine projection: bind standard identity/version, applicability, clauses, existing requirement and evidence obligations; no duplicate executionRules entry or new requirement ID. Template projection: extend existing module:ux:product-elegance description with reviewed MFI semantics; keep gate:ux:commercial-quality and all dependency IDs unchanged. Reuse existing AppShell, MetricCard, StatusChip, ActionGroup, Surface, SectionHeading, EmptyState and existing accessible disclosure/dialog patterns. Candidate conceptual names MonitorShell, ScopedProgress, AppIcon, ActionDialog, EvidenceInspector and FreshnessLabel are not a mandate for new components. Extract a shared primitive only when real reuse and entropy review justify it.
+
+### Version disposition and authority-set preparation
+
+MFI standard version 1.0.0 is distinct from Constitution version. Recommend a compatible minor successor after verified 1.5.0, coordinated with AERG's independent version disposition to avoid duplicate overlapping amendments or unnecessary publications. Do not assign a Constitution version or assume MFI and AERG share a release. Do not change the existing R33 or selected 1.5 seal. The current source marker 1.4.0 does not prove runtime ACTIVE; last verified runtime remains 1.3.0. MFI is not a dependency of the critical publication path.
+
+Selected prospective 1.5 source reference 0cc16e2f47468c8680f7d2a4f2cbb5a24d6fe4c4 (NOT an active predecessor). Source projection uses the same eight publication paths; re-pin all bytes to the actual verified predecessor after publication and independent disposition:
+
+| Path | Reference Git blob | Proposed change |
+|---|---|---|
+| docs/UNIVERSAL-CONSTITUTION.md | d356a13a44e54d5cb43791a113923342e4e5dfee | reviewed annex and version |
+| control/universal-constitution.contract.json | 100d921da6cd0ae846829ca4a38c4297e3d58615 | reviewed MFI binding and version |
+| packages/application/src/foundation-templates.ts | f8f93fea52e232a320d8107da3d8992f856239a2 | existing module description and version |
+| packages/application/src/constitution-authority.ts | ad9e86654be83b41da5663e193fd35e7c0c67894 | version identity |
+| control/universal-constitution-version.json | ee89ab034d048c5a866b13429958d225cffd157a | coordinated component versions |
+| .blueprint/constitution-adoption.json | 4985caa612eb60e8addd9d7fc6f25ad23a61bed0 | version projection only |
+| control/constitution-ecosystem-snapshot.json | bb7a571a7a92d50a11340c4d2107e89fe48be065 | activePolicyVersion projection only |
+| control/constitution-compliance-snapshot.json | ab1afdeb4ee9839b6e1e6a87813a9fe460ed3420 | policyVersion projection only |
+
+No historical observations rewritten; no premature patch, source attestation or seal. Existing publication verifier/profile must explicitly support the reviewed exact successor before proof emission. Use existing Constitution Authority protocol: draft -> impact reviewed -> migration ready -> ratification ready -> authenticated human ratification -> exact publication -> propagation -> verification. This source review and migration preparation are not canonical stage transitions. No new registry or approval path.
+
+### Scope and impact review proposal (all 15 enrolled repositories)
+
+Derived from existing registry blob dd8b98953ed011df186b6233049d3148cd301b5e. Classification below is provisional planning by surface, not a live audit, automatic enrollment, scope grant or verified product readiness. All rows NOT_ASSESSED at app-specific revision. Existing B-level and risk gates unchanged. BP specialist references and other unregistered apps may use the guidance voluntarily within existing scope; enrollment and mandatory adoption follow existing admission.
+
+| Registered project(s) | Level | Proposed first slice / safeguard |
+|---|---|---|
+| Software-Blueprint-Hub | B4 | P6-002 existing readiness overview; preserve R33 and canonical gates. |
+| Application-Management | B4 | Existing catalog/coordination surface; maintain ownership of navigation, permissions and presentation profile; bulk approval parity. |
+| Bauman-master-ai-system | B4 | Course overview only where useful; preserve curriculum, exact learning evidence and deep practice. |
+| BOIECH_AI | B3 | Existing monitoring/training summary if appropriate; preserve real learning/safety and existing release exception. |
+| RU_LIFE | B3 | Existing overview/navigation; preserve daily tasks and offline state. |
+| Health_Care | B5 | Only appropriate non-sensitive summary; no hidden clinical alerts, privacy/clinical review unchanged. |
+| NC03_Modem | B4 | Existing network/device measurements; preserve units, unknown and safe controls. |
+| ROS-1-2 | B3 | Existing robotics observability if present; never hide safety/stop controls or invent sensor state. |
+| Math_Bauman | B2 | Adaptive navigation/disclosure only; preserve mathematical workspace and learning sequence. |
+| GrowUP_MyChildren | B5 | Appropriate private summary; retain child-data safeguards, essential caregiver workflows. |
+| Hardware_Simulation | B2 | Existing instrument/results surface; preserve parameter controls, units and model assumptions. |
+| MPC_PID_System | B3 | Existing control/simulation monitoring; no invented plant signals, preserve safe tuning workflow. |
+| CAD_CAM_3D | B2 | Existing status panels where useful; preserve canvas, precision and direct modeling controls. |
+| PriceReport_Tunggiabao | B3 | Existing report summary; explicit quote source/time and historical/unknown distinctions. |
+| pc-manager-desktop | B4 | Existing system health/cleanup summary; preserve real scan evidence, destructive-action review and restore center. |
+
+Architecture: no new data store/API/runner or shared framework requirement. Security: retain all app permission and protection paths; read-only disclosure does not mutate data. Data: existing source and revision, no synthetic live status; no sensitive content aggregation. UX: monitor-primary vs task-primary applicability, measured efficiency and accessibility, no palette mandate. Operations: existing offline-first and Zero-Spend remain; no forced network, no release by design adoption. Compatibility: incremental migration under COMPACT/STRUCTURED and project risk; no protected rule removed. Each app must evaluate its actual current source and approved use case before deciding applicability and migration.
+
+### Migration, verification and rollback
+
+1. Reconcile this candidate with Application-Management's existing versioned presentation profile owner; independent technical/impact/version review examines both source proposals and exact candidate, not re-running historical pilots.
+2. On eligible project scope, use existing work package and one representative slice: baseline user journey, authoritative metric mapping, essential actions and accessibility, existing components and source pin. No change to existing routes, slugs, engines or app data.
+3. Record changed-path measurements: visible controls, duplicate actions removed, task completion success and click count, rendering time and environment; responsive overflow, focus/escape/return, keyboard/touch, reduced motion and final rendered contrast; verify no hidden critical alert, fabricated state, unexpected mutation or bypass. A snapshot is not live. Unknown values remain explicit. Use the existing UX/security/release evidence mechanisms and risk-scaled human review, not an extra acceptance gate.
+4. Retain prior working presentation revision and rollback only affected presentation/config within existing authority; data and approved evidence remain intact. Record unsuccessful migrations and blockers; no silent grandfathering.
+5. After valid publication, use the existing registry, project adoption manifests and propagation/verification mechanism. Per-app status remains NOT_ASSESSED/NOT_MIGRATED or actual evidence-backed state; distinguish declared version from verified UX, accepted and deployed. No auto-copy manifest version, automatic rollout, or release claim.
+6. Independent review output: actual reviewer provenance, exact candidate SHA, clause/source findings, mapping and version disposition, applicability exceptions, migration risk and evidence required. Route through existing #159 and Constitution Authority workflow. No fictional reviewer identity or automatic ratification.
+
+**Current scope:** documentation consolidation and successor preparation only. Representative Hub pilot is a concurrent BACI candidate implementation with separate evidence ownership; this MFI documentation delta neither modifies it nor certifies its tests. Ecosystem rollout remains separate. No runtime/UI/code/CI changes in this delta. Prior preparation-only statements are historical where superseded by BACI intake; do not roll back its candidate engineering. Actual approval, constitutional version, acceptance and deployment are not granted here.
