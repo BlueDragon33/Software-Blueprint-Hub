@@ -1,5 +1,5 @@
 # MONITOR-FIRST-UI-001 — Monitor-first interface profile (candidate v1)
-Status: HUB_CANDIDATE_PREPARED / non-sovereign Design System profile; not approved, merged, deployed, a constitutional amendment or ecosystem adoption.
+Status: TECHNICALLY_REVIEWED_CANDIDATE / proposed non-sovereign Design System profile; not approved, merged, deployed, a constitutional amendment or ecosystem adoption.
 Origin: Owner feedback in BP-12, 2026-12-01. Reference pilot: 8656284f189cf1a4699cd240135a3a8020cd7297, UI v1.2.
 Candidate home: Software-Blueprint-Hub existing Design System / P6-008, docs/design/monitor-first-interface-profile.v1.candidate.md. Reconcile with existing Design System and NAV-SUPPORT; do not create an alternate system of governance or duplicate product shell.
 Observed Hub source b2004b47d3d52c1c0fa1d76c80abf5b17a882baf, constitution version file reports 1.4.0, normative blob 70d8de8a95d8e7faad5cf4037701c0f512f65fc1, existing P6-008 design-system record blob 2fed61fbcfd9a7e42c4066d2818754e9822faa76. Source observation is not live activation or adoption evidence.
@@ -23,6 +23,7 @@ Hub baseline b2004b47d3d52c1c0fa1d76c80abf5b17a882baf, tree 3a6e31340809c89c4a4b
 | Existing source | Binding and limit |
 |---|---|
 | Constitution §4 UI/UX, §11 contrast | Shared shell appropriate to scale; accessible, computed contrast and human UX acceptance remain required. |
+| R13–R14 | Application-Management retains shared app catalog, navigation vocabulary, permission/status semantics and versioned cross-app presentation profile. Hub P6-008 owns its presentation primitives and this proposed design guidance, not a second catalog or identity/authority source. Reconcile cross-app inheritance with the existing profile owner before rollout. |
 | R3, R6, R18, R20 | Exact-revision evidence; measured non-degradation; lower entropy; truthful finish and handoff. No new gate invented. |
 | R33 NAV-SUPPORT v2.6.2 | Keep all required execution controls and explicit prompt review in task workspaces. Two overview action groups are a design preference, never a limit on mandatory controls. Do not alter R33 or its approved layout. |
 | P6-008 | Extend the existing shared presentation foundation; preserve accepted baseline evidence and incremental migration, no re-opening completed work. |
@@ -48,3 +49,33 @@ F. Track CODED, STATIC-TESTED, INTEGRATION-VERIFIED, REAL-UX-VERIFIED, DEPLOYED 
 
 ## Current candidate scope
 Only this design profile and the P6-008 documentation pointer are in scope. No runtime, token, UI component, workflow, Constitution or authority change. Hub visual migration, computed contrast, actual human UX, PR CI and cross-app adoption are NOT_RUN / NOT_ADMITTED. The existing BP-12 21 checks are retained as pilot evidence only.
+
+## Technical intake disposition and representative slice — 2026-12-01
+Review basis: exact Hub main b2004b47d3d52c1c0fa1d76c80abf5b17a882baf, incoming candidate 0aa8b521a0f7a52441d313ca0f6961c199a68d04, sole coordination ledger #159 comment 7307912941. Main source marker 1.4.0; live runtime activation not reverified. Existing P6-008 acceptance applies to its historical revision only. Source review is engineering self-review, not independent review or human acceptance.
+
+- Scope: the two-file document candidate fits the existing P6-008 incremental extension and R18 entropy controls. The R13–R14 ownership clarification above resolves an omitted explicit cross-app boundary. No new governance owner, registry, approval mechanism, dashboard, API transport, runtime rule or mandatory visual quota.
+- R33: profile does not hide required task-workspace direction/review/send controls. Overview disclosures cannot replace those controls, and source or review state cannot grant authority.
+- P6-002: representative surface must preserve canonical readiness semantics and the required gate/work/evidence distinctions, not introduce cosmetic readiness percentages. Display of currentness requires authoritative revision comparison, not clock age alone.
+
+### Selected representative surface (preparation only)
+Existing authenticated Project Workspace overview route `/projects/[projectId]` and its feature-owned ReadinessOverview. This is a more direct monitoring surface than the icon launcher, which already uses progressive disclosure; do not redesign the launcher or create another portfolio.
+Pinned sources at main:
+| File | Git blob |
+|---|---|
+| apps/web/app/projects/[projectId]/page.tsx | c37ad47cbdf896de1a3627f93fb98944c0e61f5e |
+| apps/web/app/projects/[projectId]/_components/readiness-overview.tsx | 341303e9fe89a3610d60c2be681de564630d69b5 |
+| apps/web/app/projects/[projectId]/_components/project-workspace.tsx | 86f6c3bfb1a6c7dc6d588dfd41c1b29ff3e481a0 |
+| apps/web/src/server/project-workspace.ts | fc529950d8ed5184dd73994aa12745fc140e713a |
+| packages/application/src/project-readiness.ts | 89c620d8d22dc3b64cceed074de62d2119c6aa11 |
+| projects/blueprint-os/P6-002-READINESS-DASHBOARD.md | 8f7a4067db81aefafc270a6adb1c3dc23cd2b186 |
+| packages/ui/src/index.tsx | c62be7f889e45484e6c5726d3ec5ec4a41bbe5e8 |
+
+Source-observed baseline: 3 readiness MetricCards (required gates, canonical work, linked evidence), 1 next-action card, 2 expanded detail panels, at most 8 active-gate rows and 6 blocked-work rows from existing slices, plus 3 separate profile facts in the parent route. These are source structure counts, not rendered control counts or measured performance. Existing workspace has separate navigation and authenticated PROJECT_READ; no new API or dataset is needed for this slice. P6-002 explicitly requires no synthetic percentage, currentness unverified until revision comparison, missing/failed gate and dependency reasons visible, and one next action. Historical P6-002 browser/UX evidence is retained, not run again.
+
+### Bounded pilot after valid scoped intake
+- Change only existing readiness-overview presentation and narrowly scoped styling if needed; retain the route, server actor, PROJECT_READ, aggregation, data semantics, work/gate state and existing navigation/permissions. Reuse MetricCard, StatusChip, SectionHeading, EmptyState; do not introduce a shared component without real reuse.
+- Keep headline, three distinct measures, primary missing/failed gate or dependency blocker and its reason, provenance/currentness warning, and next action at overview level. Move only secondary detail into an accessible contextual disclosure (native details or existing compatible dialog); no fake live data, percentage, duplicate navigation or extra approval.
+- Verify affected journey using an authorized local/isolated fixture; signed-out/forbidden/unavailable behavior unchanged, missing gate stays blocked, candidate stays review-needed, recorded evidence remains currentness unverified, details and exact dependency reasons reachable, keyboard/touch/focus/contrast/responsive and measured before/after. Reuse applicable existing checks, not unrelated suites. Record exact candidate code and evidence; actual rendered UI, contrast, user UX, timing and click counts are NOT_RUN until tested. No paid infra, remote activation, PR/merge/publish or app migration implied.
+
+### Disposition
+Engineering source review complete for this documentation scope. No separate approval or scoped intake acknowledgement for the representative implementation was found in the observed #159 comments through 7307985824 or the candidate PR list (empty). No new gate is created; formal acceptance/adoption and actual UX evidence remain separate. The requested sequence is intake first, then representative implementation/verification. Next action is explicit scoped Design System owner intake for the candidate-only representative pilot (not constitutional ratification, main merge, production authority, or ecosystem rollout). No code changes are included here and no existing completed package is reopened.
