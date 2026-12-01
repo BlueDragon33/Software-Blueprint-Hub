@@ -678,6 +678,214 @@
       "feedback": "return finding to root-cause stage; material strategy change returns to S1/S2 as applicable; unrelated eligible work continues"
     },
     "federation": {
+      "communicationProfile": {
+        "schemaVersion": "1.0.0",
+        "status": "DESIGN_CANDIDATE_NOT_ADMITTED",
+        "scope": "logical app interoperability; not a new signed execution wire",
+        "sourceDecision": "github:BlueDragon33/Software-Blueprint-Hub#issuecomment-7319917075",
+        "executionWire": {
+          "path": "control/execution-service-protocol.v1.json",
+          "unchanged": true,
+          "mode": "inspect-scoped",
+          "businessTaskExecution": false
+        },
+        "boundary": "Existing AuthorityService, WorkPackage, Evidence Graph, CAS, and journals are the canonical sources. No role, credential, policy activation, dispatch or result acceptance by payload.",
+        "ports": {
+          "capability": {
+            "state": "DESIGN_ONLY",
+            "request": [
+              "schemaVersion",
+              "targetAppId"
+            ],
+            "response": [
+              "declaredAppId",
+              "capabilitySchemaVersions",
+              "engineRevision",
+              "observedAt",
+              "availabilityOrUnknown"
+            ],
+            "binding": "stable specialist and repository identity from existing authorized source; declaration is not enrollment"
+          },
+          "task": {
+            "state": "NOT_CONFIGURED",
+            "request": [
+              "schemaVersion",
+              "requestId",
+              "correlationRef",
+              "idempotencyKey",
+              "projectId",
+              "sourceAppId",
+              "targetAppId",
+              "targetRepositoryId",
+              "sourceRevision",
+              "workPackageId",
+              "workPackageRecordVersion",
+              "stageId",
+              "capability",
+              "approvedStrategyAndPlanRefs",
+              "activePolicyVersion",
+              "authoritySetDigest",
+              "workflowId",
+              "workflowDigest",
+              "canonicalSourceDigest",
+              "operationScope",
+              "dependencyEvidenceRefs",
+              "acceptanceCriteriaDigest",
+              "resourceBudget",
+              "deadline",
+              "authorityRef",
+              "payloadSchema",
+              "payloadDigest",
+              "payloadRef",
+              "dataClassification"
+            ],
+            "response": [
+              "requestId",
+              "workPackageId",
+              "workPackageRecordVersion",
+              "inputDigest",
+              "receiptRefOrBlocker"
+            ],
+            "binding": "logical proposal only; existing approved issuance, adopted workflow and independently verified case/request association required. Do not append these fields to signed v1."
+          },
+          "result": {
+            "state": "NOT_CONFIGURED",
+            "request": [
+              "schemaVersion",
+              "requestId",
+              "workPackageId",
+              "expectedRecordVersion",
+              "inputDigest",
+              "engineId",
+              "engineRevision",
+              "targetRevisionBefore",
+              "targetRevisionAfter",
+              "domainStatus",
+              "resultSchema",
+              "resultDigest",
+              "resultRef",
+              "artifactRefs",
+              "evidenceRefs",
+              "findings",
+              "limitations",
+              "actualResourceUseOrNull",
+              "observedAt",
+              "nextActionOrBlocker"
+            ],
+            "response": [
+              "requestId",
+              "recordedReceiptRefOrBlocker",
+              "canonicalAcceptanceDisposition"
+            ],
+            "binding": "logical proposal only; verify real issuer, scoped actor, immutable request association, input digest, CAS, provenance and disclosure before existing canonical receipt. No new journal, no acceptance by schema validation."
+          },
+          "status": {
+            "state": "SOURCE_CANDIDATE_SERVER_INTERNAL",
+            "method": "WorkQualityApplicationService.readCommunicationStatus",
+            "requestKind": "work-package-status-read",
+            "responseKind": "work-package-status-observation",
+            "requestFields": [
+              "schemaVersion",
+              "kind",
+              "projectId",
+              "workPackageId",
+              "expectedRecordVersion"
+            ],
+            "responseFields": [
+              "schemaVersion",
+              "kind",
+              "projectId",
+              "workPackageId",
+              "recordVersion",
+              "recordedStatus",
+              "recordUpdatedAt",
+              "observedAt",
+              "observationScope",
+              "sourceRevision",
+              "activePolicyVersion",
+              "authoritySetDigest",
+              "technicalStatus",
+              "canonicalAcceptance",
+              "dispatchAuthorized",
+              "resultAccepted",
+              "productionAuthorized"
+            ],
+            "binding": "existing PROJECT_READ before lookup and after readback, exact project/WorkPackage/version, minimal recorded metadata only. Non-atomic observation, no repository/ACTIVE/health inference. No route or external disclosure.",
+            "unverifiedFields": [
+              "sourceRevision",
+              "activePolicyVersion",
+              "authoritySetDigest"
+            ],
+            "requestAdditionalProperties": false
+          }
+        },
+        "stateSemantics": {
+          "design": "DESIGN_READY is not adoption",
+          "local": "LOCAL_CONFORMANT requires actual local delta evidence",
+          "connected": "AUTHENTICATED_CONNECTED requires real scoped transport and identity",
+          "verticalSlice": "VERIFIED_VERTICAL_SLICE requires authorized task and canonical receipt",
+          "recordedStatus": "native WorkPackage status, not technical verdict, result acceptance, independent review or release"
+        },
+        "appBindings": [
+          {
+            "appId": "BP-00",
+            "role": "existing WorkQuality/AuthorityService status; canonical task/result through existing reviewed authority",
+            "transport": "NOT_CONFIGURED"
+          },
+          {
+            "appId": "BP-01",
+            "role": "strategy alternatives and master-plan candidate; domain contract reference only",
+            "transport": "NOT_CONFIGURED"
+          },
+          {
+            "appId": "BP-04",
+            "role": "research/design evidence and limits; BP-05 remains logical",
+            "transport": "NOT_CONFIGURED"
+          },
+          {
+            "appId": "BP-06",
+            "role": "bounded defensive assessment and evidence; no offensive execution",
+            "transport": "NOT_CONFIGURED"
+          },
+          {
+            "appId": "BP-07",
+            "role": "existing scoped grant enforcement only; no new issuer",
+            "transport": "NOT_CONFIGURED"
+          },
+          {
+            "appId": "BP-08",
+            "role": "authorized engineering candidate and evidence, no self-approval",
+            "transport": "NOT_CONFIGURED"
+          },
+          {
+            "appId": "BP-09A",
+            "role": "technical findings and exact-scope advisory evidence",
+            "transport": "NOT_CONFIGURED"
+          },
+          {
+            "appId": "BP-09B",
+            "role": "separate identity/run and independently verified evidence",
+            "transport": "NOT_CONFIGURED"
+          },
+          {
+            "appId": "BP-11",
+            "role": "existing management surface, metadata-only Portfolio, scoped feedback",
+            "transport": "NOT_CONFIGURED"
+          },
+          {
+            "appId": "BP-12",
+            "role": "progress/risk recommendations and verified observations, no dispatch authority",
+            "transport": "NOT_CONFIGURED"
+          }
+        ],
+        "exclusions": [
+          "No raw private data or credentials in Hub public evidence",
+          "No new control plane, endpoint, signer, database, queue or schedule",
+          "No proof emission, policy activation or publication dependency",
+          "No cross-app operation without current scoped authority",
+          "No repeated unchanged QA"
+        ]
+      },
       "transport": "reuse versioned execution protocol/Gateway; each app has independent lifecycle, scope, data, tests and failure mode; no direct arbitrary cross-app writes",
       "workOrder": [
         "projectId",

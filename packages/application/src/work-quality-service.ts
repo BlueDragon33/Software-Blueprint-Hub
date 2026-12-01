@@ -31,11 +31,93 @@ function assertValid(
   }
 }
 
+/** Server-internal, metadata-only status exchange. Not an execution grant. */
+export interface CommunicationStatusRequest {
+  readonly schemaVersion: "1.0.0";
+  readonly kind: "work-package-status-read";
+  readonly projectId: string;
+  readonly workPackageId: string;
+  readonly expectedRecordVersion: number;
+}
+
+const communicationStatusKeys = [
+  "schemaVersion", "kind", "projectId", "workPackageId", "expectedRecordVersion"
+] as const;
+const canonicalId = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= 160 &&
+  /^[a-z][a-z0-9-]*:[A-Za-z0-9._:-]+$/.test(value);
+
+function parseCommunicationStatusRequest(input: unknown): CommunicationStatusRequest {
+  if (!input || typeof input !== "object" || Array.isArray(input) ||
+      Object.keys(input).length !== communicationStatusKeys.length ||
+      !communicationStatusKeys.every(key => Object.hasOwn(input, key))) {
+    throw new TypeError("INVALID_COMMUNICATION_STATUS_REQUEST");
+  }
+  const value = input as Record<string, unknown>;
+  const { schemaVersion, kind, projectId, workPackageId, expectedRecordVersion } = value;
+  if (schemaVersion !== "1.0.0" || kind !== "work-package-status-read" ||
+      !canonicalId(projectId) || !canonicalId(workPackageId) ||
+      typeof expectedRecordVersion !== "number" ||
+      !Number.isSafeInteger(expectedRecordVersion) || expectedRecordVersion < 1) {
+    throw new TypeError("INVALID_COMMUNICATION_STATUS_REQUEST");
+  }
+  return Object.freeze({schemaVersion, kind, projectId, workPackageId, expectedRecordVersion});
+}
+
 export class WorkQualityApplicationService {
   constructor(
     private readonly repository: WorkQualityRepository,
     private readonly authority: AuthorityService
   ) {}
+
+  /**
+   * Bounded status ingress/egress for the existing server-local workspace.
+   * The actor comes from the existing trusted server authentication boundary,
+   * never from the request body. This is not a public route or permission to
+   * disclose private records across applications. A record observation is not
+   * an atomic multi-record snapshot or proof of service health/active policy.
+   */
+  async readCommunicationStatus(actor: AuthenticatedActor | null, input: unknown) {
+    const request = parseCommunicationStatusRequest(input);
+    await this.authority.require(actor, request.projectId, "PROJECT_READ");
+    const readExact = async () => {
+      const row = await this.repository.findWorkPackageById(request.workPackageId);
+      if (!row || row.id !== request.workPackageId || row.projectId !== request.projectId ||
+          row.meta.recordVersion !== request.expectedRecordVersion ||
+          !validateContract("WorkPackage", row).valid) {
+        // Same unavailable result for stale, missing and foreign records.
+        throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
+      }
+      return Object.freeze({
+        recordVersion: row.meta.recordVersion,
+        recordedStatus: row.status,
+        recordUpdatedAt: row.meta.updatedAt
+      });
+    };
+    const first = await readExact();
+    const last = await readExact();
+    await this.authority.require(actor, request.projectId, "PROJECT_READ");
+    if (JSON.stringify(first) !== JSON.stringify(last)) {
+      throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
+    }
+    return Object.freeze({
+      schemaVersion: "1.0.0" as const,
+      kind: "work-package-status-observation" as const,
+      projectId: request.projectId,
+      workPackageId: request.workPackageId,
+      ...last,
+      observedAt: new Date().toISOString(),
+      observationScope: "SERVER_INTERNAL_RECORDED_STATUS_ONLY" as const,
+      sourceRevision: null,
+      activePolicyVersion: null,
+      authoritySetDigest: null,
+      technicalStatus: "UNVERIFIED" as const,
+      canonicalAcceptance: "NOT_ASSERTED" as const,
+      dispatchAuthorized: false as const,
+      resultAccepted: false as const,
+      productionAuthorized: false as const
+    });
+  }
 
   async createWorkPackage(
     actor: AuthenticatedActor | null,
