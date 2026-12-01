@@ -15,6 +15,8 @@ import {
   type SuccessfulResolution
 } from "@blueprint-os/blueprint-engine";
 
+export * from "./constitution-maintenance-review";
+
 export interface TemplateCatalog {
   snapshotFor(
     profile: Readonly<ProjectProfile>

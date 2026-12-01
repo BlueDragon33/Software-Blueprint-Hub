@@ -19,7 +19,7 @@ import {
 } from "@blueprint-os/application";
 import { GitHubConstitutionPublicationVerifier } from "../constitution-publication";
 import { publicationRuntimeRevision } from "../publication-runtime-revision";
-import { AuthorityService } from "@blueprint-os/core";
+import { AuthorityService, type AuthenticatedIdentity } from "@blueprint-os/core";
 import type { SsoIdentityStore } from "../sso-identity-store";
 import { D1WorkflowExecutionJournal } from "./workflow-execution-journal";
 import { D1WorkflowInspectionQaJournal } from "./workflow-inspection-qa-journal";
@@ -106,6 +106,7 @@ export function createD1BlueprintServerRuntime(db:D1CanonicalBinding,publication
       return {authorityReady:row.authorityReady===1,reviewDecisionReady:row.reviewDecisionReady===1};
     },
     resolveLinkedAppManagementPrincipal: (subject:string,principalId:string) => logs.linkedPrincipal('application-management',subject,principalId),
+    resolveExistingPrincipal: (identity: AuthenticatedIdentity) => authorityRepository.findPrincipal(identity),
     workflowInspectionQaJournal: new D1WorkflowInspectionQaJournal(logs),
     authority,
     constitutionAuthority,

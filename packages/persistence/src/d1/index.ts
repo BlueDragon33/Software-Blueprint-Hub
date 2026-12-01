@@ -1,5 +1,5 @@
 // Explicit provider candidate: does not import Prisma/pg at runtime.
-import { OwnerBootstrapConflictError, ConstitutionRecordVersionConflictError, type AuthorityRepository, type ConstitutionAuthorityRepository } from "@blueprint-os/core";
+import { OwnerBootstrapConflictError, ConstitutionRecordVersionConflictError, type ConstitutionAuthorityRepository } from "@blueprint-os/core";
 import { D1AuthorityRepository } from "../../../../experiments/d1-publication/d1-authority-repository.mjs";
 import { D1ConstitutionAuthorityRepository } from "../../../../experiments/d1-publication/d1-constitution-repository.mjs";
 import type { D1CanonicalBinding } from "../../../../experiments/d1-publication/d1-canonical-binding";
@@ -15,7 +15,7 @@ export * from "./release-repository";
 export * from "./prompt-history-repository";
 export * from "./professional-review-repository";
 export * from "./workflow-execution-authority-repository";
-export function createD1AuthorityRepository(db:D1CanonicalBinding):AuthorityRepository {
+export function createD1AuthorityRepository(db:D1CanonicalBinding):D1AuthorityRepository {
   return new D1AuthorityRepository(db,OwnerBootstrapConflictError);
 }
 export function createD1ConstitutionAuthorityRepository(db:D1CanonicalBinding):ConstitutionAuthorityRepository {

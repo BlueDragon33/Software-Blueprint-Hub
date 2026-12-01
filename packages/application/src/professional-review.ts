@@ -145,6 +145,30 @@ export function recordHumanProfessionalReviewDecision(
   candidate: HumanProfessionalReviewCandidate,
   input: HumanProfessionalReviewDecisionInput
 ): RecordedHumanProfessionalReviewDecision {
+  return buildDecision(compassScope(candidate), input, true);
+}
+
+export interface ProfessionalReviewScope {
+  readonly projectId: HumanProfessionalReviewCandidate["projectId"];
+  readonly reviewedRevision: string;
+  readonly evidenceDigest: string;
+  readonly findings: readonly ProfessionalReviewFinding[];
+}
+
+function compassScope(candidate: HumanProfessionalReviewCandidate): ProfessionalReviewScope {
+  return {
+    projectId: candidate.projectId,
+    reviewedRevision: candidate.reviewedRevision,
+    evidenceDigest: candidate.evidenceArtifact.digest,
+    findings: candidate.findings
+  };
+}
+
+function buildDecision(
+  candidate: ProfessionalReviewScope,
+  input: HumanProfessionalReviewDecisionInput,
+  allowsCompassTransition: boolean
+): RecordedHumanProfessionalReviewDecision {
   const reviewerActorId = requireNonEmpty(
     input.reviewerActorId,
     "reviewerActorId"
@@ -166,7 +190,7 @@ export function recordHumanProfessionalReviewDecision(
       "Human professional review decision is stale: reviewed revision mismatch"
     );
   }
-  if (input.candidateEvidenceDigest !== candidate.evidenceArtifact.digest) {
+  if (input.candidateEvidenceDigest !== candidate.evidenceDigest) {
     throw new TypeError(
       "Human professional review decision is stale: evidence digest mismatch"
     );
@@ -214,7 +238,7 @@ export function recordHumanProfessionalReviewDecision(
     candidateEvidenceDigest: input.candidateEvidenceDigest,
     acknowledgedFindingIds: Object.freeze(acknowledgements),
     humanSignoff: approved,
-    p9020TransitionAllowed: approved,
+    p9020TransitionAllowed: allowsCompassTransition && approved,
     productionReleaseAuthority: false,
     blockers: Object.freeze(
       approved
@@ -245,16 +269,18 @@ export class HumanProfessionalReviewApplicationService {
   async currentDecision(
     actor: AuthenticatedActor | null
   ): Promise<HumanProfessionalReviewDecisionRecord | null> {
-    await this.authority.require(
-      actor,
-      p9019ProfessionalReviewCandidate.projectId,
-      "PROJECT_REVIEW"
-    );
+    return this.currentDecisionForScope(actor, compassScope(p9019ProfessionalReviewCandidate));
+  }
 
+  async currentDecisionForScope(
+    actor: AuthenticatedActor | null,
+    scope: ProfessionalReviewScope
+  ): Promise<HumanProfessionalReviewDecisionRecord | null> {
+    await this.authority.require(actor, scope.projectId, "PROJECT_REVIEW");
     return this.repository.findForCandidate(
-      p9019ProfessionalReviewCandidate.projectId,
-      p9019ProfessionalReviewCandidate.reviewedRevision,
-      p9019ProfessionalReviewCandidate.evidenceArtifact.digest
+      scope.projectId,
+      scope.reviewedRevision,
+      scope.evidenceDigest
     );
   }
 
@@ -263,14 +289,31 @@ export class HumanProfessionalReviewApplicationService {
     input: HumanProfessionalReviewDecisionSubmission,
     decidedAt: string
   ): Promise<RecordedHumanProfessionalReviewDecision> {
-    await this.authority.require(
-      actor,
-      p9019ProfessionalReviewCandidate.projectId,
-      "PROJECT_REVIEW"
-    );
+    return this.recordDecision(actor, compassScope(p9019ProfessionalReviewCandidate), input, decidedAt, true);
+  }
+
+  // The trusted application service supplies the scope. Browser input carries
+  // the displayed revision/digest and the human's disposition only.
+  async recordForScope(
+    actor: AuthenticatedActor | null,
+    scope: ProfessionalReviewScope,
+    input: HumanProfessionalReviewDecisionSubmission,
+    decidedAt: string
+  ): Promise<RecordedHumanProfessionalReviewDecision> {
+    return this.recordDecision(actor, scope, input, decidedAt, false);
+  }
+
+  private async recordDecision(
+    actor: AuthenticatedActor | null,
+    scope: ProfessionalReviewScope,
+    input: HumanProfessionalReviewDecisionSubmission,
+    decidedAt: string,
+    allowsCompassTransition: boolean
+  ): Promise<RecordedHumanProfessionalReviewDecision> {
+    await this.authority.require(actor, scope.projectId, "PROJECT_REVIEW");
 
     const existing = await this.repository.findForCandidate(
-      p9019ProfessionalReviewCandidate.projectId,
+      scope.projectId,
       input.candidateReviewedRevision,
       input.candidateEvidenceDigest
     );
@@ -280,8 +323,8 @@ export class HumanProfessionalReviewApplicationService {
       );
     }
 
-    const decision = recordHumanProfessionalReviewDecision(
-      p9019ProfessionalReviewCandidate,
+    const decision = buildDecision(
+      scope,
       {
         reviewerActorId: actor!.principalId,
         source: "authenticated-user-action",
@@ -291,7 +334,8 @@ export class HumanProfessionalReviewApplicationService {
         candidateReviewedRevision: input.candidateReviewedRevision,
         candidateEvidenceDigest: input.candidateEvidenceDigest,
         acknowledgedFindingIds: input.acknowledgedFindingIds
-      }
+      },
+      allowsCompassTransition
     );
 
     await this.repository.append(decision);

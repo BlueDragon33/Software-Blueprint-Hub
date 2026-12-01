@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { workerBuildRevision } from "virtual:blueprint-worker-build-revision";
 import { createD1BlueprintServerRuntime, createRequestRuntimeScope, type D1BlueprintServerRuntime, type D1CanonicalBinding } from "@blueprint-os/runtime/d1";
 import { resolveGitHubPublicationToken } from "../auth/server-actor";
+import { readMaintenanceAdmission } from "./constitution-maintenance-boundary";
 
 export type WebBlueprintServerRuntime = D1BlueprintServerRuntime;
 const scope = createRequestRuntimeScope<D1BlueprintServerRuntime>();
@@ -24,6 +25,14 @@ export function runWithD1WorkerRuntime<T>(binding:D1CanonicalBinding,callback:()
 export function hasD1WorkerRuntime():boolean {
   if(scope.hasD1Context())return true;
   try{nativeBinding();return true;}catch{return false;}
+}
+export function getConstitutionMaintenanceContext() {
+  const admission = readMaintenanceAdmission(
+    (env as { BLUEPRINT_MAINTENANCE_ADMISSION?: unknown }).BLUEPRINT_MAINTENANCE_ADMISSION,
+    workerBuildRevision,
+    Date.now()
+  );
+  return admission && hasD1WorkerRuntime() ? { admission, runtime: getBlueprintServerRuntime() } : null;
 }
 export function getBlueprintServerRuntime():WebBlueprintServerRuntime {
   // Native binding is also available to RSC/SSR modules even when their

@@ -2,6 +2,7 @@ import {
   createBlueprintServerRuntime,
   type BlueprintServerRuntime
 } from "@blueprint-os/runtime";
+import type { MaintenanceArtifactScope } from "@blueprint-os/application";
 
 import { createD1BlueprintServerRuntime, createRequestRuntimeScope, type D1BlueprintServerRuntime, type D1CanonicalBinding } from "@blueprint-os/runtime/d1";
 import { resolveGitHubPublicationToken } from "../auth/server-actor";
@@ -16,6 +17,13 @@ export function runWithD1WorkerRuntime<T>(binding:D1CanonicalBinding,callback:()
   return d1Scope.run(createD1BlueprintServerRuntime(binding,resolveGitHubPublicationToken),callback);
 }
 export function hasD1WorkerRuntime():boolean { return d1Scope.hasD1Context(); }
+
+export function getConstitutionMaintenanceContext(): {
+  readonly admission: MaintenanceArtifactScope;
+  readonly runtime: D1BlueprintServerRuntime;
+} | null {
+  return null;
+}
 
 declare global {
   var __blueprintServerRuntime: BlueprintServerRuntime | undefined;

@@ -3,6 +3,8 @@ import {
   ProjectWorkspaceState
 } from "../_components/project-workspace";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
+import { getConstitutionMaintenanceContext } from "../../../../src/server/runtime";
+import { ConstitutionMaintenanceReview } from "./constitution-maintenance-review";
 import { QualityGateRegister } from "./quality-gate-register";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +17,10 @@ export default async function ProjectQualityPage({
   params
 }: ProjectQualityPageProps) {
   const { projectId } = await params;
+  const maintenance = getConstitutionMaintenanceContext();
+  if (maintenance) {
+    return <ConstitutionMaintenanceReview context={maintenance} />;
+  }
   const workspace = await loadProjectWorkspace(projectId);
 
   if (workspace.state !== "ready") {

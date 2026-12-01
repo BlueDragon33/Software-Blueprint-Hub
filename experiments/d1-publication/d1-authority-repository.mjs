@@ -28,6 +28,11 @@ export class D1AuthorityRepository {
     if(results.length!==2||results.some(x=>x.success!==true)||results[1].results?.length!==1)throw Error('D1 principal readback unavailable');
     return frozen(results[1].results[0]);
   }
+  async findPrincipal(identity) {
+    const [provider, subject] = identityValues(identity);
+    const row = await this.#one('SELECT "id","provider","providerSubject","email" FROM "Principal" WHERE "provider"=? AND "providerSubject"=?', provider, subject);
+    return row ? frozen(row) : null;
+  }
   async bootstrapOwner(identity) {
     const values=identityValues(identity),now=stamp(),id=`principal:${randomUUID()}`,audit=`audit:${randomUUID()}`;
     // Guard before upsert: an existing owner must not be modified even by a failed bootstrap.
