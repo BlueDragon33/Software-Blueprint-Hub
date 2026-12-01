@@ -1,4 +1,4 @@
-name: Communication First (new native D1 status delta)
+name: Communication First (schema and next-action delta)
 on:
   push:
     branches: [candidate/communication-first-qa-20261201]
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 9da1ae0d9d1831448f662d107a21790731357f30
+          ref: f33bdb402167200943fea7f08421c8d8190b2a1d
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -31,32 +31,40 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "9da1ae0d9d1831448f662d107a21790731357f30"
-          test "$(git rev-parse 'HEAD^{tree}')" = "3b0539b6bc396c5c7f6449c409f24281dcb8d0bc"
-          test "$(git hash-object control/enterprise-optimization.candidate.json)" = "f498fce5aee5def98fc3f2d088ef7887b9535b3d"
-          test "$(git hash-object packages/application/src/work-quality-service.ts)" = "cc1ab46e4dc4a487da6ea7d5890901402b31ed32"
-          test "$(git hash-object experiments/d1-publication/d1-fixture.ts)" = "b00caea545881e95f5733ce94cc0e0257e939d26"
-          test "$(git hash-object experiments/d1-publication/tests/communication-status.test.ts)" = "e6efdbb8dd4435a18e3d2bda12d220f6ab2a4b94"
+          test "$(git rev-parse HEAD)" = "f33bdb402167200943fea7f08421c8d8190b2a1d"
+          test "$(git rev-parse 'HEAD^{tree}')" = "e1cf8d37eb5fb9e4c3151ac1074f0b4f029c42ae"
+          test "$(git hash-object control/enterprise-optimization.candidate.json)" = "27db9db5eb699fedb1e5b42ae2a2ec8eb9ec830e"
+          test "$(git hash-object packages/application/src/work-quality-service.ts)" = "59319c0166d7d8b29f12cb50e3f422399616ba35"
+          test "$(git hash-object packages/contracts/src/schema-compiler.ts)" = "dc4f855a0a8fff8f7a3032398ff618564053f2b2"
+          test "$(git hash-object packages/contracts/src/validation.ts)" = "da94fa2cf501dda14f4b8870716c78d43bbab3ec"
+          test "$(git hash-object schemas/communication-profile.v1.json)" = "b8cf000f6bc2616866370065c016689aef369c04"
+          test "$(git hash-object tests/contracts/communication-profile.test.ts)" = "57bf3178f98323fff4ebfe50254f08dc29354e6b"
+          test "$(git hash-object experiments/d1-publication/tests/communication-next-action.test.ts)" = "115f0de87ad76014aa115b28d0dc0137ea995315"
+          test "$(sha256sum schemas/communication-profile.v1.json | cut -d' ' -f1)" = "910748d0bf6c11a8aed663a91832576eb2188086ffc67ab248922069e56ab93a"
           node --version
           pnpm install --frozen-lockfile
           npm ci --prefix experiments/d1-publication --no-audit --no-fund
-      - name: Application types and only new native D1 communication cases
+      - name: New schema and native D1 next-action delta only
         shell: bash
         run: |
           set -euo pipefail
+          pnpm --filter @blueprint-os/contracts typecheck
           pnpm --filter @blueprint-os/application typecheck
+          pnpm exec vitest run tests/contracts/communication-profile.test.ts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/communication-schema.json"
           sudo -n unshare --net -- bash -c '
             set -euo pipefail
             ip link set lo up
             test "$(ip -o link show | wc -l)" -eq 1
             test -z "$(ip route show default)"
             test -z "$(ip -6 route show default)"
-            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/communication-status.test.ts --reporter=default --reporter=json --outputFile.json="$4/communication-native.json"
+            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/communication-next-action.test.ts --reporter=default --reporter=json --outputFile.json="$4/communication-next.json"
           ' _ "$(id -un)" "$PATH" "$HOME" "$RUNNER_TEMP"
           node --input-type=module - <<'JS'
           import assert from "node:assert/strict";
           import {readFileSync} from "node:fs";
-          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/communication-native.json","utf8"));
-          assert.equal(r.numTotalTests,4); assert.equal(r.numPassedTests,4); assert.equal(r.numFailedTests,0);
-          console.log("COMMUNICATION_NATIVE_DELTA",JSON.stringify({revision:"9da1ae0d9d1831448f662d107a21790731357f30",total:4,passed:4,disposableD1:true,fixtureIdentity:true,liveConnected:false,dispatchAuthorized:false,productionAuthority:false}));
+          for (const [file,n] of [["communication-schema",14],["communication-next",3]]) {
+            const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/"+file+".json","utf8"));
+            assert.equal(r.numTotalTests,n);assert.equal(r.numPassedTests,n);assert.equal(r.numFailedTests,0);
+            console.log("COMMUNICATION_DELTA",JSON.stringify({revision:"f33bdb402167200943fea7f08421c8d8190b2a1d",file,total:n,passed:n,fixtureOnly:true,liveConnected:false,dispatchAuthorized:false,productionAuthority:false}));
+          }
           JS
