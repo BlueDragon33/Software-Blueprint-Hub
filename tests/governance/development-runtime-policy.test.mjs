@@ -33,6 +33,20 @@ test('policy cannot quietly claim runtime verification or production authority',
  assert.equal(policy.evidence.legacyLiveDeployments,'NOT_REVOKED');
 });
 
+test('Hub Constitution maintenance admission is limited to the named Preview and two existing gates',()=>{
+ assert.deepEqual(policy.release.hubConstitutionMaintenanceReview,{
+  repository:'BlueDragon33/Software-Blueprint-Hub',
+  projectId:'project:blueprint-os',
+  worker:'software-blueprint-hub',
+  preview:'constitution-maintenance',
+  allowedGateIds:['gate:operations:dependency-sovereignty','gate:platform:compatibility'],
+  requiresExplicitOwnerOptIn:true,
+  requiresExactMaintenanceArtifactAdmission:true,
+  requiresExistingCanonicalAuthority:true,
+  productionDeploymentAuthorized:false
+ });
+});
+
 test('github-first engineering applies to all projects including the offline runtime exception',()=>{
  const workflow=policy.deliveryWorkflow;
  assert.equal(workflow.appliesTo,'all-governed-and-future-projects-including-runtime-exceptions');

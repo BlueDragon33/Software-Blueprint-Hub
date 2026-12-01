@@ -23,7 +23,21 @@
     "autoDeployOnCIComplete": false,
     "onlineWorkflowMustRequireExplicitFutureOwnerOptIn": true,
     "onlinePublicationUnauthorizedByThisPolicy": true,
-    "preserveFutureManualReleaseWorkflows": true
+    "preserveFutureManualReleaseWorkflows": true,
+    "hubConstitutionMaintenanceReview": {
+      "repository": "BlueDragon33/Software-Blueprint-Hub",
+      "projectId": "project:blueprint-os",
+      "worker": "software-blueprint-hub",
+      "preview": "constitution-maintenance",
+      "allowedGateIds": [
+        "gate:operations:dependency-sovereignty",
+        "gate:platform:compatibility"
+      ],
+      "requiresExplicitOwnerOptIn": true,
+      "requiresExactMaintenanceArtifactAdmission": true,
+      "requiresExistingCanonicalAuthority": true,
+      "productionDeploymentAuthorized": false
+    }
   },
   "evidence": {
     "offlineUsable": "UNVERIFIED_UNTIL_APP_SPECIFIC_TEST",
