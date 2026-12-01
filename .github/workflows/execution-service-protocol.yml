@@ -1,4 +1,4 @@
-name: Communication First (report binding delta)
+name: Communication First (UTC interoperability delta)
 on:
   push:
     branches: [candidate/communication-first-qa-20261201]
@@ -9,11 +9,15 @@ jobs:
   verify:
     if: github.repository == 'BlueDragon33/Software-Blueprint-Hub' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
+      CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ea2ecdd759c0bdbef6ac10b8fc58259d973c1f62
+          ref: f0c54c081255a546facc795d42693b1b52ff04ce
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -23,22 +27,30 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Exact source and new report-binding cases only
+      - name: Exact source and new UTC response cases only
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "ea2ecdd759c0bdbef6ac10b8fc58259d973c1f62"
-          test "$(git rev-parse 'HEAD^{tree}')" = "f7936640d9ae906dd1b7959519ff7a9ec65e9634"
-          test "$(git hash-object packages/contracts/src/validation.ts)" = "7af75e6d8d432688356be80fe5f6c43219619ca5"
-          test "$(git hash-object tests/contracts/communication-port-report-binding.test.ts)" = "4fa785b0e17c8ab013addc9e8eba123b6e476f30"
+          test "$(git rev-parse HEAD)" = "f0c54c081255a546facc795d42693b1b52ff04ce"
+          test "$(git rev-parse 'HEAD^{tree}')" = "23f5be520d4842d130034b959937e187d5179669"
+          test "$(git hash-object experiments/d1-publication/tests/communication-timestamp.test.ts)" = "8cb1a4b1bbc7ec3ebedfe9738a4998a75f45d411"
+          test "$(git hash-object packages/application/src/work-quality-service.ts)" = "28b6c1f406c4a061233a9e6929d9747035d22f29"
           test "$(sha256sum schemas/communication-profile.v1.json | cut -d' ' -f1)" = "910748d0bf6c11a8aed663a91832576eb2188086ffc67ab248922069e56ab93a"
           pnpm install --frozen-lockfile
-          pnpm --filter @blueprint-os/contracts typecheck
-          pnpm exec vitest run tests/contracts/communication-port-report-binding.test.ts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/communication-report.json"
+          npm ci --prefix experiments/d1-publication --no-audit --no-fund
+          pnpm --filter @blueprint-os/application typecheck
+          sudo -n unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            test -z "$(ip -6 route show default)"
+            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/communication-timestamp.test.ts --reporter=default --reporter=json --outputFile.json="$4/communication-timestamp.json"
+          ' _ "$(id -un)" "$PATH" "$HOME" "$RUNNER_TEMP"
           node --input-type=module - <<'JS'
           import assert from "node:assert/strict";
           import {readFileSync} from "node:fs";
-          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/communication-report.json","utf8"));
-          assert.equal(r.numTotalTests,8);assert.equal(r.numPassedTests,8);assert.equal(r.numFailedTests,0);
-          console.log("COMMUNICATION_REPORT_DELTA",JSON.stringify({revision:"ea2ecdd759c0bdbef6ac10b8fc58259d973c1f62",total:8,passed:8,fixtureOnly:true,authenticityVerified:false,canonicalReceipt:false}));
+          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/communication-timestamp.json","utf8"));
+          assert.equal(r.numTotalTests,4);assert.equal(r.numPassedTests,4);assert.equal(r.numFailedTests,0);
+          console.log("COMMUNICATION_TIMESTAMP_DELTA",JSON.stringify({revision:"f0c54c081255a546facc795d42693b1b52ff04ce",total:4,passed:4,disposableD1:true,canonicalRowUnchanged:true,liveConnected:false}));
           JS
