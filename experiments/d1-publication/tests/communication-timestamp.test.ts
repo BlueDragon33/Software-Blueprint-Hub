@@ -55,6 +55,16 @@ describe("communication timestamp interoperability delta — native disposable D
    await expect(runtime.workQuality.readCommunicationNextAction(reader,nextRequest)).rejects.toThrow("COMMUNICATION_STATUS_UNAVAILABLE");
    expect(await repo.findWorkPackageById(workPackageId)).toEqual(original);
  });
+ it("compact offset: normalizes losslessly without rewriting D1",async()=>{
+   await check("2026-09-25T18:30:01.12300+0700","2026-09-25T11:30:01.123Z");
+ });
+ it("compact offset: rejects sub-millisecond truncation",async()=>{
+   const original=row("2026-09-25T18:30:01.1234+0700");
+   await runtime.workQuality.createWorkPackage(f.admin,original);
+   await expect(runtime.workQuality.readCommunicationStatus(reader,request)).rejects.toThrow("COMMUNICATION_STATUS_UNAVAILABLE");
+   await expect(runtime.workQuality.readCommunicationNextAction(reader,nextRequest)).rejects.toThrow("COMMUNICATION_STATUS_UNAVAILABLE");
+   expect(await repo.findWorkPackageById(workPackageId)).toEqual(original);
+ });
  it("rejects nonzero sub-millisecond precision rather than silently truncating the recorded instant",async()=>{
    const original=row("2026-09-25T10:30:01.1234Z");
    await runtime.workQuality.createWorkPackage(f.admin,original);

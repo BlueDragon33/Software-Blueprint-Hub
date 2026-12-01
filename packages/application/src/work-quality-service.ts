@@ -69,7 +69,7 @@ function parseCommunicationStatusRequest(input: unknown): CommunicationStatusReq
  * The current local consumers use UTC millisecond timestamps.
  */
 function communicationObservationTime(recordUpdatedAt: string) {
-  const fractional = /\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/i.exec(recordUpdatedAt)?.[1];
+  const fractional = /\.(\d+)(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.exec(recordUpdatedAt)?.[1];
   const recordedMs = Date.parse(recordUpdatedAt);
   const observedMs = Date.now();
   if ((fractional && /[1-9]/.test(fractional.slice(3))) ||
