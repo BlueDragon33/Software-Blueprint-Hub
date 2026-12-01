@@ -1,4 +1,4 @@
-name: Communication First (schema and next-action delta)
+name: Communication First (report binding delta)
 on:
   push:
     branches: [candidate/communication-first-qa-20261201]
@@ -9,15 +9,11 @@ jobs:
   verify:
     if: github.repository == 'BlueDragon33/Software-Blueprint-Hub' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    env:
-      CLOUDFLARE_TELEMETRY_DISABLED: '1'
-      WRANGLER_SEND_METRICS: 'false'
-      CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: f33bdb402167200943fea7f08421c8d8190b2a1d
+          ref: ea2ecdd759c0bdbef6ac10b8fc58259d973c1f62
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -27,44 +23,22 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Exact source and locked dependencies
+      - name: Exact source and new report-binding cases only
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "f33bdb402167200943fea7f08421c8d8190b2a1d"
-          test "$(git rev-parse 'HEAD^{tree}')" = "e1cf8d37eb5fb9e4c3151ac1074f0b4f029c42ae"
-          test "$(git hash-object control/enterprise-optimization.candidate.json)" = "27db9db5eb699fedb1e5b42ae2a2ec8eb9ec830e"
-          test "$(git hash-object packages/application/src/work-quality-service.ts)" = "59319c0166d7d8b29f12cb50e3f422399616ba35"
-          test "$(git hash-object packages/contracts/src/schema-compiler.ts)" = "dc4f855a0a8fff8f7a3032398ff618564053f2b2"
-          test "$(git hash-object packages/contracts/src/validation.ts)" = "da94fa2cf501dda14f4b8870716c78d43bbab3ec"
-          test "$(git hash-object schemas/communication-profile.v1.json)" = "b8cf000f6bc2616866370065c016689aef369c04"
-          test "$(git hash-object tests/contracts/communication-profile.test.ts)" = "57bf3178f98323fff4ebfe50254f08dc29354e6b"
-          test "$(git hash-object experiments/d1-publication/tests/communication-next-action.test.ts)" = "115f0de87ad76014aa115b28d0dc0137ea995315"
+          test "$(git rev-parse HEAD)" = "ea2ecdd759c0bdbef6ac10b8fc58259d973c1f62"
+          test "$(git rev-parse 'HEAD^{tree}')" = "f7936640d9ae906dd1b7959519ff7a9ec65e9634"
+          test "$(git hash-object packages/contracts/src/validation.ts)" = "7af75e6d8d432688356be80fe5f6c43219619ca5"
+          test "$(git hash-object tests/contracts/communication-port-report-binding.test.ts)" = "4fa785b0e17c8ab013addc9e8eba123b6e476f30"
           test "$(sha256sum schemas/communication-profile.v1.json | cut -d' ' -f1)" = "910748d0bf6c11a8aed663a91832576eb2188086ffc67ab248922069e56ab93a"
-          node --version
           pnpm install --frozen-lockfile
-          npm ci --prefix experiments/d1-publication --no-audit --no-fund
-      - name: New schema and native D1 next-action delta only
-        shell: bash
-        run: |
-          set -euo pipefail
           pnpm --filter @blueprint-os/contracts typecheck
-          pnpm --filter @blueprint-os/application typecheck
-          pnpm exec vitest run tests/contracts/communication-profile.test.ts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/communication-schema.json"
-          sudo -n unshare --net -- bash -c '
-            set -euo pipefail
-            ip link set lo up
-            test "$(ip -o link show | wc -l)" -eq 1
-            test -z "$(ip route show default)"
-            test -z "$(ip -6 route show default)"
-            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/communication-next-action.test.ts --reporter=default --reporter=json --outputFile.json="$4/communication-next.json"
-          ' _ "$(id -un)" "$PATH" "$HOME" "$RUNNER_TEMP"
+          pnpm exec vitest run tests/contracts/communication-port-report-binding.test.ts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/communication-report.json"
           node --input-type=module - <<'JS'
           import assert from "node:assert/strict";
           import {readFileSync} from "node:fs";
-          for (const [file,n] of [["communication-schema",14],["communication-next",3]]) {
-            const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/"+file+".json","utf8"));
-            assert.equal(r.numTotalTests,n);assert.equal(r.numPassedTests,n);assert.equal(r.numFailedTests,0);
-            console.log("COMMUNICATION_DELTA",JSON.stringify({revision:"f33bdb402167200943fea7f08421c8d8190b2a1d",file,total:n,passed:n,fixtureOnly:true,liveConnected:false,dispatchAuthorized:false,productionAuthority:false}));
-          }
+          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/communication-report.json","utf8"));
+          assert.equal(r.numTotalTests,8);assert.equal(r.numPassedTests,8);assert.equal(r.numFailedTests,0);
+          console.log("COMMUNICATION_REPORT_DELTA",JSON.stringify({revision:"ea2ecdd759c0bdbef6ac10b8fc58259d973c1f62",total:8,passed:8,fixtureOnly:true,authenticityVerified:false,canonicalReceipt:false}));
           JS
