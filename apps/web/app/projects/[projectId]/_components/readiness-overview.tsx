@@ -1,5 +1,6 @@
 import type { BlueprintServerRuntime } from "@blueprint-os/runtime";
 import {
+  ContextDisclosure,
   EmptyState,
   MetricCard,
   SectionHeading,
@@ -46,11 +47,52 @@ function shortRevision(revision: string | null): string | null {
   return revision.length > 18 ? revision.slice(0, 18) + "…" : revision;
 }
 
+type GateItem = ReadinessSnapshot["activeGates"][number];
+type WorkItem = ReadinessSnapshot["blockedWork"][number];
+
+function GateRow({ gate }: { readonly gate: GateItem }) {
+  return (
+    <div className="readiness-gate-row">
+      <div>
+        <strong>{gate.name}</strong>
+        <span>{gate.id}</span>
+        <small>
+          {gate.latestEvidenceRevision
+            ? "Evidence revision " + shortRevision(gate.latestEvidenceRevision) + " · currentness unverified"
+            : evidenceLabel(gate.evidenceFreshness)}
+        </small>
+        {gate.latestEvidenceSource ? <small>Recorded source: {gate.latestEvidenceSource}</small> : null}
+        {gate.latestEvidenceAt ? <small>Recorded evidence time: <time dateTime={gate.latestEvidenceAt}>{gate.latestEvidenceAt}</time></small> : null}
+      </div>
+      <StatusChip tone={gateStatusTone(gate.status)}>
+        {gate.status === "missing" ? "Missing" : gate.status.replace("-", " ")}
+      </StatusChip>
+    </div>
+  );
+}
+
+function BlockerRow({ work }: { readonly work: WorkItem }) {
+  return (
+    <div className="readiness-blocker">
+      <strong>{work.title}</strong>
+      <span>{work.id}</span>
+      {work.blockers.map((blocker) => (
+        <small key={blocker.dependencyId}>{blocker.reason}</small>
+      ))}
+    </div>
+  );
+}
+
 export function ReadinessOverview({
   readiness
 }: {
   readonly readiness: ReadinessSnapshot;
 }) {
+  const primaryGate = readiness.activeGates.find(gate => gate.required && gate.status === "missing")
+    ?? readiness.activeGates.find(gate => gate.status === "fail")
+    ?? readiness.activeGates[0];
+  const otherGates = readiness.activeGates.filter(gate => gate.id !== primaryGate?.id);
+  const [primaryWork, ...otherWork] = readiness.blockedWork;
   return (
     <>
       <section
@@ -123,39 +165,28 @@ export function ReadinessOverview({
             }
           />
 
-          {readiness.activeGates.length === 0 ? (
-            <EmptyState
-              className="readiness-empty"
-              title="No active canonical gates are recorded."
-            />
-          ) : (
-            <div className="readiness-gate-list">
-              {readiness.activeGates.slice(0, 8).map((gate) => (
-                <div className="readiness-gate-row" key={gate.id}>
-                  <div>
-                    <strong>{gate.name}</strong>
-                    <span>{gate.id}</span>
-                    <small>
-                      {gate.latestEvidenceRevision
-                        ? "Evidence revision " +
-                          shortRevision(gate.latestEvidenceRevision)
-                        : evidenceLabel(gate.evidenceFreshness)}
-                    </small>
+          {readiness.gateSummary.failedTracked > 0 ? (
+            <p className="readiness-critical-count">{readiness.gateSummary.failedTracked} failed gates</p>
+          ) : null}
+          {primaryGate ? (
+            <>
+              <div className="readiness-gate-list"><GateRow gate={primaryGate} /></div>
+              {otherGates.length > 0 ? (
+                <ContextDisclosure label={"Other active gates (" + otherGates.length + ")"}>
+                  <div className="readiness-gate-list">
+                    {otherGates.map(gate => <GateRow key={gate.id} gate={gate} />)}
                   </div>
-                  <StatusChip tone={gateStatusTone(gate.status)}>
-                    {gate.status === "missing"
-                      ? "Missing"
-                      : gate.status.replace("-", " ")}
-                  </StatusChip>
-                </div>
-              ))}
-            </div>
+                </ContextDisclosure>
+              ) : null}
+            </>
+          ) : (
+            <EmptyState className="readiness-empty" title="No active canonical gates are recorded." />
           )}
 
           <p className="readiness-provenance-note">
-            Evidence source/revision is preserved. Current-vs-stale status is not
-            asserted until a trusted source can provide the current revision for
-            comparison.
+            Canonical PROJECT_READ snapshot, not a live feed. Snapshot observation time is not supplied.
+            Evidence source/revision and recorded time are shown when available.
+            Currentness requires a trusted revision comparison.
           </p>
         </article>
 
@@ -174,25 +205,19 @@ export function ReadinessOverview({
               aside={<StatusChip>{readiness.blockedWork.length}</StatusChip>}
             />
 
-            {readiness.blockedWork.length === 0 ? (
-              <EmptyState
-                className="readiness-empty"
-                title="No Work Package is blocked by an unfinished dependency."
-              />
+            {primaryWork ? (
+              <>
+                <div className="readiness-blocker-list"><BlockerRow work={primaryWork} /></div>
+                {otherWork.length > 0 ? (
+                  <ContextDisclosure label={"Other dependency blockers (" + otherWork.length + ")"}>
+                    <div className="readiness-blocker-list">
+                      {otherWork.map(work => <BlockerRow key={work.id} work={work} />)}
+                    </div>
+                  </ContextDisclosure>
+                ) : null}
+              </>
             ) : (
-              <div className="readiness-blocker-list">
-                {readiness.blockedWork.slice(0, 6).map((work) => (
-                  <div className="readiness-blocker" key={work.id}>
-                    <strong>{work.title}</strong>
-                    <span>{work.id}</span>
-                    {work.blockers.map((blocker) => (
-                      <small key={blocker.dependencyId}>
-                        {blocker.reason}
-                      </small>
-                    ))}
-                  </div>
-                ))}
-              </div>
+              <EmptyState className="readiness-empty" title="No Work Package is blocked by an unfinished dependency." />
             )}
           </article>
         </div>
