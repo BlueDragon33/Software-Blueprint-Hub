@@ -19,11 +19,11 @@ const compiler=resolve(repo,"packages/contracts/src/schema-compiler");
 const standalone=resolve(repo,"packages/contracts/node_modules/.blueprint-business-contracts.cjs");
 writeFileSync(standalone,generateStandaloneContractValidators(),"utf8");
 const virtual="virtual:blueprint-business-preview-build";
-export default defineConfig({root:web,plugins:[
+export default defineConfig({root:web,publicDir:false,plugins:[
   {name:"bp00-business-source-identity",enforce:"pre",resolveId(source,importer){
     if(source===virtual)return "\0"+virtual;
     if(importer&&source.startsWith(".")){const t=resolve(dirname(importer.split("?")[0]!),source);if(t===compiler||t===compiler+".ts")return standalone;}
     return null;
   },load(id){if(id==="\0"+virtual)return "export const workerBuildRevision="+JSON.stringify(revision)+";export const businessAuthoritySetDigest="+JSON.stringify(computed.authoritySetDigest)+";";return null;}},
-  cloudflare({config:{name:"software-blueprint-hub",main:"./worker/business-preview-index.ts",compatibility_date:"2026-05-15",compatibility_flags:["nodejs_compat"],workers_dev:false,preview_urls:false,vars:{BLUEPRINT_PERSISTENCE_PROVIDER:"d1"},d1_databases:[{binding:"BLUEPRINT_CANONICAL_DB",database_name:"blueprint-d1-local-qa",database_id:"00000000-0000-0000-0000-000000000003",remote:false}]},viteEnvironment:{name:"business_preview"},inspectorPort:false})
+  cloudflare({config:{name:"software-blueprint-hub",main:"./worker/business-preview-index.ts",compatibility_date:"2026-05-15",compatibility_flags:["nodejs_compat"],workers_dev:false,preview_urls:false,assets:{run_worker_first:true,not_found_handling:"none"},vars:{BLUEPRINT_PERSISTENCE_PROVIDER:"d1"},d1_databases:[{binding:"BLUEPRINT_CANONICAL_DB",database_name:"blueprint-d1-local-qa",database_id:"00000000-0000-0000-0000-000000000003",remote:false}]},viteEnvironment:{name:"business_preview"},inspectorPort:false})
 ]});
