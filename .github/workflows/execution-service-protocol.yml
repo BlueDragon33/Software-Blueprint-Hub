@@ -1,4 +1,4 @@
-name: Communication First (C4 proposal materialization delta)
+name: Communication First (C4 policy-aligned integration delta)
 on:
   push:
     branches: [candidate/communication-first-qa-20261201]
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 80e1a7b8316a7110d10ac5d51b711b6652a0282e
+          ref: 8364415f63e48f96d11fb1c58452a63b64b3e191
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -27,15 +27,21 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Exact source and new proposal cases only
+      - name: Exact source and new policy-aligned integration case only
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "80e1a7b8316a7110d10ac5d51b711b6652a0282e"
-          test "$(git rev-parse 'HEAD^{tree}')" = "c28b0bd0664056bd6ef861895e96bcde9f0e51f1"
-          test "$(git hash-object experiments/d1-publication/tests/c4-proposal-materialization.test.ts)" = "2ecda179c8ab99e2a60691a0d86c30dfc78f367a"
-          test "$(git hash-object packages/application/src/work-quality-service.ts)" = "b7a00f0ba4246fd89eaa9055266f1ead9b468268"
-          test "$(sha256sum schemas/communication-profile.v1.json | cut -d' ' -f1)" = "910748d0bf6c11a8aed663a91832576eb2188086ffc67ab248922069e56ab93a"
+          test "$(git rev-parse HEAD)" = "8364415f63e48f96d11fb1c58452a63b64b3e191"
+          test "$(git rev-parse 'HEAD^{tree}')" = "7788beed2088ab71ae5792fa4ec77fa490686113"
+          test "$(git hash-object experiments/d1-publication/tests/c4-policy-aligned-integration.test.ts)" = "f56467e96cfb8cbf28a3b51a78edcfe1195fb003"
+          test "$(git hash-object packages/application/src/work-quality-service.ts)" = "7522d72bfd411781ff1179ab36b1b0d4ac0fdf51"
+          test "$(git hash-object control/universal-constitution-version.json)" = "aa7986feeb6027fa52b88751a078c2ba5e8cd0fa"
+          test "$(git hash-object docs/UNIVERSAL-CONSTITUTION.md)" = "bc0c9a9a8167cb6caf13f13da09c3a702b669c7d"
+          test "$(git hash-object control/universal-constitution.contract.json)" = "312ca4210dc5eb2fcdf893ccb988408cf5756ba5"
+          test "$(git hash-object packages/application/src/foundation-templates.ts)" = "4ed7c586fbfc171b6edcc3a5d357ca0fcc9a0516"
+          test "$(git hash-object packages/application/src/constitution-authority.ts)" = "d7121d683e3135bc1438f55efb1622aec9f8c250"
+          test "$(git hash-object packages/persistence/d1/migrations/0001_candidate_schema.sql)" = "ada8967dcdac74c709d59c07389aafbc23f21bb9"
+          test "$(git hash-object experiments/d1-publication/d1-fixture.ts)" = "b00caea545881e95f5733ce94cc0e0257e939d26"
           pnpm install --frozen-lockfile
           npm ci --prefix experiments/d1-publication --no-audit --no-fund
           pnpm --filter @blueprint-os/application typecheck
@@ -45,12 +51,12 @@ jobs:
             test "$(ip -o link show | wc -l)" -eq 1
             test -z "$(ip route show default)"
             test -z "$(ip -6 route show default)"
-            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/c4-proposal-materialization.test.ts --reporter=default --reporter=json --outputFile.json="$4/c4-proposal-materialization.json"
+            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/c4-policy-aligned-integration.test.ts --reporter=default --reporter=json --outputFile.json="$4/c4-policy-aligned-integration.json"
           ' _ "$(id -un)" "$PATH" "$HOME" "$RUNNER_TEMP"
           node --input-type=module - <<'JS'
           import assert from "node:assert/strict";
           import {readFileSync} from "node:fs";
-          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/c4-proposal-materialization.json","utf8"));
-          assert.equal(r.numTotalTests,2);assert.equal(r.numPassedTests,2);assert.equal(r.numFailedTests,0);
-          console.log("C4_PROPOSAL_MATERIALIZATION_DELTA",JSON.stringify({revision:"80e1a7b8316a7110d10ac5d51b711b6652a0282e",total:2,passed:2,proposalOnly:true,canonicalProductionWrite:false,liveConnected:false}));
+          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/c4-policy-aligned-integration.json","utf8"));
+          assert.equal(r.numTotalTests,1);assert.equal(r.numPassedTests,1);assert.equal(r.numFailedTests,0);
+          console.log("C4_POLICY_ALIGNED_INTEGRATION_DELTA",JSON.stringify({revision:"8364415f63e48f96d11fb1c58452a63b64b3e191",total:1,passed:1,policyVersion:"1.3.0",disposableD1:true,canonicalProductionWrite:false,liveConnected:false}));
           JS
