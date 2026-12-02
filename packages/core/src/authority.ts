@@ -50,6 +50,8 @@ export interface AuthorityAuditInput {
 
 export interface AuthorityRepository {
   resolvePrincipal(identity: AuthenticatedIdentity): Promise<PrincipalRecord>;
+  /** Optional existing-identity read port; never registers or updates a principal. */
+  findExistingPrincipal?(identity: AuthenticatedIdentity): Promise<PrincipalRecord | null>;
   bootstrapOwner(identity: AuthenticatedIdentity): Promise<PrincipalRecord>;
   isSystemOwner(principalId: string): Promise<boolean>;
   findProjectRole(
@@ -127,6 +129,11 @@ export class AuthorityService {
 
   bootstrapOwner(identity: AuthenticatedIdentity): Promise<PrincipalRecord> {
     return this.repository.bootstrapOwner(identity);
+  }
+
+  async resolveExistingIdentity(identity: AuthenticatedIdentity): Promise<PrincipalRecord | null> {
+    if (!this.repository.findExistingPrincipal) return null;
+    return this.repository.findExistingPrincipal(identity);
   }
 
   async canExerciseConstitutionalAuthority(

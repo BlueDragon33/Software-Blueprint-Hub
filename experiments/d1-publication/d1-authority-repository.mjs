@@ -22,6 +22,11 @@ export class D1AuthorityRepository {
   async #one(sql,...values){return await this.#stmt(sql,...values).first();}
   async #all(sql,...values){const result=await this.#stmt(sql,...values).all();if(result.success!==true||!Array.isArray(result.results))throw Error('D1 read unavailable');return result.results;}
   #upsert(identity,id,now){return this.#stmt('INSERT INTO "Principal" ("id","provider","providerSubject","email","createdAt","updatedAt") VALUES (?,?,?,?,?,?) ON CONFLICT("provider","providerSubject") DO UPDATE SET "email"=excluded."email","updatedAt"=excluded."updatedAt"',id,...identity,now,now);}
+  async findExistingPrincipal(identity) {
+    const values=identityValues(identity);
+    const row=await this.#one('SELECT "id","provider","providerSubject","email" FROM "Principal" WHERE "provider"=? AND "providerSubject"=?',...values.slice(0,2));
+    return row?frozen(row):null;
+  }
   async resolvePrincipal(identity) {
     const values=identityValues(identity),now=stamp();
     const results=await this.#db.batch([this.#upsert(values,`principal:${randomUUID()}`,now),this.#stmt('SELECT "id","provider","providerSubject","email" FROM "Principal" WHERE "provider"=? AND "providerSubject"=?',...values.slice(0,2))]);

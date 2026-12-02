@@ -4,6 +4,7 @@ import type { D1CanonicalBinding } from "./d1-canonical-binding";
 export class D1AuthorityRepository implements AuthorityRepository {
   constructor(db:D1CanonicalBinding, conflict:new()=>Error);
   resolvePrincipal:AuthorityRepository["resolvePrincipal"];
+  findExistingPrincipal:NonNullable<AuthorityRepository["findExistingPrincipal"]>;
   bootstrapOwner:AuthorityRepository["bootstrapOwner"];
   isSystemOwner:AuthorityRepository["isSystemOwner"];
   findProjectRole:AuthorityRepository["findProjectRole"];
