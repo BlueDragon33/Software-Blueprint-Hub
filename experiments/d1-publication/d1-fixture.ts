@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import {AuthorityService} from "../../packages/core/src";
 import {D1DomainStore,D1LogStore,createD1AuthorityRepository,type D1CanonicalBinding} from "../../packages/persistence/src/d1";
 const schema=readFileSync(new URL("../../packages/persistence/d1/migrations/0001_candidate_schema.sql",import.meta.url),"utf8");
-assert.equal(createHash("sha256").update(schema).digest("hex"),"6208ea7b05db58673e1aea0d2911f2164f78e02c892473b9b4e076ec372ef0f7");
+// Exact schema from the admitted continuity precision repair b13a79ea; blob ada8967dcdac74c709d59c07389aafbc23f21bb9.
+// This is a fixture pin update, not a schema migration; retain the strict hash and 118-object guards.
+assert.equal(createHash("sha256").update(schema).digest("hex"),"87789b15b8b45571b8558213ad41c70f24d7277018e16e07a7242f555bd7b7c3");
 if(Number(process.versions.node.split(".")[0])!==24)throw Error("Node24 required");
 export async function newD1Fixture(){
   const mf=new Miniflare({modules:true,script:'export default {fetch(){return new Response("isolated D1 fixture")}}',compatibilityDate:"2026-05-15",host:"127.0.0.1",port:0,d1Databases:{DB:"blueprint-parity-fixture"},d1Persist:false});
