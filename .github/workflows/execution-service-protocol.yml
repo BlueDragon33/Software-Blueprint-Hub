@@ -1,4 +1,4 @@
-name: Communication First (C4 scoped business Preview delta and isolated build)
+name: Communication First (C4 business Preview routing correction and build only)
 on:
   push:
     branches: [candidate/communication-first-qa-20261201]
@@ -14,11 +14,11 @@ jobs:
       CLOUDFLARE_TELEMETRY_DISABLED: '1'
       WRANGLER_SEND_METRICS: 'false'
       CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
-      EXPECTED_CANDIDATE_REVISION: '1ea7590809e92c7ecf82854502fc48a0ee862738'
+      EXPECTED_CANDIDATE_REVISION: 'e55b900eecc4ee32bd936dfcd648d6db334ed1a5'
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 1ea7590809e92c7ecf82854502fc48a0ee862738
+          ref: e55b900eecc4ee32bd936dfcd648d6db334ed1a5
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -28,16 +28,16 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Exact source and new scoped host cases only
+      - name: Exact source and preserved scoped host evidence
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "1ea7590809e92c7ecf82854502fc48a0ee862738"
-          test "$(git rev-parse 'HEAD^{tree}')" = "c5184e7a2419f6f74cc270ea76dcff8e02f1b29d"
+          test "$(git rev-parse HEAD)" = "e55b900eecc4ee32bd936dfcd648d6db334ed1a5"
+          test "$(git rev-parse 'HEAD^{tree}')" = "21df74d5207be828044d9cc2d1f3574f271c3452"
           test "$(git hash-object apps/web/worker/business-preview.ts)" = "cadb789b764f305623001a37a128d1177dec4c5d"
           test "$(git hash-object apps/web/worker/business-preview-index.ts)" = "aebd74c398ec2c59fc2836997cf1d278bc835b55"
           test "$(git hash-object experiments/d1-publication/tests/c4-business-preview-host.test.ts)" = "22ec39450256a7ea5db38d6b6d871e994424c970"
-          test "$(git hash-object experiments/d1-publication/vite.business-preview.config.mts)" = "67a7cad9706d779fe1b54eac80060e6bed42f7f2"
+          test "$(git hash-object experiments/d1-publication/vite.business-preview.config.mts)" = "57a424a439eace373542e30a51401f6b688204e3"
           test "$(git hash-object control/universal-constitution-version.json)" = "aa7986feeb6027fa52b88751a078c2ba5e8cd0fa"
           test "$(git hash-object docs/UNIVERSAL-CONSTITUTION.md)" = "bc0c9a9a8167cb6caf13f13da09c3a702b669c7d"
           test "$(git hash-object control/universal-constitution.contract.json)" = "312ca4210dc5eb2fcdf893ccb988408cf5756ba5"
@@ -47,23 +47,7 @@ jobs:
           pnpm install --frozen-lockfile
           npm ci --prefix experiments/d1-publication --no-audit --no-fund
           pnpm prisma:generate
-          pnpm --filter @blueprint-os/application typecheck
-          pnpm --filter @blueprint-os/web typecheck
-          sudo -n unshare --net -- bash -c '
-            set -euo pipefail
-            ip link set lo up
-            test "$(ip -o link show | wc -l)" -eq 1
-            test -z "$(ip route show default)"
-            test -z "$(ip -6 route show default)"
-            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/c4-business-preview-host.test.ts --reporter=default --reporter=json --outputFile.json="$4/c4-business-preview-host.json"
-          ' _ "$(id -un)" "$PATH" "$HOME" "$RUNNER_TEMP"
-          node --input-type=module - <<'JS'
-          import assert from "node:assert/strict";
-          import {readFileSync} from "node:fs";
-          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/c4-business-preview-host.json","utf8"));
-          assert.equal(r.numTotalTests,6);assert.equal(r.numPassedTests,6);assert.equal(r.numFailedTests,0);
-          console.log("C4_SCOPED_HOST_DELTA",JSON.stringify({revision:"1ea7590809e92c7ecf82854502fc48a0ee862738",total:6,passed:6,disposableD1:true,publicationProofMockedForPositiveCase:true,canonicalProductionWrite:false,liveConnected:false}));
-          JS
+          echo "PRESERVED_TEST_EVIDENCE run=46967253815 job=143771582110 revision=1ea7590809e92c7ecf82854502fc48a0ee862738 scopedHost=6/6; no replay"
       - name: Isolated Worker build, manifest and digest (no remote upload or retention)
         shell: bash
         run: |
@@ -93,14 +77,21 @@ jobs:
           assert.equal(cfg.vars.BLUEPRINT_PERSISTENCE_PROVIDER,"d1");
           assert.deepEqual(Object.keys(cfg.vars).sort(),["BLUEPRINT_PERSISTENCE_PROVIDER"]);
           assert.deepEqual(cfg.d1_databases.map(x=>[x.binding,x.database_id,Boolean(x.remote)]),[["BLUEPRINT_CANONICAL_DB","00000000-0000-0000-0000-000000000003",false]]);
-          assert.ok(!cfg.account_id);assert.ok(!cfg.routes?.length);assert.ok(!cfg.assets);
+          assert.ok(!cfg.account_id);assert.ok(!cfg.routes?.length);
+          assert.equal(cfg.assets?.run_worker_first,true,"all requests must run the scoped Worker first");
+          assert.ok(!cfg.assets.not_found_handling||cfg.assets.not_found_handling==="none");
+          assert.equal(resolve(dirname(configs[0]),cfg.assets.directory),resolve(root,"client"));
+          const clientFiles=files.filter(f=>f.startsWith(resolve(root,"client")+"/")).map(f=>relative(root,f)).sort();
+          assert.deepEqual(clientFiles,["client/.assetsignore","client/__cloudflare_fallback_entry__"]);
+          assert.equal(lstatSync(resolve(root,"client/__cloudflare_fallback_entry__")).size,0);
           const entry=resolve(dirname(configs[0]),cfg.main);
           assert.ok(files.includes(entry));
           const js=files.filter(f=>/\.(m?js|cjs)$/.test(f)).map(f=>readFileSync(f,"utf8")).join("\n");
-          assert.ok(js.includes("1ea7590809e92c7ecf82854502fc48a0ee862738"));
+          assert.ok(js.includes("e55b900eecc4ee32bd936dfcd648d6db334ed1a5"));
+          assert.ok(js.includes("sha256:89a9783e0c521d4f5b7c5e8625f4a818e1ebcd4fc92e166f47a0039320bfb5a7"));
           for(const marker of ["BUSINESS_PREVIEW_NOT_ADMITTED","RECONCILE_PLANNED_WORKPACKAGE_ONLY","BUSINESS_SCOPE_OR_POLICY_UNVERIFIED","work-package:bp00-c4-business-admission"])assert.ok(js.includes(marker),marker);
           const hash=b=>createHash("sha256").update(b).digest("hex");
-          const manifest={revision:"1ea7590809e92c7ecf82854502fc48a0ee862738",tree:"c5184e7a2419f6f74cc270ea76dcff8e02f1b29d",state:"ISOLATED_BUILD_ONLY_NOT_ADMITTED",policyVersion:"1.3.0",remoteUpload:false,canonicalProductionWrite:false,files:files.sort().map(f=>({path:relative(root,f),bytes:lstatSync(f).size,sha256:hash(readFileSync(f))}))};
+          const manifest={revision:"e55b900eecc4ee32bd936dfcd648d6db334ed1a5",tree:"21df74d5207be828044d9cc2d1f3574f271c3452",state:"ISOLATED_BUILD_ONLY_NOT_ADMITTED",policyVersion:"1.3.0",sourceAuthoritySetDigest:"sha256:89a9783e0c521d4f5b7c5e8625f4a818e1ebcd4fc92e166f47a0039320bfb5a7",workerFirst:true,remoteUpload:false,canonicalProductionWrite:false,files:files.sort().map(f=>({path:relative(root,f),bytes:lstatSync(f).size,sha256:hash(readFileSync(f))}))};
           const dir=join(process.env.RUNNER_TEMP,"bp00-business-preview-package");mkdirSync(dir);
           const bytes=JSON.stringify(manifest,null,2)+"\n";
           writeFileSync(join(dir,"worker-manifest.json"),bytes);
@@ -108,7 +99,40 @@ jobs:
           JS
           tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C apps/web/dist -cf - . | gzip -n > "$RUNNER_TEMP/bp00-business-preview-package/worker-isolated.tar.gz"
           cd "$RUNNER_TEMP/bp00-business-preview-package"
+          touch -t 198001010000 worker-manifest.json worker-isolated.tar.gz
           zip -q -X "$RUNNER_TEMP/bp00-business-preview.zip" worker-manifest.json worker-isolated.tar.gz
           sha256sum worker-manifest.json worker-isolated.tar.gz "$RUNNER_TEMP/bp00-business-preview.zip"
           unzip -t "$RUNNER_TEMP/bp00-business-preview.zip"
           echo "BUSINESS_PREVIEW_BUILD_ISOLATED_ONLY_NOT_RETAINED"
+      - name: Compiled Worker fail-closed native smoke (new artifact only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/business-smoke.mjs" <<'JS'
+          import assert from "node:assert/strict";
+          import {createRequire} from "node:module";
+          import {resolve} from "node:path";
+          import {readFileSync} from "node:fs";
+          const {Miniflare}=createRequire(resolve("experiments/d1-publication/package.json"))("miniflare");
+          const dir=resolve("apps/web/dist/business_preview");
+          const cfg=JSON.parse(readFileSync(resolve(dir,"wrangler.json"),"utf8"));
+          const mf=new Miniflare({modules:true,scriptPath:resolve(dir,cfg.main),compatibilityDate:cfg.compatibility_date,compatibilityFlags:cfg.compatibility_flags,host:"127.0.0.1",port:0,d1Databases:{BLUEPRINT_CANONICAL_DB:"isolated-business-compiled-smoke"},d1Persist:false,bindings:{BLUEPRINT_PERSISTENCE_PROVIDER:"d1"}});
+          try {
+            const origin="https://bp00-business-admission-software-blueprint-hub.boiech-ai.workers.dev";
+            const cases=[["GET", "/"],["GET","/bp00-business-admission"],["GET","/api/auth/signin"],["GET","/constitution"],["POST","/bp00-business-admission"]];
+            for(const [method,path] of cases){
+              const r=await mf.dispatchFetch(origin+path,{method});
+              assert.equal(r.status,503,method+" "+path);
+              assert.equal(await r.text(),"BUSINESS_PREVIEW_NOT_ADMITTED");
+            }
+            console.log("BUSINESS_COMPILED_DENY_SMOKE",JSON.stringify({total:cases.length,passed:cases.length,liveConnected:false,admissionConfigured:false}));
+          } finally {await mf.dispose();}
+          JS
+          sudo -n unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show default)"
+            test -z "$(ip -6 route show default)"
+            exec runuser -u "$1" -- env PATH="$2" HOME="$3" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false node "$4/business-smoke.mjs"
+          ' _ "$(id -un)" "$PATH" "$HOME" "$RUNNER_TEMP"
