@@ -1,5 +1,14 @@
 name: Navigation Support isolated contract
 on:
+  push:
+    branches:
+      - 'candidate/work-coordination-execution-20261202'
+    paths:
+      - '.github/workflows/active-next-action-support-ci.yml'
+      - 'tests/source-truth/constitution-nav-coordination-candidate.test.mjs'
+      - 'scripts/check-constitution-1.5-nav-coordination-candidate.mjs'
+      - 'control/candidates/constitution-1.5-nav-coordination-review.json'
+      - 'docs/amendments/CONSTITUTION-1.5-NAV-COORDINATION-PUBLICATION.candidate.patch'
   pull_request:
     paths:
       - 'docs/design/constitutional-navigation-support-standard.v1.candidate.md'
@@ -18,6 +27,7 @@ permissions:
   contents: read
 jobs:
   support-contract:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
@@ -31,6 +41,7 @@ jobs:
       - run: node --test tests/governance/active-next-action-chat-ui.candidate.test.mjs
       - run: node scripts/check-constitution-1.4-candidate.mjs
   publication-runtime-regression:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -47,3 +58,19 @@ jobs:
           node-version: '24'
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vitest run tests/runtime/constitution-publication.test.ts tests/runtime/constitution-artifact.test.ts --fileParallelism=false
+  nav-coordination-candidate-delta:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/candidate/work-coordination-execution-20261202'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Native exact candidate checker (review only)
+        run: node scripts/check-constitution-1.5-nav-coordination-candidate.mjs
+      - name: Focused native rejection and no-proof cases
+        run: node --test tests/source-truth/constitution-nav-coordination-candidate.test.mjs
