@@ -63,7 +63,7 @@ export const universalConstitutionTemplateV1 = Object.freeze({
         depth: "standard",
         tags: ["ux"],
         dependsOn: ["module:product:purpose"],
-        description: "Define information architecture and critical user journeys. R33/R37 require compact navigation support, four execution directions including FINISH_PRODUCT, exact-prompt review, truthful host fallback and separate protected authority; navigation-first routing is Owner opt-in."
+        description: "Define information architecture and critical user journeys. R33/R37 require persistent compact navigation support after every substantive response including blocked and completed states; primary 1 lượt, 2 lượt, Hoàn thiện đợi Publish with distinct verified-cycle semantics and preserved legacy modes, explicit visible default/custom requirements, exact-prompt review, truthful host fallback and separate protected authority; navigation-first routing is Owner opt-in."
       },
       {
         id: "module:quality:evidence",
@@ -87,7 +87,7 @@ export const universalConstitutionTemplateV1 = Object.freeze({
         depth: "standard",
         tags: ["governance"],
         dependsOn: ["module:architecture:boundaries"],
-        description: "Define ADR, compatibility, deprecation, and debt policy. Apply R8/R16/R22/R35/R38: durable scoped checkpoints, one dependency-aware work queue, evidence of actual authorized runner capability, no routine approvals, policy-first authenticated atomic publication and actual adoption readback."
+        description: "Define ADR, compatibility, deprecation, and debt policy. Apply R8/R16/R22/R35/R38: durable scoped checkpoints, one dependency-aware work queue and canonical coordination table with completed evidence, current action, next action, blocker, revision and measured progress; evidence of actual authorized runner capability, no routine approvals, policy-first authenticated atomic publication and actual adoption readback."
       },
       {
         id: "module:architecture:structural-capacity",

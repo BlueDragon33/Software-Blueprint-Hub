@@ -438,14 +438,16 @@
   },
   "navigationSupport": {
     "standard": "NAV-SUPPORT-001",
-    "version": "2.7.0",
+    "version": "2.7.1-candidate",
     "mandatoryAllGovernedProjects": true,
     "defaultMode": "UNTIL_REQUIRED_GATE",
     "modes": [
       "ONE_STEP",
       "ONE_PACKAGE",
       "UNTIL_REQUIRED_GATE",
-      "FINISH_PRODUCT"
+      "FINISH_PRODUCT",
+      "ONE_ROUND",
+      "TWO_ROUNDS"
     ],
     "promptReviewRequired": true,
     "invalidatesOn": [
@@ -506,8 +508,44 @@
       "terminalResultField": "VISIBLE_ON_HANDOFF_OPTIONAL_OTHERWISE",
       "unsupportedAttachmentControls": "HIDDEN",
       "hostFallback": "ACCESSIBLE_TEXT_AND_COPYABLE_PROMPT",
-      "actualHostAdoptionEvidenceRequired": true
-    }
+      "actualHostAdoptionEvidenceRequired": true,
+      "retainOn": [
+        "PARTIAL",
+        "BLOCKED_CAPABILITY",
+        "BLOCKED_AUTHORITY",
+        "BLOCKED_DEPENDENCY",
+        "FAILED",
+        "HANDOFF",
+        "DONE"
+      ],
+      "coordinationTableBeforePanel": true,
+      "showSelectedStopCondition": true,
+      "explicitVisibleGeneratedDefaultWhenBlank": true,
+      "nonblankCustomRequirementOverridesDefault": true,
+      "showPromptBeforeReview": true,
+      "truthfulContinuationTransport": true,
+      "neverRemoveAvailableControlsOnBlock": true,
+      "threeConsecutiveRepliesIncludingBlockedAcceptance": true
+    },
+    "primaryModes": [
+      {
+        "id": "ONE_ROUND",
+        "label": "1 lượt",
+        "verifiedRoundLimit": 1
+      },
+      {
+        "id": "TWO_ROUNDS",
+        "label": "2 lượt",
+        "verifiedRoundLimit": 2
+      },
+      {
+        "id": "FINISH_PRODUCT",
+        "label": "Hoàn thiện đợi Publish",
+        "verifiedRoundLimit": null
+      }
+    ],
+    "primaryDisplayDefault": "FINISH_PRODUCT",
+    "preserveLegacyModeSemantics": true
   },
   "productCompletion": {
     "mode": "FINISH_PRODUCT",
@@ -522,7 +560,9 @@
     "mergeAuthoritySeparate": true,
     "baseReconciliationRequired": true,
     "automaticPublication": false,
-    "automaticMerge": false
+    "automaticMerge": false,
+    "readyForPublishRequiresAllMandatoryPrepublicationCriteria": true,
+    "notReadyIfBlocked": true
   },
   "operationalExecution": {
     "routineAuthorizedEngineeringRequiresNewApproval": false,
@@ -781,5 +821,48 @@
       "discretionaryUiBeforePolicyPublication": false
     },
     "productionReleaseAuthority": false
+  },
+  "workCoordination": {
+    "canonicalSource": "existing-workpackage-and-journal",
+    "requiredInSubstantiveExecutionReports": true,
+    "requiredInExistingWorkspace": true,
+    "requiredRowFields": [
+      "id",
+      "deliverable",
+      "acceptanceCriteria",
+      "priority",
+      "dependencies",
+      "writer",
+      "state",
+      "completedEvidence",
+      "currentAction",
+      "nextAction",
+      "blocker",
+      "revision",
+      "evidenceRef",
+      "observedAt"
+    ],
+    "summaryFields": [
+      "selectedMode",
+      "targetRoundsOrNull",
+      "completedRounds",
+      "stateCounts",
+      "weightedAcceptanceProgressOrUnverified",
+      "stopReason",
+      "nextAction"
+    ],
+    "updateInPlaceOnMaterialDelta": true,
+    "distinctVerifiedCyclesOnly": true,
+    "noFakeProgress": true,
+    "oneWriter": true,
+    "publicationAuthoritySeparate": true,
+    "policyReferences": [
+      "R7",
+      "R33",
+      "R35",
+      "R36",
+      "R37",
+      "R38"
+    ]
   }
 }
