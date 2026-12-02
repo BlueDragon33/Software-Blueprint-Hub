@@ -1,4 +1,4 @@
-name: Communication First (C4 policy-aligned integration delta)
+name: Communication First (C4 scoped business Preview delta and isolated build)
 on:
   push:
     branches: [candidate/communication-first-qa-20261201]
@@ -9,15 +9,16 @@ jobs:
   verify:
     if: github.repository == 'BlueDragon33/Software-Blueprint-Hub' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
     env:
       CLOUDFLARE_TELEMETRY_DISABLED: '1'
       WRANGLER_SEND_METRICS: 'false'
       CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
+      EXPECTED_CANDIDATE_REVISION: '1ea7590809e92c7ecf82854502fc48a0ee862738'
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 8364415f63e48f96d11fb1c58452a63b64b3e191
+          ref: 1ea7590809e92c7ecf82854502fc48a0ee862738
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -27,36 +28,87 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Exact source and new policy-aligned integration case only
+      - name: Exact source and new scoped host cases only
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "8364415f63e48f96d11fb1c58452a63b64b3e191"
-          test "$(git rev-parse 'HEAD^{tree}')" = "7788beed2088ab71ae5792fa4ec77fa490686113"
-          test "$(git hash-object experiments/d1-publication/tests/c4-policy-aligned-integration.test.ts)" = "f56467e96cfb8cbf28a3b51a78edcfe1195fb003"
-          test "$(git hash-object packages/application/src/work-quality-service.ts)" = "7522d72bfd411781ff1179ab36b1b0d4ac0fdf51"
+          test "$(git rev-parse HEAD)" = "1ea7590809e92c7ecf82854502fc48a0ee862738"
+          test "$(git rev-parse 'HEAD^{tree}')" = "c5184e7a2419f6f74cc270ea76dcff8e02f1b29d"
+          test "$(git hash-object apps/web/worker/business-preview.ts)" = "cadb789b764f305623001a37a128d1177dec4c5d"
+          test "$(git hash-object apps/web/worker/business-preview-index.ts)" = "aebd74c398ec2c59fc2836997cf1d278bc835b55"
+          test "$(git hash-object experiments/d1-publication/tests/c4-business-preview-host.test.ts)" = "22ec39450256a7ea5db38d6b6d871e994424c970"
+          test "$(git hash-object experiments/d1-publication/vite.business-preview.config.mts)" = "67a7cad9706d779fe1b54eac80060e6bed42f7f2"
           test "$(git hash-object control/universal-constitution-version.json)" = "aa7986feeb6027fa52b88751a078c2ba5e8cd0fa"
           test "$(git hash-object docs/UNIVERSAL-CONSTITUTION.md)" = "bc0c9a9a8167cb6caf13f13da09c3a702b669c7d"
           test "$(git hash-object control/universal-constitution.contract.json)" = "312ca4210dc5eb2fcdf893ccb988408cf5756ba5"
           test "$(git hash-object packages/application/src/foundation-templates.ts)" = "4ed7c586fbfc171b6edcc3a5d357ca0fcc9a0516"
           test "$(git hash-object packages/application/src/constitution-authority.ts)" = "d7121d683e3135bc1438f55efb1622aec9f8c250"
           test "$(git hash-object packages/persistence/d1/migrations/0001_candidate_schema.sql)" = "ada8967dcdac74c709d59c07389aafbc23f21bb9"
-          test "$(git hash-object experiments/d1-publication/d1-fixture.ts)" = "b00caea545881e95f5733ce94cc0e0257e939d26"
           pnpm install --frozen-lockfile
           npm ci --prefix experiments/d1-publication --no-audit --no-fund
+          pnpm prisma:generate
           pnpm --filter @blueprint-os/application typecheck
+          pnpm --filter @blueprint-os/web typecheck
           sudo -n unshare --net -- bash -c '
             set -euo pipefail
             ip link set lo up
             test "$(ip -o link show | wc -l)" -eq 1
             test -z "$(ip route show default)"
             test -z "$(ip -6 route show default)"
-            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/c4-policy-aligned-integration.test.ts --reporter=default --reporter=json --outputFile.json="$4/c4-policy-aligned-integration.json"
+            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/c4-business-preview-host.test.ts --reporter=default --reporter=json --outputFile.json="$4/c4-business-preview-host.json"
           ' _ "$(id -un)" "$PATH" "$HOME" "$RUNNER_TEMP"
           node --input-type=module - <<'JS'
           import assert from "node:assert/strict";
           import {readFileSync} from "node:fs";
-          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/c4-policy-aligned-integration.json","utf8"));
-          assert.equal(r.numTotalTests,1);assert.equal(r.numPassedTests,1);assert.equal(r.numFailedTests,0);
-          console.log("C4_POLICY_ALIGNED_INTEGRATION_DELTA",JSON.stringify({revision:"8364415f63e48f96d11fb1c58452a63b64b3e191",total:1,passed:1,policyVersion:"1.3.0",disposableD1:true,canonicalProductionWrite:false,liveConnected:false}));
+          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/c4-business-preview-host.json","utf8"));
+          assert.equal(r.numTotalTests,6);assert.equal(r.numPassedTests,6);assert.equal(r.numFailedTests,0);
+          console.log("C4_SCOPED_HOST_DELTA",JSON.stringify({revision:"1ea7590809e92c7ecf82854502fc48a0ee862738",total:6,passed:6,disposableD1:true,publicationProofMockedForPositiveCase:true,canonicalProductionWrite:false,liveConnected:false}));
           JS
+      - name: Isolated Worker build, manifest and digest (no remote upload or retention)
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_KEY AUTH_SECRET GITHUB_ID GITHUB_SECRET DATABASE_URL BLUEPRINT_BP00_BUSINESS_ADMISSION
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          export BLUEPRINT_LOCAL_PUBLICATION=true WRANGLER_WRITE_LOGS=false
+          export WRANGLER_LOG_PATH="$RUNNER_TEMP/business-wrangler.log" MINIFLARE_REGISTRY_PATH="$RUNNER_TEMP/business-miniflare"
+          root="$PWD"
+          tools="$root/experiments/d1-publication/node_modules"
+          test ! -e apps/web/dist
+          cd "$root/apps/web"
+          "$tools/.bin/vite" build --config "$root/experiments/d1-publication/vite.business-preview.config.mts"
+          cd "$root"
+          node --input-type=module - <<'JS'
+          import assert from "node:assert/strict";
+          import {readFileSync,readdirSync,lstatSync,writeFileSync,mkdirSync} from "node:fs";
+          import {join,relative,dirname,resolve} from "node:path";
+          import {createHash} from "node:crypto";
+          const root=resolve("apps/web/dist"), files=[];
+          const walk=p=>{for(const n of readdirSync(p)){const f=join(p,n),s=lstatSync(f);assert.ok(!s.isSymbolicLink(),"symlink in bundle");if(s.isDirectory())walk(f);else{assert.ok(s.isFile());files.push(f);}}};
+          walk(root);
+          const configs=files.filter(f=>f.endsWith("/wrangler.json"));assert.equal(configs.length,1);
+          const cfg=JSON.parse(readFileSync(configs[0],"utf8"));
+          assert.equal(cfg.name,"software-blueprint-hub");
+          assert.equal(cfg.workers_dev,false);assert.equal(cfg.preview_urls,false);
+          assert.equal(cfg.vars.BLUEPRINT_PERSISTENCE_PROVIDER,"d1");
+          assert.deepEqual(Object.keys(cfg.vars).sort(),["BLUEPRINT_PERSISTENCE_PROVIDER"]);
+          assert.deepEqual(cfg.d1_databases.map(x=>[x.binding,x.database_id,Boolean(x.remote)]),[["BLUEPRINT_CANONICAL_DB","00000000-0000-0000-0000-000000000003",false]]);
+          assert.ok(!cfg.account_id);assert.ok(!cfg.routes?.length);assert.ok(!cfg.assets);
+          const entry=resolve(dirname(configs[0]),cfg.main);
+          assert.ok(files.includes(entry));
+          const js=files.filter(f=>/\.(m?js|cjs)$/.test(f)).map(f=>readFileSync(f,"utf8")).join("\n");
+          assert.ok(js.includes("1ea7590809e92c7ecf82854502fc48a0ee862738"));
+          for(const marker of ["BUSINESS_PREVIEW_NOT_ADMITTED","RECONCILE_PLANNED_WORKPACKAGE_ONLY","BUSINESS_SCOPE_OR_POLICY_UNVERIFIED","work-package:bp00-c4-business-admission"])assert.ok(js.includes(marker),marker);
+          const hash=b=>createHash("sha256").update(b).digest("hex");
+          const manifest={revision:"1ea7590809e92c7ecf82854502fc48a0ee862738",tree:"c5184e7a2419f6f74cc270ea76dcff8e02f1b29d",state:"ISOLATED_BUILD_ONLY_NOT_ADMITTED",policyVersion:"1.3.0",remoteUpload:false,canonicalProductionWrite:false,files:files.sort().map(f=>({path:relative(root,f),bytes:lstatSync(f).size,sha256:hash(readFileSync(f))}))};
+          const dir=join(process.env.RUNNER_TEMP,"bp00-business-preview-package");mkdirSync(dir);
+          const bytes=JSON.stringify(manifest,null,2)+"\n";
+          writeFileSync(join(dir,"worker-manifest.json"),bytes);
+          console.log("BUSINESS_WORKER_MANIFEST",JSON.stringify({revision:manifest.revision,files:manifest.files.length,totalBytes:manifest.files.reduce((a,f)=>a+f.bytes,0),manifestSha256:hash(bytes),entrySha256:hash(readFileSync(entry)),config:relative(root,configs[0]),retained:false}));
+          JS
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C apps/web/dist -cf - . | gzip -n > "$RUNNER_TEMP/bp00-business-preview-package/worker-isolated.tar.gz"
+          cd "$RUNNER_TEMP/bp00-business-preview-package"
+          zip -q -X "$RUNNER_TEMP/bp00-business-preview.zip" worker-manifest.json worker-isolated.tar.gz
+          sha256sum worker-manifest.json worker-isolated.tar.gz "$RUNNER_TEMP/bp00-business-preview.zip"
+          unzip -t "$RUNNER_TEMP/bp00-business-preview.zip"
+          echo "BUSINESS_PREVIEW_BUILD_ISOLATED_ONLY_NOT_RETAINED"
