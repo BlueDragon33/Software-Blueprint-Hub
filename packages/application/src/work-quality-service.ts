@@ -225,9 +225,20 @@ export class WorkQualityApplicationService {
       throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
     }
     const readiness = explainWorkPackageReadiness(work, rows);
-    const confirmed = await this.repository.findWorkPackageById(request.workPackageId);
+    // Confirm only the records that determine this observation. A second
+    // project read replaces the former single-record confirmation; it does
+    // not establish an atomic snapshot or grant permission to dispatch.
+    const confirmedRows = await this.repository.listWorkPackagesByProject(request.projectId);
     await this.authority.require(actor, request.projectId, "PROJECT_READ");
-    if (!confirmed || JSON.stringify(confirmed) !== JSON.stringify(work)) {
+    if (confirmedRows.some(row => row.projectId !== request.projectId) ||
+        new Set(confirmedRows.map(row => row.id)).size !== confirmedRows.length) {
+      throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
+    }
+    const beforeById = new Map(rows.map(row => [row.id, row]));
+    const confirmedById = new Map(confirmedRows.map(row => [row.id, row]));
+    const observedIds = new Set([work.id, ...work.dependencies]);
+    if ([...observedIds].some(id =>
+      JSON.stringify(beforeById.get(id)) !== JSON.stringify(confirmedById.get(id)))) {
       throw new Error("COMMUNICATION_STATUS_UNAVAILABLE");
     }
     const nextAction =

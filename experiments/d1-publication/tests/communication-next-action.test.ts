@@ -54,4 +54,40 @@ describe("new BP00 next-action native disposable D1 delta",()=>{
    await runtime.workQuality.updateWorkPackage(f.admin,{...review,status:"completed",meta:{...review.meta,recordVersion:3,updatedAt:"2026-12-01T10:02:00.000Z"}},2);
    expect(await runtime.workQuality.readCommunicationNextAction(reader,{...request,expectedRecordVersion:3})).toMatchObject({nextAction:"NO_OPEN_ACTION",canonicalAcceptance:"NOT_ASSERTED",productionAuthorized:false});
  });
+
+ it.each(["testing", "completed"] as const)("rejects an in-flight dependency change from %s before reporting readiness",async initialStatus=>{
+   const original=(await repo.findWorkPackageById(depId))!;
+   const initial={...original,status:initialStatus,meta:{...original.meta,recordVersion:2,updatedAt:"2026-12-01T10:01:00.000Z"}};
+   await runtime.workQuality.updateWorkPackage(f.admin,initial,1);
+   const read=repo.listWorkPackagesByProject.bind(repo);
+   const spy=vi.spyOn(repo,"listWorkPackagesByProject").mockImplementationOnce(async id=>{
+     const snapshot=await read(id);
+     const status=initialStatus==="completed"?"testing":"completed";
+     await runtime.workQuality.updateWorkPackage(f.admin,{...initial,status,meta:{...initial.meta,recordVersion:3,updatedAt:"2026-12-01T10:02:00.000Z"}},2);
+     return snapshot;
+   });
+   try{
+     const service=new WorkQualityApplicationService(repo,f.authority);
+     await expect(service.readCommunicationNextAction(reader,request)).rejects.toThrow("COMMUNICATION_STATUS_UNAVAILABLE");
+     expect(spy).toHaveBeenCalledTimes(2);
+     expect(await repo.findWorkPackageById(workPackageId)).toEqual(work(workPackageId,"ready",[depId]));
+   }finally{spy.mockRestore()}
+ });
+ it("does not invalidate dependency observation for an unrelated concurrent update",async()=>{
+   const otherId="work-package:communication-unrelated";
+   const other=work(otherId,"testing",[]);
+   await runtime.workQuality.createWorkPackage(f.admin,other);
+   const read=repo.listWorkPackagesByProject.bind(repo);
+   const spy=vi.spyOn(repo,"listWorkPackagesByProject").mockImplementationOnce(async id=>{
+     const snapshot=await read(id);
+     await runtime.workQuality.updateWorkPackage(f.admin,{...other,status:"completed",meta:{...other.meta,recordVersion:2,updatedAt:"2026-12-01T10:01:00.000Z"}},1);
+     return snapshot;
+   });
+   try{
+     const service=new WorkQualityApplicationService(repo,f.authority);
+     expect(await service.readCommunicationNextAction(reader,request)).toMatchObject({dependencyReadiness:"blocked",nextAction:"RESOLVE_DEPENDENCIES",dispatchAuthorized:false,resultAccepted:false,canonicalAcceptance:"NOT_ASSERTED"});
+     expect(spy).toHaveBeenCalledTimes(2);
+   }finally{spy.mockRestore()}
+ });
+
 });
