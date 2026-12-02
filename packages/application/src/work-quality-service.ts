@@ -246,6 +246,62 @@ export class WorkQualityApplicationService {
     return this.repository.createWorkPackage(workPackage);
   }
 
+  /**
+   * Reconcile a reviewed, source-backed initial plan through the existing
+   * authority and persistence boundary. Never update an existing work record,
+   * infer completion, grant a business scope, or issue a dispatch.
+   */
+  async reconcilePlannedWorkPackage(
+    actor: AuthenticatedActor | null,
+    proposal: WorkPackage
+  ): Promise<{ disposition: "created" | "existing"; workPackage: WorkPackage }> {
+    assertValid("WorkPackage", proposal);
+    if (proposal.status !== "planned" || proposal.meta.recordVersion !== 1) {
+      throw new TypeError("RECONCILIATION_REQUIRES_INITIAL_PLAN");
+    }
+    const plan: WorkPackage = structuredClone(proposal);
+    await this.authority.require(actor, plan.projectId, "PROJECT_MUTATE");
+
+    const samePlan = (record: WorkPackage): boolean =>
+      record.id === plan.id &&
+      record.projectId === plan.projectId &&
+      record.title === plan.title &&
+      record.purpose === plan.purpose &&
+      JSON.stringify(record.dependencies) === JSON.stringify(plan.dependencies) &&
+      JSON.stringify(record.acceptanceCriteria) === JSON.stringify(plan.acceptanceCriteria) &&
+      JSON.stringify(record.qualityGateIds) === JSON.stringify(plan.qualityGateIds);
+
+    const readExisting = async () => {
+      const row = await this.repository.findWorkPackageById(plan.id);
+      await this.authority.require(actor, plan.projectId, "PROJECT_MUTATE");
+      if (row && (!validateContract("WorkPackage", row).valid || !samePlan(row))) {
+        throw new Error("WORK_PACKAGE_RECONCILIATION_CONFLICT");
+      }
+      return row;
+    };
+
+    const existing = await readExisting();
+    if (existing) return { disposition: "existing", workPackage: existing };
+
+    const now = new Date().toISOString();
+    const initial: WorkPackage = {
+      ...plan,
+      meta: { schemaVersion: "1.0.0", recordVersion: 1, createdAt: now, updatedAt: now }
+    };
+    try {
+      await this.createWorkPackage(actor, initial);
+    } catch (error) {
+      // A concurrent insert can win. Reconcile only an identical canonical
+      // plan; never retry the write or overwrite an evolved record.
+      const winner = await readExisting();
+      if (winner) return { disposition: "existing", workPackage: winner };
+      throw error;
+    }
+    const stored = await readExisting();
+    if (!stored) throw new Error("WORK_PACKAGE_RECONCILIATION_UNVERIFIED");
+    return { disposition: "created", workPackage: stored };
+  }
+
   async updateWorkPackage(
     actor: AuthenticatedActor | null,
     workPackage: WorkPackage,
