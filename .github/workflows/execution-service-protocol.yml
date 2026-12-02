@@ -1,4 +1,4 @@
-name: Communication First (BP00 capability delta)
+name: Communication First (WorkPackage reconciliation delta)
 on:
   push:
     branches: [candidate/communication-first-qa-20261201]
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: 31ff842d49b11cb6a704bf7bbce8b52ffa0a7afb
+          ref: 380a0a840b7113c7a373d149417fbb8951aa864d
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -27,14 +27,14 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Exact source and new capability cases only
+      - name: Exact source and new reconciliation cases only
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "31ff842d49b11cb6a704bf7bbce8b52ffa0a7afb"
-          test "$(git rev-parse 'HEAD^{tree}')" = "118f75bdaaac04fad3cd4aec4c7d00a3e912884e"
-          test "$(git hash-object experiments/d1-publication/tests/communication-capability.test.ts)" = "a504f5f691c2532f0b09bf899fedfade28caa93a"
-          test "$(git hash-object packages/application/src/work-quality-service.ts)" = "769b1b278ece415d7b53a881045fe752dc8f04e8"
+          test "$(git rev-parse HEAD)" = "380a0a840b7113c7a373d149417fbb8951aa864d"
+          test "$(git rev-parse 'HEAD^{tree}')" = "d30da8cd1982cc73926453a46319f2bc78bc0e6a"
+          test "$(git hash-object experiments/d1-publication/tests/work-package-reconciliation.test.ts)" = "e89744c174de7417d8db35e27fd13eb8301c179f"
+          test "$(git hash-object packages/application/src/work-quality-service.ts)" = "e25383e1955f6cada9c3379061576d3cabd67628"
           test "$(sha256sum schemas/communication-profile.v1.json | cut -d' ' -f1)" = "910748d0bf6c11a8aed663a91832576eb2188086ffc67ab248922069e56ab93a"
           pnpm install --frozen-lockfile
           npm ci --prefix experiments/d1-publication --no-audit --no-fund
@@ -45,12 +45,12 @@ jobs:
             test "$(ip -o link show | wc -l)" -eq 1
             test -z "$(ip route show default)"
             test -z "$(ip -6 route show default)"
-            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/communication-capability.test.ts --reporter=default --reporter=json --outputFile.json="$4/communication-capability.json"
+            exec runuser -u "$1" -- env PATH="$2" HOME="$3" RUNNER_TEMP="$4" CLOUDFLARE_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/work-package-reconciliation.test.ts --reporter=default --reporter=json --outputFile.json="$4/work-package-reconciliation.json"
           ' _ "$(id -un)" "$PATH" "$HOME" "$RUNNER_TEMP"
           node --input-type=module - <<'JS'
           import assert from "node:assert/strict";
           import {readFileSync} from "node:fs";
-          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/communication-capability.json","utf8"));
-          assert.equal(r.numTotalTests,3);assert.equal(r.numPassedTests,3);assert.equal(r.numFailedTests,0);
-          console.log("COMMUNICATION_CAPABILITY_DELTA",JSON.stringify({revision:"31ff842d49b11cb6a704bf7bbce8b52ffa0a7afb",total:3,passed:3,disposableD1:true,availability:"DECLARED_ONLY",liveConnected:false}));
+          const r=JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/work-package-reconciliation.json","utf8"));
+          assert.equal(r.numTotalTests,4);assert.equal(r.numPassedTests,4);assert.equal(r.numFailedTests,0);
+          console.log("WORK_PACKAGE_RECONCILIATION_DELTA",JSON.stringify({revision:"380a0a840b7113c7a373d149417fbb8951aa864d",total:4,passed:4,disposableD1:true,canonicalProductionWrite:false,liveConnected:false}));
           JS
