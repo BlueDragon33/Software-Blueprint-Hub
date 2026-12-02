@@ -83,6 +83,32 @@ function communicationObservationTime(recordUpdatedAt: string) {
   };
 }
 
+/**
+ * Exact source-backed C4 coordination proposal. This constructs a planned
+ * record only: it is not an issuer, dispatch, persisted row or policy proof.
+ * An admitted host must review the source and verify active policy, scope
+ * and its actual actor before calling reconcilePlannedWorkPackage.
+ */
+export function prepareBp00C4ReconciliationProposal(): WorkPackage {
+  const now = new Date().toISOString();
+  return {
+    id: "work-package:bp00-c4-business-admission",
+    projectId: "project:blueprint-os",
+    title: "Establish admitted representative specialist business exchange",
+    purpose: "Reconcile a real canonical work context, establish a lawful advisory business binding, and verify one representative task/result exchange under existing authority and evidence boundaries. Source: https://github.com/BlueDragon33/Software-Blueprint-Hub/issues/159#issuecomment-7319917075",
+    dependencies: [],
+    acceptanceCriteria: [
+      "Verify exact canonical project/actor, current ACTIVE authority-set digest, specialist mapping, disclosure and approved business scope.",
+      "Bind one actual authorized advisory request to WorkPackage ID/version, source revision, acceptance criteria and existing approved issuance/transport.",
+      "Observe actual result and independent A/B verification through existing journal/receipt boundaries; separate recorded result from acceptance.",
+      "Preserve existing constitution maintenance, protected release authority and unrelated data; never infer PASS from a plan."
+    ],
+    qualityGateIds: [],
+    status: "planned",
+    meta: { schemaVersion: "1.0.0", recordVersion: 1, createdAt: now, updatedAt: now }
+  };
+}
+
 export class WorkQualityApplicationService {
   constructor(
     private readonly repository: WorkQualityRepository,
