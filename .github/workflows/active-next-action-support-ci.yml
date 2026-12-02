@@ -8,6 +8,8 @@ on:
       - 'tests/source-truth/constitution-nav-coordination-candidate.test.mjs'
       - 'scripts/check-constitution-1.5-nav-coordination-candidate.mjs'
       - 'scripts/run-constitution-successor-gate.mjs'
+      - 'scripts/navigation-support-execution.candidate.mjs'
+      - 'tests/coordination-execution-delta.test.mjs'
       - 'tests/source-truth/constitution-successor-gate.test.mjs'
       - 'control/candidates/constitution-1.5-nav-coordination-review.json'
       - 'docs/amendments/CONSTITUTION-1.5-NAV-COORDINATION-PUBLICATION.candidate.patch'
@@ -75,4 +77,4 @@ jobs:
       - name: Native exact successor orchestration (review only)
         run: node scripts/run-constitution-successor-gate.mjs
       - name: Focused native rejection and no-proof cases
-        run: node --test tests/source-truth/constitution-nav-coordination-candidate.test.mjs tests/source-truth/constitution-successor-gate.test.mjs
+        run: node --test tests/source-truth/constitution-nav-coordination-candidate.test.mjs tests/source-truth/constitution-successor-gate.test.mjs tests/coordination-execution-delta.test.mjs
