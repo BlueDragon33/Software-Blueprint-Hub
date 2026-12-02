@@ -7,6 +7,8 @@ on:
       - '.github/workflows/active-next-action-support-ci.yml'
       - 'tests/source-truth/constitution-nav-coordination-candidate.test.mjs'
       - 'scripts/check-constitution-1.5-nav-coordination-candidate.mjs'
+      - 'scripts/run-constitution-successor-gate.mjs'
+      - 'tests/source-truth/constitution-successor-gate.test.mjs'
       - 'control/candidates/constitution-1.5-nav-coordination-review.json'
       - 'docs/amendments/CONSTITUTION-1.5-NAV-COORDINATION-PUBLICATION.candidate.patch'
   pull_request:
@@ -70,7 +72,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Native exact candidate checker (review only)
-        run: node scripts/check-constitution-1.5-nav-coordination-candidate.mjs
+      - name: Native exact successor orchestration (review only)
+        run: node scripts/run-constitution-successor-gate.mjs
       - name: Focused native rejection and no-proof cases
-        run: node --test tests/source-truth/constitution-nav-coordination-candidate.test.mjs
+        run: node --test tests/source-truth/constitution-nav-coordination-candidate.test.mjs tests/source-truth/constitution-successor-gate.test.mjs
