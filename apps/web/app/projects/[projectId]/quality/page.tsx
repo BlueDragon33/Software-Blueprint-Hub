@@ -1,18 +1,23 @@
+import Link from "next/link";
+
 import {
   ProjectWorkspaceFrame,
   ProjectWorkspaceState
 } from "../_components/project-workspace";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
+import { selectQualityGate } from "./gate-navigation.mjs";
 import { QualityGateRegister } from "./quality-gate-register";
 
 export const dynamic = "force-dynamic";
 
 interface ProjectQualityPageProps {
   readonly params: Promise<{ projectId: string }>;
+  readonly searchParams?: Promise<{ gate?: string | string[] }>;
 }
 
 export default async function ProjectQualityPage({
-  params
+  params,
+  searchParams
 }: ProjectQualityPageProps) {
   const { projectId } = await params;
   const workspace = await loadProjectWorkspace(projectId);
@@ -26,6 +31,8 @@ export default async function ProjectQualityPage({
     workspace.projectId
   );
 
+  const targetGate = selectQualityGate((await searchParams)?.gate, gateModels);
+  const allGatesPath = "/projects/" + encodeURIComponent(workspace.projectId) + "/quality";
   const pass = gateModels.filter((item) => item.gate.status === "pass").length;
   const candidate = gateModels.filter(
     (item) => item.gate.status === "candidate"
@@ -78,8 +85,18 @@ export default async function ProjectQualityPage({
           </div>
         </div>
 
-        {gateModels.length ? (
-          <QualityGateRegister gateModels={gateModels} />
+        {targetGate.state !== "all" && (
+          <p>
+            <Link className="text-link" href={allGatesPath}>Xem tất cả cổng nghiệm thu</Link>
+          </p>
+        )}
+        {targetGate.state === "missing" ? (
+          <div className="workspace-empty-inline" role="status">
+            Không tìm thấy đúng cổng nghiệm thu trong hồ sơ này.
+            Chưa thể kết luận cổng đạt hay không.
+          </div>
+        ) : targetGate.models.length ? (
+          <QualityGateRegister gateModels={targetGate.models} />
         ) : (
           <div className="workspace-empty-inline">
             No canonical Quality Gate exists for this project yet.

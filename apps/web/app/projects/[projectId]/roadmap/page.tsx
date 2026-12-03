@@ -4,6 +4,7 @@ import {
   ProjectWorkspaceFrame,
   ProjectWorkspaceState
 } from "../_components/project-workspace";
+import { qualityGateHref } from "../quality/gate-navigation.mjs";
 import { projectRoadmap, workAnchor } from "./coordination.mjs";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
 
@@ -52,7 +53,6 @@ export default async function ProjectRoadmapPage({
   const rows = projectRoadmap(workspace.projectId, workPackages);
   const completed = rows.filter(({ work }) => work.status === "completed").length;
   const blocked = rows.filter((row) => row.blocked);
-  const projectPath = "/projects/" + encodeURIComponent(workspace.projectId);
 
   return (
     <ProjectWorkspaceFrame
@@ -162,14 +162,15 @@ export default async function ProjectRoadmapPage({
                     {workPackage.qualityGateIds.length ? (
                       <ul>
                         {workPackage.qualityGateIds.map((gateId) => (
-                          <li key={gateId}>{gateId}</li>
+                          <li key={gateId}>
+                            <Link className="text-link" href={qualityGateHref(workspace.projectId, gateId)}>
+                              {gateId}
+                            </Link>
+                          </li>
                         ))}
                       </ul>
                     ) : (
                       <span>Không có</span>
-                    )}
-                    {workPackage.qualityGateIds.length > 0 && (
-                      <p><Link className="text-link" href={projectPath + "/quality"}>Mở hồ sơ chất lượng và bằng chứng</Link></p>
                     )}
                   </div>
                 </div>
