@@ -1,7 +1,10 @@
+import Link from "next/link";
+
 import {
   ProjectWorkspaceFrame,
   ProjectWorkspaceState
 } from "../_components/project-workspace";
+import { projectRoadmap, workAnchor } from "./coordination.mjs";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +12,20 @@ export const dynamic = "force-dynamic";
 interface ProjectRoadmapPageProps {
   readonly params: Promise<{ projectId: string }>;
 }
+
+const statusVi: Readonly<Record<string, string>> = {
+  planned: "Đã lên kế hoạch",
+  blocked: "Đang bị chặn",
+  ready: "Sẵn sàng",
+  "in-progress": "Đang thực hiện",
+  testing: "Đang kiểm thử",
+  review: "Đang nghiệm thu",
+  completed: "Đã hoàn thành",
+  archived: "Đã lưu trữ"
+};
+
+const statusLabel = (status: string | null) =>
+  status === null ? "Chưa tìm thấy hồ sơ" : statusVi[status] ?? status;
 
 function statusClass(status: string): string {
   if (status === "completed") return "status-chip-success";
@@ -32,12 +49,10 @@ export default async function ProjectRoadmapPage({
     workspace.projectId
   );
 
-  const completed = workPackages.filter(
-    (item) => item.status === "completed"
-  ).length;
-  const blocked = workPackages.filter(
-    (item) => item.status === "blocked"
-  ).length;
+  const rows = projectRoadmap(workspace.projectId, workPackages);
+  const completed = rows.filter(({ work }) => work.status === "completed").length;
+  const blocked = rows.filter((row) => row.blocked);
+  const projectPath = "/projects/" + encodeURIComponent(workspace.projectId);
 
   return (
     <ProjectWorkspaceFrame
@@ -47,45 +62,61 @@ export default async function ProjectRoadmapPage({
       <section className="workspace-view-heading">
         <div>
           <p className="section-kicker">Roadmap</p>
-          <h2>Dependency-aware Work Packages</h2>
+          <h2>Tiến độ công việc và điểm nghẽn</h2>
           <p>
-            Canonical execution state. Numbering does not determine order;
-            dependencies do.
+            Dữ liệu từ hồ sơ dự án. Trạng thái ghi nhận không đồng nghĩa
+            với việc một phiên đang thực thi trực tiếp.
           </p>
         </div>
-        <span className="status-chip status-chip-success">Canonical</span>
+        <span className="status-chip status-chip-neutral">Chỉ đọc</span>
       </section>
 
-      <section className="workspace-fact-grid" aria-label="Roadmap summary">
+      <section className="workspace-fact-grid" aria-label="Tóm tắt tiến độ">
         <article className="workspace-fact">
-          <span>Total work</span>
+          <span>Tổng số việc</span>
           <strong>{workPackages.length}</strong>
-          <small>Canonical Work Packages</small>
+          <small>Hồ sơ công việc của dự án</small>
         </article>
         <article className="workspace-fact">
-          <span>Completed</span>
+          <span>Đã hoàn thành</span>
           <strong>{completed}</strong>
-          <small>Completion does not auto-pass gates</small>
+          <small>Không tự động đạt nghiệm thu</small>
         </article>
         <article className="workspace-fact">
-          <span>Blocked</span>
-          <strong>{blocked}</strong>
-          <small>Resolve dependencies before execution</small>
+          <span>Có điểm nghẽn</span>
+          <strong>{blocked.length}</strong>
+          <small>Đang bị chặn hoặc phụ thuộc chưa xong</small>
         </article>
       </section>
+
+      {blocked.length > 0 && (
+        <section className="workspace-section" aria-labelledby="roadmap-blocked">
+          <h3 id="roadmap-blocked">Việc cần xem trước</h3>
+          <ul>
+            {blocked.map(({ work }) => (
+              <li key={work.id}>
+                <a className="text-link" href={"#" + encodeURIComponent(workAnchor(work.id))}>
+                  {work.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="workspace-section">
         <div className="workspace-section-heading">
           <div>
             <p className="section-kicker">Execution graph</p>
-            <h3>Work packages and dependencies</h3>
+            <h3>Từng việc và các bước phụ thuộc</h3>
+            <p>Hồ sơ hiện tại không cung cấp người đang thực thi từng việc.</p>
           </div>
         </div>
 
         {workPackages.length ? (
           <div className="workspace-card-list">
-            {workPackages.map((workPackage) => (
-              <article className="workspace-work-card" key={workPackage.id}>
+            {rows.map(({ work: workPackage, blocked: hasBlocker, dependencies }) => (
+              <article className="workspace-work-card" key={workPackage.id} id={workAnchor(workPackage.id)}>
                 <div className="workspace-work-card-heading">
                   <div>
                     <h4>{workPackage.title}</h4>
@@ -94,27 +125,40 @@ export default async function ProjectRoadmapPage({
                   <span
                     className={"status-chip " + statusClass(workPackage.status)}
                   >
-                    {workPackage.status}
+                    {statusLabel(workPackage.status)}
                   </span>
                 </div>
 
                 <p>{workPackage.purpose}</p>
+                {hasBlocker && (
+                  <p>
+                    <strong>Điểm nghẽn: </strong>
+                    {dependencies.some(({ status }) => status !== "completed")
+                      ? "Còn bước phụ thuộc chưa hoàn thành hoặc chưa có hồ sơ."
+                      : "Hồ sơ ghi đang bị chặn, chưa có lý do cụ thể trong danh sách phụ thuộc."}
+                  </p>
+                )}
 
                 <div className="workspace-work-meta">
                   <div>
-                    <strong>Dependencies</strong>
-                    {workPackage.dependencies.length ? (
+                    <strong>Việc phụ thuộc</strong>
+                    {dependencies.length ? (
                       <ul>
-                        {workPackage.dependencies.map((dependency) => (
-                          <li key={dependency}>{dependency}</li>
+                        {dependencies.map(({ id, title, status }) => (
+                          <li key={id}>
+                            {title === null ? id : (
+                              <a className="text-link" href={"#" + encodeURIComponent(workAnchor(id))}>{title}</a>
+                            )}
+                            {" · " + statusLabel(status)}
+                          </li>
                         ))}
                       </ul>
                     ) : (
-                      <span>None</span>
+                      <span>Không có</span>
                     )}
                   </div>
                   <div>
-                    <strong>Quality gates</strong>
+                    <strong>Cổng nghiệm thu</strong>
                     {workPackage.qualityGateIds.length ? (
                       <ul>
                         {workPackage.qualityGateIds.map((gateId) => (
@@ -122,13 +166,16 @@ export default async function ProjectRoadmapPage({
                         ))}
                       </ul>
                     ) : (
-                      <span>None</span>
+                      <span>Không có</span>
+                    )}
+                    {workPackage.qualityGateIds.length > 0 && (
+                      <p><Link className="text-link" href={projectPath + "/quality"}>Mở hồ sơ chất lượng và bằng chứng</Link></p>
                     )}
                   </div>
                 </div>
 
                 <details className="workspace-acceptance">
-                  <summary>Acceptance criteria</summary>
+                  <summary>Tiêu chí nghiệm thu</summary>
                   <ul>
                     {workPackage.acceptanceCriteria.map((criterion) => (
                       <li key={criterion}>{criterion}</li>
@@ -140,10 +187,11 @@ export default async function ProjectRoadmapPage({
           </div>
         ) : (
           <div className="workspace-empty-inline">
-            No canonical Work Package exists for this project yet.
+            Chưa có hồ sơ công việc nào được ghi cho dự án này.
           </div>
         )}
       </section>
     </ProjectWorkspaceFrame>
   );
 }
+
