@@ -132,6 +132,7 @@ export default async function PromptPage({
         <PromptTools
           projectId={workspace.projectId}
           projection={latest}
+          currentSourceRevision={currentSourceRevision}
         />
       </section>
 

@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { nextWorkspaceHref } from "./next-action-navigation.mjs";
 import type { BlueprintServerRuntime } from "@blueprint-os/runtime";
 import {
   EmptyState,
@@ -51,6 +53,7 @@ export function ReadinessOverview({
 }: {
   readonly readiness: ReadinessSnapshot;
 }) {
+  const nextHref = nextWorkspaceHref(readiness.projectId, readiness.nextAction.kind);
   return (
     <>
       <section
@@ -164,6 +167,8 @@ export function ReadinessOverview({
             <p className="section-kicker">Next action</p>
             <h2>{readiness.nextAction.label}</h2>
             <p>{readiness.nextAction.reason}</p>
+            {nextHref ? <Link className="primary-button" href={nextHref}>Mở bước tiếp theo →</Link> : null}
+            <small>Điều hướng đến hồ sơ hiện hữu; không tự chạy Agent hoặc cấp quyền.</small>
           </article>
 
           <article className="readiness-panel">
