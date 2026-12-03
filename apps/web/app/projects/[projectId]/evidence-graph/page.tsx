@@ -9,6 +9,8 @@ import {
 } from "../_components/project-workspace";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
 
+import { EvidenceNeuralView, evidenceNodeAnchor } from "./evidence-neural-view";
+
 export const dynamic = "force-dynamic";
 
 interface EvidenceGraphPageProps {
@@ -99,6 +101,8 @@ export default async function EvidenceGraphPage({
         </article>
       </section>
 
+      <EvidenceNeuralView graph={graph} />
+
       <section className="evidence-graph-boundary">
         <strong>Authority boundary</strong>
         <p>{graph.boundaryNote}</p>
@@ -114,7 +118,7 @@ export default async function EvidenceGraphPage({
 
         <div className="evidence-graph-nodes">
           {graph.nodes.map((node) => (
-            <article className={nodeClass(node.kind)} key={node.id}>
+            <article className={nodeClass(node.kind)} key={node.id} id={evidenceNodeAnchor(node.id)} tabIndex={-1}>
               <div className="evidence-graph-node-heading">
                 <span>{kindLabel[node.kind]}</span>
                 {node.status ? (
