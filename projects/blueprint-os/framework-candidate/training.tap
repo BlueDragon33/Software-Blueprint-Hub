@@ -1,0 +1,112 @@
+TAP version 13
+# Subtest: specific training targets and reserve
+ok 1 - specific training targets and reserve
+  ---
+  duration_ms: 2.313739
+  type: 'test'
+  ...
+# Subtest: reserve blocks oversized proposal
+ok 2 - reserve blocks oversized proposal
+  ---
+  duration_ms: 0.591514
+  type: 'test'
+  ...
+# Subtest: missing skill evidence is not training deficit
+ok 3 - missing skill evidence is not training deficit
+  ---
+  duration_ms: 0.312101
+  type: 'test'
+  ...
+# Subtest: missing execution environment is not training deficit
+ok 4 - missing execution environment is not training deficit
+  ---
+  duration_ms: 0.394483
+  type: 'test'
+  ...
+# Subtest: qualified baseline does not trigger remediation
+ok 5 - qualified baseline does not trigger remediation
+  ---
+  duration_ms: 0.258291
+  type: 'test'
+  ...
+# Subtest: paired improvement and transfer still need independent review
+ok 6 - paired improvement and transfer still need independent review
+  ---
+  duration_ms: 12.758353
+  type: 'test'
+  ...
+# Subtest: no transfer means incomplete
+ok 7 - no transfer means incomplete
+  ---
+  duration_ms: 0.509863
+  type: 'test'
+  ...
+# Subtest: reused holdout cannot count as transfer
+ok 8 - reused holdout cannot count as transfer
+  ---
+  duration_ms: 0.810298
+  type: 'test'
+  ...
+# Subtest: self-reviewed transfer excluded
+ok 9 - self-reviewed transfer excluded
+  ---
+  duration_ms: 2.444021
+  type: 'test'
+  ...
+# Subtest: stale transfer excluded
+ok 10 - stale transfer excluded
+  ---
+  duration_ms: 2.957976
+  type: 'test'
+  ...
+# Subtest: mismatched cohort rejected as incomplete
+ok 11 - mismatched cohort rejected as incomplete
+  ---
+  duration_ms: 0.464316
+  type: 'test'
+  ...
+# Subtest: unfrozen cohort not evaluation
+ok 12 - unfrozen cohort not evaluation
+  ---
+  duration_ms: 0.188569
+  type: 'test'
+  ...
+# Subtest: regression demands changed method
+ok 13 - regression demands changed method
+  ---
+  duration_ms: 0.186886
+  type: 'test'
+  ...
+# Subtest: cap stops ineffective method
+ok 14 - cap stops ineffective method
+  ---
+  duration_ms: 0.134729
+  type: 'test'
+  ...
+# Subtest: duplicate remedy rejected
+ok 15 - duplicate remedy rejected
+  ---
+  duration_ms: 0.569842
+  type: 'test'
+  ...
+# Subtest: scope or rubric change cannot inflate training gain
+ok 16 - scope or rubric change cannot inflate training gain
+  ---
+  duration_ms: 0.198824
+  type: 'test'
+  ...
+# Subtest: missing runtime cannot be interpreted as capability gain
+ok 17 - missing runtime cannot be interpreted as capability gain
+  ---
+  duration_ms: 0.144313
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 115.835692
