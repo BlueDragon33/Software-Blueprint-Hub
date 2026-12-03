@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: original finding returns to product owner only as advice
+ok 1 - original finding returns to product owner only as advice
+  ---
+  duration_ms: 2.94523
+  type: 'test'
+  ...
+# Subtest: repair awaits existing reviewer, not automatic acceptance
+ok 2 - repair awaits existing reviewer, not automatic acceptance
+  ---
+  duration_ms: 0.377968
+  type: 'test'
+  ...
+# Subtest: native evidence does not substitute for browser
+ok 3 - native evidence does not substitute for browser
+  ---
+  duration_ms: 0.281385
+  type: 'test'
+  ...
+# Subtest: missing check remains unknown
+ok 4 - missing check remains unknown
+  ---
+  duration_ms: 0.251862
+  type: 'test'
+  ...
+# Subtest: reported complete review still lacks canonical authority
+ok 5 - reported complete review still lacks canonical authority
+  ---
+  duration_ms: 0.515942
+  type: 'test'
+  ...
+# Subtest: failed delta returns to owner even with other unknowns
+ok 6 - failed delta returns to owner even with other unknowns
+  ---
+  duration_ms: 0.247095
+  type: 'test'
+  ...
+# Subtest: stale candidate does not unlock review
+ok 7 - stale candidate does not unlock review
+  ---
+  duration_ms: 0.268116
+  type: 'test'
+  ...
+# Subtest: stale reviewer revision cannot close current finding
+ok 8 - stale reviewer revision cannot close current finding
+  ---
+  duration_ms: 0.275417
+  type: 'test'
+  ...
+# Subtest: foreign product and wrong original finding rejected
+ok 9 - foreign product and wrong original finding rejected
+  ---
+  duration_ms: 0.918407
+  type: 'test'
+  ...
+# Subtest: self review and evidence reference reuse rejected
+ok 10 - self review and evidence reference reuse rejected
+  ---
+  duration_ms: 0.559687
+  type: 'test'
+  ...
+# Subtest: wrong evidence level and duplicate check rejected
+ok 11 - wrong evidence level and duplicate check rejected
+  ---
+  duration_ms: 0.40593
+  type: 'test'
+  ...
+# Subtest: cannot provide reviewed outcome without remediation
+ok 12 - cannot provide reviewed outcome without remediation
+  ---
+  duration_ms: 0.190472
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 82.933808
