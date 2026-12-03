@@ -24,7 +24,7 @@ export function dependencyOrder(items) {
 export function budgetWindow(budget) {
   check(budget && id(budget.unit) && integer(budget.total) && budget.total > 0 && integer(budget.spent) && budget.spent <= budget.total && integer(budget.committed) && budget.committed <= budget.total - budget.spent, 'invalid budget');
   const usable = Number(BigInt(budget.total) * 80n / 100n);
-  return { unit: budget.unit, usable, reserve: budget.total - usable, remaining: Math.max(0, usable - budget.spent - budget.committed) };
+  return { unit: budget.unit, usable, reserve: budget.total - usable, remaining: Math.max(0, usable - budget.spent - budget.committed), reserveDeficit: Math.max(0, budget.spent + budget.committed - usable) };
 }
 export function assessFeasibility({scope, quality, scenario, budget}) {
   check(scope && [scope.projectId, scope.revision, scope.rubricRef, scope.planRef].every(id), 'scope binding required');
@@ -50,7 +50,7 @@ export function assessFeasibility({scope, quality, scenario, budget}) {
   }
   const blockers=rows.filter(r=>r.conditions!=='AVAILABLE').map(r=>r.id);
   const essentialGaps=rows.filter(r=>r.essential&&r.lower!==100).map(r=>r.id);
-  const budgetState=cost>BigInt(window.remaining)?'ESTIMATED_OVER_BUDGET':costUnknown?'ESTIMATE_INCOMPLETE':'ESTIMATED_WITHIN_BUDGET';
+  const budgetState=window.reserveDeficit>0?'RESERVE_BREACHED':cost>BigInt(window.remaining)?'ESTIMATED_OVER_BUDGET':costUnknown?'ESTIMATE_INCOMPLETE':'ESTIMATED_WITHIN_BUDGET';
   const lower=low/100,upper=high/100;
   return {projectId:scope.projectId,revision:scope.revision,planRef:scope.planRef,rubricRef:scope.rubricRef,scenarioId:scenario.id,direction:scenario.direction,assumptions:scenario.assumptions,qualityReported:{lower:quality.lower,upper:quality.upper,coverage:quality.coverage},forecast:{lower,upper,coverage},gapTo80:Math.max(0,80-lower),gapTo100:100-lower,essentialGaps,blockers,rows,budget:{...window,knownCost:cost.toString(),state:budgetState},status:upper<80?'TARGET_NOT_SUPPORTED_BY_ESTIMATE':lower>=80&&!essentialGaps.length&&!blockers.length&&budgetState==='ESTIMATED_WITHIN_BUDGET'?'REPORTED_SCENARIO_CANDIDATE':'CONDITIONAL_OR_INCOMPLETE',authority:'NONE',releaseReadiness:'NOT_DETERMINED',provenance:'CALLER_DECLARED_SCENARIO_NOT_AUTHENTICATED'};
 }

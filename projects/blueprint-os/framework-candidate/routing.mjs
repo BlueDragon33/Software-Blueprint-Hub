@@ -38,6 +38,7 @@ export function proposeRouting({feasibilityInput,workPackages,bindings,completio
     else if(w.status==='completed')state='COMPLETION_EVIDENCE_REQUIRED';
     else if(w.dependencies.some(d=>!complete.has(d))){state='WAIT_DEPENDENCY';detail=w.dependencies.filter(d=>!complete.has(d));}
     else if(w.status!=='ready')state='WAIT_EXISTING_READINESS';
+    else if(window.reserveDeficit>0)state='RESERVE_BREACHED';
     else if(b.featureIds.some(f=>features.get(f).conditions!=='AVAILABLE'))state='RESOLVE_SCENARIO_CONDITIONS';
     else {
       const options=[];let gap=false,unknown=false,conditions=false,eligible=false;
