@@ -1,5 +1,6 @@
 // F04 local advisory: no dispatch, state mutation or promotion. Inputs are caller claims.
 import { assessCapability } from './capability.mjs';
+import { budgetWindow } from './feasibility.mjs';
 const id=x=>typeof x==='string'&&x.trim().length>0;
 const check=(x,m)=>{if(!x)throw new TypeError(m)};
 const keys=x=>JSON.stringify([x.dimension,x.caseId,x.lineageId]);
@@ -7,17 +8,22 @@ const scope=x=>JSON.stringify([x.department,x.skill,x.rubricRef,x.requiredScore,
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const advisory={authority:'NONE',promotion:'NOT_AUTHORIZED',provenance:'CALLER_DECLARED_NOT_AUTHENTICATED'};
 function usable(x,o){return o.department===x.department&&o.skill===x.skill&&o.revision===x.revision&&o.rubricRef===x.rubricRef&&o.grade==='INDEPENDENT_REVIEW_REPORTED'&&o.unseen===true&&o.synthetic===false&&id(o.authorId)&&id(o.reviewerId)&&o.authorId!==o.reviewerId}
+export function trainingBudgetDecision(budget){
+ const window=budgetWindow(budget);
+ check(Number.isSafeInteger(budget.requested)&&budget.requested>0,'invalid training request');
+ return {...window,state:window.reserveDeficit>0?'RESERVE_BREACHED':budget.requested>window.remaining?'BUDGET_BLOCKED':'TRAINING_PROPOSAL'};
+}
 export function planTraining({baseline,packageId,workPackageId,budget,maxAttempts=3,protocolRef}){
   check([packageId,workPackageId,protocolRef].every(id),'missing package binding');
   check(Number.isInteger(maxAttempts)&&maxAttempts>=1&&maxAttempts<=10,'invalid attempt cap');
-  check(budget&&id(budget.unit)&&Number.isSafeInteger(budget.total)&&budget.total>0&&Number.isSafeInteger(budget.spent)&&budget.spent>=0&&budget.spent<=budget.total&&Number.isSafeInteger(budget.requested)&&budget.requested>0,'invalid budget');
-  const assessment=assessCapability(baseline),remaining=Math.floor(budget.total*0.8)-budget.spent;
+  const window=trainingBudgetDecision(budget);
+  const assessment=assessCapability(baseline);
   let status='NO_TRAINING_INDICATED';
   if(assessment.blockers.length)status='RESOLVE_EXECUTION_CONDITIONS';
   else if(assessment.state==='ASSESSMENT_INCOMPLETE')status='COLLECT_EVIDENCE';
-  else if(assessment.state==='GAP_INDICATED')status=budget.requested>remaining?'BUDGET_BLOCKED':'TRAINING_PROPOSAL';
+  else if(assessment.state==='GAP_INDICATED')status=window.state;
   const targets=assessment.details.filter(d=>d.score!==null&&(d.score<d.minScore||(assessment.upper<assessment.requiredScore&&d.score<assessment.requiredScore))).map(d=>({dimension:d.id,baselineScore:d.score,targetScore:Math.max(d.minScore,assessment.requiredScore)}));
-  return {...advisory,status,packageId,workPackageId,protocolRef,department:baseline.department,skill:baseline.skill,baselineRevision:baseline.revision,rubricRef:baseline.rubricRef,targets,maxAttempts,remaining:Math.max(0,remaining),budgetUnit:budget.unit,assessment};
+  return {...advisory,status,packageId,workPackageId,protocolRef,department:baseline.department,skill:baseline.skill,baselineRevision:baseline.revision,rubricRef:baseline.rubricRef,targets,maxAttempts,remaining:window.remaining,reserveDeficit:window.reserveDeficit,budgetUnit:window.unit,assessment};
 }
 export function evaluateTraining({baseline,candidate,protocol,attempts,transfer}){
   const before=assessCapability(baseline),after=assessCapability(candidate);
