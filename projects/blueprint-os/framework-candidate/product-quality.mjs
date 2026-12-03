@@ -5,7 +5,7 @@ const check=(v,m)=>{if(!v)throw new TypeError(m)};
 export function assessProductSlice({loopInput,qualityInput=null,bindings=null}){
   const loop=projectReviewLoop(loopInput);
   const base={loop,authority:'NONE',releaseReadiness:'NOT_DETERMINED',canonicalMutationAllowed:false,provenance:'CALLER_DECLARED_SCOPE_AND_EVIDENCE_NOT_AUTHENTICATED'};
-  if(qualityInput===null){check(bindings===null,'bindings without rubric');return {...base,quality:null,status:'MISSING_FROZEN_RUBRIC_AND_MEASUREMENTS',excluded:[]}}
+  if(qualityInput===null){check(bindings===null,'bindings without rubric');return {...base,quality:null,measurementStatus:'MISSING_FROZEN_RUBRIC_AND_MEASUREMENTS',status:loop.state==='RETURN_FAILED_DELTA_TO_OWNER'?'REMEDIATION_REQUIRED':'MISSING_FROZEN_RUBRIC_AND_MEASUREMENTS',excluded:[]}}
   const s=qualityInput.scope;
   check(s&&s.projectId===loop.projectId&&s.revision===loop.head&&bindings&&bindings.scopeRef===loop.scopeRef&&bindings.rubricRef===s.rubricRef,'quality review scope mismatch');
   check(Array.isArray(s.criteria)&&Array.isArray(bindings.criteria)&&s.criteria.length===bindings.criteria.length,'incomplete criterion bindings');

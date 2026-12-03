@@ -11,11 +11,18 @@ export function projectReviewLoop({scope,finding,repair=null,review=null}){
   const expected=new Map();for(const c of scope.checks){check(c&&id(c.id)&&!expected.has(c.id)&&levels.includes(c.level),'invalid or duplicate check');expected.set(c.id,c.level)}
   const bound=x=>x&&x.projectId===scope.projectId&&x.repository===scope.repository&&x.pr===scope.pr&&x.findingId===scope.findingId&&x.scopeRef===scope.scopeRef;
   check(bound(finding)&&sha(finding.revision)&&id(finding.evidenceRef)&&id(finding.reviewerRef),'invalid finding binding');
-  const result={projectId:scope.projectId,repository:scope.repository,pr:scope.pr,head:scope.head,findingId:scope.findingId,scopeRef:scope.scopeRef,ownerRef:scope.ownerRef,checks:scope.checks.map(c=>({...c,state:'UNVERIFIED',evidenceRef:null})),provenance:'CALLER_REPORTED_NOT_AUTHENTICATED',canonicalClosure:false,dispatchAuthorized:false,releaseAuthorized:false};
+  const result={projectId:scope.projectId,repository:scope.repository,pr:scope.pr,head:scope.head,findingId:scope.findingId,scopeRef:scope.scopeRef,ownerRef:scope.ownerRef,checks:scope.checks.map(c=>({...c,state:'UNVERIFIED',evidenceRef:null})),producerChecks:[],provenance:'CALLER_REPORTED_NOT_AUTHENTICATED',canonicalClosure:false,dispatchAuthorized:false,releaseAuthorized:false};
   const finish=(state,next)=>({...result,state,next});
   if(!repair){check(review===null,'review without remediation');return finish(finding.revision===scope.head?'RETURN_FINDING_TO_OWNER':'RECONCILE_CURRENT_REVISION',scope.ownerRef)}
   check(bound(repair)&&repair.findingRef===finding.evidenceRef&&repair.base===finding.revision&&sha(repair.head)&&repair.base!==repair.head&&repair.ownerRef===scope.ownerRef&&id(repair.evidenceRef)&&repair.evidenceRef!==finding.evidenceRef,'invalid repair binding');
   if(repair.head!==scope.head)return finish('RECONCILE_CURRENT_REVISION',scope.ownerRef);
+  if(repair.producerChecks!==undefined){
+    check(Array.isArray(repair.producerChecks)&&repair.producerChecks.length<=expected.size,'invalid producer checks');
+    const seen=new Set();for(const c of repair.producerChecks){
+      check(c&&expected.has(c.id)&&!seen.has(c.id)&&c.level===expected.get(c.id)&&states.includes(c.state)&&(c.state==='UNVERIFIED'?c.evidenceRef===null:id(c.evidenceRef))&&id(c.environmentScope),'invalid producer check');seen.add(c.id);
+      result.producerChecks.push({id:c.id,level:c.level,state:c.state,evidenceRef:c.evidenceRef,environmentScope:c.environmentScope,provenance:'PRODUCER_REPORTED_ONLY'});
+    }
+  }
   if(!review)return finish('REQUEST_SCOPED_REVIEW','existing-independent-review');
   check(bound(review)&&review.repairRef===repair.evidenceRef&&sha(review.revision)&&id(review.evidenceRef)&&review.evidenceRef!==repair.evidenceRef&&review.evidenceRef!==finding.evidenceRef&&id(review.reviewerRef)&&review.reviewerRef!==repair.ownerRef,'invalid review binding');
   if(review.revision!==scope.head)return finish('RECONCILE_CURRENT_REVISION','existing-independent-review');

@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: current Coursework receipt retains producer results separately from pending review
+ok 1 - current Coursework receipt retains producer results separately from pending review
+  ---
+  duration_ms: 1.677539
+  type: 'test'
+  ...
+# Subtest: producer evidence cannot supply missing frozen product measurements
+ok 2 - producer evidence cannot supply missing frozen product measurements
+  ---
+  duration_ms: 0.46033
+  type: 'test'
+  ...
+# Subtest: stale producer repair is not projected for newer revision
+ok 3 - stale producer repair is not projected for newer revision
+  ---
+  duration_ms: 0.640186
+  type: 'test'
+  ...
+# Subtest: producer check must be bound to declared evidence level
+ok 4 - producer check must be bound to declared evidence level
+  ---
+  duration_ms: 0.395464
+  type: 'test'
+  ...
+# Subtest: producer result does not replace a failed reviewer result without rubric
+ok 5 - producer result does not replace a failed reviewer result without rubric
+  ---
+  duration_ms: 0.33162
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 58.101151
