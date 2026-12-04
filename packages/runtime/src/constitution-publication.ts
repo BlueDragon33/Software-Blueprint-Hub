@@ -96,6 +96,11 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
       requiredSteps.concat(manifestStep).every(name => gate.steps.some(step => step.name === name && step.status === "completed" && step.conclusion === "success")) &&
       gate.steps.every(step => step.status === "completed" && step.conclusion === "success"));
   }
+  async canonicalMainRevision(): Promise<string> {
+    const { object } = await this.api<{ object: { sha: string } }>("git/ref/heads/main", "main");
+    if (!/^[a-f0-9]{40}$/.test(object?.sha ?? "")) throw new TypeError("Canonical main revision unavailable.");
+    return object.sha;
+  }
   /** Discovery is not evidence verification or authority. The selected run still passes prepare(). */
   async findFullGateRun(revision: string): Promise<string> {
     if (!/^[a-f0-9]{40}$/.test(revision)) throw new TypeError("The reviewed amendment does not name an exact Git revision.");
@@ -166,9 +171,9 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
       if (JSON.stringify(candidate.attestation) !== JSON.stringify(attestation) ||
           this.options.runtimePolicyVersion !== attestation.policyVersion ||
           !/^[a-f0-9]{40}$/.test(this.options.runtimeRevision ?? "")) return false;
-      const main = await this.api<{ object: { sha: string } }>("git/ref/heads/main", "main");
-      if (main.object.sha !== this.options.runtimeRevision) return false;
-      const active = await this.files(main.object.sha);
+      const revision = await this.canonicalMainRevision();
+      if (revision !== this.options.runtimeRevision) return false;
+      const active = await this.files(revision);
       return constitutionPublicationPaths.every(path => active[path] === candidate.files[path]) &&
         attestConstitutionAuthoritySources(active, attestation.sourceRevision, attestation.ciRunId).authoritySetDigest === attestation.authoritySetDigest;
     } catch { return false; }

@@ -17,6 +17,9 @@ import {
   publishActivatedConstitutionAction,
   openConstitutionRatificationAction,
   recordConstitutionStageEvidenceAction,
+  loadConstitutionStageCiEvidenceAction,
+  recordConstitutionStageCiEvidenceAction,
+  type StageCiEvidence,
   submitConstitutionRatificationAction
 } from "./actions";
 
@@ -117,6 +120,24 @@ export function ConstitutionAuthorityConsole({
       });
       if (result.ok) form.reset();
       return result;
+    });
+  }
+
+  const [stageProofs, setStageProofs] = useState<Record<string, StageCiEvidence>>({});
+  const [stageMessages, setStageMessages] = useState<Record<string, string>>({});
+  function loadStageEvidence(amendment: CanonicalConstitutionAmendmentRecord, kind: "impact" | "migration") {
+    const key = `${amendment.proposal.id}:${amendment.recordVersion}:${kind}`;
+    startTransition(async () => {
+      const result = await loadConstitutionStageCiEvidenceAction({
+        amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion, kind
+      });
+      setStageMessages(previous => ({ ...previous, [key]: result.message }));
+      setStageProofs(previous => {
+        const updated = { ...previous };
+        if (result.ok && result.evidence) updated[key] = result.evidence;
+        else delete updated[key];
+        return updated;
+      });
     });
   }
 
@@ -293,6 +314,8 @@ export function ConstitutionAuthorityConsole({
                   ? ("migration" as const)
                   : null;
 
+            const stageKey = `${amendment.proposal.id}:${amendment.recordVersion}:${evidenceKind}`;
+            const stageProof = stageProofs[stageKey];
             const publicationKey = `${amendment.proposal.id}:${amendment.recordVersion}`;
             const proof = proofs[publicationKey];
             const onTargetRuntime = CONSTITUTION_POLICY_VERSION === amendment.proposal.targetPolicyVersion;
@@ -336,65 +359,98 @@ export function ConstitutionAuthorityConsole({
                 </dl>
 
                 {evidenceKind ? (
-                  <form
-                    className="constitution-command-form constitution-inline-command"
-                    onSubmit={(event) =>
-                      recordEvidence(event, amendment, evidenceKind)
-                    }
-                  >
-                    <h4>
-                      Record{" "}
-                      {evidenceKind === "impact"
-                        ? "Impact Analysis"
-                        : "Migration Plan"}{" "}
-                      evidence
-                    </h4>
-                    <div className="constitution-form-grid">
-                      <label>
-                        Evidence source
-                        <input
-                          name="source"
-                          placeholder="github-actions:run / document / review"
-                          required
+                  <section className="constitution-inline-command" aria-label="Stage evidence">
+                    <h4>{evidenceKind === "impact" ? "Impact Analysis" : "Migration Plan"}</h4>
+                    <p>{evidenceKind === "impact"
+                      ? "Load verified CI for the current canonical candidate. Review the impact separately."
+                      : "Reuse CI from the recorded Impact evidence. Review the migration plan separately."}</p>
+                    <button className="secondary-button" type="button" disabled={pending}
+                      onClick={() => loadStageEvidence(amendment, evidenceKind)}>Load verified CI evidence</button>
+                    <p role="status">{stageMessages[stageKey]}</p>
+                    {stageProof ? (
+                      <form className="constitution-command-form" onSubmit={(event) => {
+                        event.preventDefault();
+                        const note = String(new FormData(event.currentTarget).get("note") ?? "");
+                        run(() => recordConstitutionStageCiEvidenceAction({
+                          amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion,
+                          kind: evidenceKind, reviewed: stageProof, note
+                        }));
+                      }}>
+                        <p><a href={`https://github.com/BlueDragon33/Software-Blueprint-Hub/actions/runs/${stageProof.runId}`}>Verified Full Gate {stageProof.runId}</a></p>
+                        <details>
+                          <summary>Exact revision and seals</summary>
+                          <p>Source <code>{stageProof.revision}</code></p>
+                          <p>Artifact <code>{stageProof.artifactDigest}</code></p>
+                          <p>Authority set <code>{stageProof.authoritySetDigest}</code></p>
+                          <p>Publication patch <code>{stageProof.patchDigest}</code></p>
+                        </details>
+                        <label>Human review note<textarea name="note" rows={2} required disabled={pending} /></label>
+                        <button className="secondary-button" type="submit" disabled={pending}>Record reviewed evidence</button>
+                      </form>
+                    ) : null}
+                    <details>
+                      <summary>Record independent or historical evidence manually</summary>
+                      <form
+                        className="constitution-command-form constitution-inline-command"
+                        onSubmit={(event) =>
+                          recordEvidence(event, amendment, evidenceKind)
+                        }
+                      >
+                        <h4>
+                          Record{" "}
+                          {evidenceKind === "impact"
+                            ? "Impact Analysis"
+                            : "Migration Plan"}{" "}
+                          evidence
+                        </h4>
+                        <div className="constitution-form-grid">
+                          <label>
+                            Evidence source
+                            <input
+                              name="source"
+                              placeholder="github-actions:run / document / review"
+                              required
+                              disabled={pending}
+                            />
+                          </label>
+                          <label>
+                            Exact revision
+                            <input
+                              name="revision"
+                              placeholder="commit SHA / source revision"
+                              required
+                              disabled={pending}
+                            />
+                          </label>
+                        </div>
+                        <label>
+                          Evidence digest
+                          <input
+                            name="digest"
+                            placeholder="sha256:..."
+                            required
+                            disabled={pending}
+                          />
+                        </label>
+                        <label>
+                          Evidence note
+                          <textarea
+                            name="note"
+                            rows={2}
+                            required
+                            disabled={pending}
+                          />
+                        </label>
+                        <button
+                          className="secondary-button"
+                          type="submit"
                           disabled={pending}
-                        />
-                      </label>
-                      <label>
-                        Exact revision
-                        <input
-                          name="revision"
-                          placeholder="commit SHA / source revision"
-                          required
-                          disabled={pending}
-                        />
-                      </label>
-                    </div>
-                    <label>
-                      Evidence digest
-                      <input
-                        name="digest"
-                        placeholder="sha256:..."
-                        required
-                        disabled={pending}
-                      />
-                    </label>
-                    <label>
-                      Evidence note
-                      <textarea
-                        name="note"
-                        rows={2}
-                        required
-                        disabled={pending}
-                      />
-                    </label>
-                    <button
-                      className="secondary-button"
-                      type="submit"
-                      disabled={pending}
-                    >
-                      Record evidence and advance
-                    </button>
-                  </form>
+                        >
+                          Record evidence and advance
+                        </button>
+                      </form>
+                    </details>
+                  </section>
                 ) : null}
 
                 {amendment.state === "migration-ready" ? (
