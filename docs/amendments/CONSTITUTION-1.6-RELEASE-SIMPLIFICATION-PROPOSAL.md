@@ -46,3 +46,36 @@ Production, and the runtime version banner alone never proves activation.
 Before adopting this proposal: complete independent review of the selected
 change, seal the actual 1.6 candidate, then ratify and publish via the existing
 controlled process. Do not cut a 1.6 version number merely to turn checks green.
+
+## Candidate for independent review
+
+The inactive operating-evidence patch adds three rules while preserving R1–R38:
+
+- **R39:** exact evidence reuse, durable resumption, separate diagnoses for
+  missing evidence, provider capability and human authority, and measurable
+  release friction.
+- **R40:** evidence-backed capability, targeted training and independent
+  reassessment. Product maturity at 80% is only grounds for considering a
+  release, never a substitute for any mandatory gate.
+- **R41:** authorized one-action execution, visible progress and blockers from
+  existing records, and real product-journey acceptance before claiming value.
+
+The [review seal](../../control/candidates/constitution-1.6-operating-evidence-review.json)
+binds the [eight-path patch](CONSTITUTION-1.6-OPERATING-EVIDENCE-PUBLICATION.candidate.patch)
+to the verified 1.5 authority set. These are review bytes, not a Release Gate
+artifact. The existing active manifests, publication profile, release workflows,
+Production route, and historical adoption records are unchanged. A future
+admission must bind an identified independent review and its exact source before
+the protected CI path can emit 1.6 publication evidence.
+
+For early acceptance, replay the patch:
+`pnpm exec vitest run tests/application/constitution-1.6-review.test.ts`.
+With the existing locked isolated D1 dependencies installed, exercise the
+amendment lifecycle:
+`pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts constitution-1.6-review-lifecycle`.
+This second check uses real isolated D1 and the existing application service,
+but substitutes the external GitHub verification and browser session. Its
+fixture receipt is never Production evidence or an Owner decision.
+
+R39–R41 do not claim the user-facing roadmap has shipped. F01–F12 and the RDM
+pilot still require their own integration and independent acceptance.
