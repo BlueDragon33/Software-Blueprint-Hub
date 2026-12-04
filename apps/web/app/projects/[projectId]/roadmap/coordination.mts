@@ -20,13 +20,13 @@ export function projectRoadmap<T extends RoadmapWork>(projectId: string, workPac
       return { id, title: match?.title ?? null, status: match?.status ?? null };
     });
     const historical = work.status === "completed" || work.status === "archived";
-    return {
-      work,
-      dependencies,
-      // Same immediate-dependency rule as the canonical readiness model.
-      // Keep the stored status intact: this is an observation, not a decision.
-      blocked: !historical && (work.status === "blocked" ||
-        dependencies.some((dependency) => dependency.status !== "completed")),
-    };
+    // Keep the stored status intact; this is an observation, not a decision.
+    const unfinishedDependency = dependencies.some((dependency) => dependency.status !== "completed");
+    const blockerReason = historical ? null : unfinishedDependency
+      ? "Còn bước phụ thuộc chưa hoàn thành hoặc chưa có hồ sơ."
+      : work.status === "blocked"
+        ? "Hồ sơ ghi đang bị chặn, chưa có lý do cụ thể trong danh sách phụ thuộc."
+        : null;
+    return { work, dependencies, blocked: blockerReason !== null, blockerReason };
   });
 }

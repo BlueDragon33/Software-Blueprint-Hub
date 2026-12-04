@@ -8,6 +8,7 @@ import {
   ProjectWorkspaceState
 } from "../_components/project-workspace";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
+import { classifyCanonicalReadFailure } from "../../../../src/server/runtime-state";
 
 import { EvidenceNeuralView, evidenceNodeAnchor } from "./evidence-neural-view";
 
@@ -38,7 +39,7 @@ export default async function EvidenceGraphPage({
     return <ProjectWorkspaceState state={workspace.state} />;
   }
 
-  const [workPackages, gateModels, releases] = await Promise.all([
+  const read = await Promise.all([
     workspace.runtime.workQuality.listWorkPackages(
       workspace.actor,
       workspace.projectId
@@ -51,15 +52,18 @@ export default async function EvidenceGraphPage({
       workspace.actor,
       workspace.projectId
     )
-  ]);
-
-  const graph = buildQualityEvidenceGraph({
-    projectId: workspace.projectId,
-    workPackages,
-    qualityGates: gateModels.map((item) => item.gate),
-    evidence: gateModels.flatMap((item) => item.evidence),
-    releases
-  });
+  ]).then(([workPackages, gateModels, releases]) => ({
+    state: "ready" as const,
+    graph: buildQualityEvidenceGraph({
+      projectId: workspace.projectId,
+      workPackages,
+      qualityGates: gateModels.map((item) => item.gate),
+      evidence: gateModels.flatMap((item) => item.evidence),
+      releases
+    })
+  })).catch(error => ({ state: classifyCanonicalReadFailure(error) }));
+  if (read.state !== "ready") return <ProjectWorkspaceState state={read.state} />;
+  const { graph } = read;
 
   return (
     <ProjectWorkspaceFrame

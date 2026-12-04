@@ -115,7 +115,7 @@ export default async function ProjectRoadmapPage({
 
         {workPackages.length ? (
           <div className="workspace-card-list">
-            {rows.map(({ work: workPackage, blocked: hasBlocker, dependencies }) => (
+            {rows.map(({ work: workPackage, blockerReason, dependencies }) => (
               <article className="workspace-work-card" key={workPackage.id} id={workAnchor(workPackage.id)}>
                 <div className="workspace-work-card-heading">
                   <div>
@@ -130,13 +130,8 @@ export default async function ProjectRoadmapPage({
                 </div>
 
                 <p>{workPackage.purpose}</p>
-                {hasBlocker && (
-                  <p>
-                    <strong>Điểm nghẽn: </strong>
-                    {dependencies.some(({ status }) => status !== "completed")
-                      ? "Còn bước phụ thuộc chưa hoàn thành hoặc chưa có hồ sơ."
-                      : "Hồ sơ ghi đang bị chặn, chưa có lý do cụ thể trong danh sách phụ thuộc."}
-                  </p>
+                {blockerReason && (
+                  <p><strong>Điểm nghẽn: </strong>{blockerReason}</p>
                 )}
 
                 <div className="workspace-work-meta">

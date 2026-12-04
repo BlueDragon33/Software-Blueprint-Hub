@@ -412,8 +412,12 @@ test("canonical project workspace has stable truthful views", async ({
   await expect(queue).toBeVisible();
   const workLink = queue.getByRole("link", {name: "Ship readiness dashboard", exact: true});
   await expect(workLink).toHaveAttribute("href", "/projects/project%3Ap6-registry-beta/roadmap#work-work-package%3Ap6-beta-dashboard");
-  const workRow = queue.locator("li").filter({has: workLink});
+  const workRow = queue.locator("li").filter({has: page.getByRole("link", {name: "Ship readiness dashboard", exact: true})});
+  await expect(workRow).toHaveCount(1);
   await expect(workRow.getByText("blocked", {exact: true})).toBeVisible();
+  await expect(workRow.getByText("Còn bước phụ thuộc chưa hoàn thành hoặc chưa có hồ sơ.", {exact:true})).toBeVisible();
+  await expect(workRow.getByText("Chưa xác minh người phụ trách.", {exact:true})).toBeVisible();
+  await expect(workRow.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
   await expect(workRow.getByText(/work-package:p6-beta-dashboard · record version [1-9][0-9]*/)).toBeVisible();
   await expect(queue.getByText(/Người nhận, ACK và quyền thực thi không được xác minh/)).toBeVisible();
   await workLink.click();

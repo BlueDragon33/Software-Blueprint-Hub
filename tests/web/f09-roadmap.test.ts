@@ -30,3 +30,10 @@ test('stable DOM IDs distinguish separate records and the fragment round trips',
  assert.notEqual(workAnchor('wp:example'),workAnchor('wp-example'));
  assert.equal(decodeURIComponent('#'+encodeURIComponent(workAnchor('wp:a/b'))),'#work-wp:a/b');
 });
+
+test('shares the exact observed blocker reason across read-only surfaces',()=>{
+ const rows=projectRoadmap('project:p', [make('done','completed'),make('testing','testing'),make('halt','blocked'),make('halt-complete','blocked',['done']),make('wait','planned',['testing']),make('missing','ready',['missing-ref']),make('ready','ready',['done']),make('past','completed',['missing-ref'])]);
+ assert.deepEqual(rows.map(x=>x.blockerReason),[null,null,"Hồ sơ ghi đang bị chặn, chưa có lý do cụ thể trong danh sách phụ thuộc.","Hồ sơ ghi đang bị chặn, chưa có lý do cụ thể trong danh sách phụ thuộc.","Còn bước phụ thuộc chưa hoàn thành hoặc chưa có hồ sơ.","Còn bước phụ thuộc chưa hoàn thành hoặc chưa có hồ sơ.",null,null]);
+ assert.deepEqual(rows.map(x=>x.blocked),[false,false,true,true,true,true,false,false]);
+ assert.equal(rows[5]!.work.status,'ready');
+});

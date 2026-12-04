@@ -59,10 +59,11 @@ export default async function PromptPage({
     workspace.runtime.workQuality.listWorkPackages(workspace.actor, workspace.projectId)
   ]).then(([historyPage, currentSourceRevision, workPackages]) => ({
     state: "ready" as const, historyPage, currentSourceRevision,
-    rows: projectRoadmap(workspace.projectId, workPackages)
+    rows: projectRoadmap(workspace.projectId, workPackages),
+    observedAt: new Date().toISOString()
   })).catch(error => ({ state: classifyCanonicalReadFailure(error) }));
   if (read.state !== "ready") return <ProjectWorkspaceState state={read.state} />;
-  const { historyPage, currentSourceRevision, rows } = read;
+  const { historyPage, currentSourceRevision, rows, observedAt } = read;
   const historical = (status: string) => status === "completed" || status === "archived";
   const nextActionRows = [...rows].sort((a, b) =>
     Number(historical(a.work.status)) - Number(historical(b.work.status)) ||
@@ -151,18 +152,21 @@ export default async function PromptPage({
           <p role="status">Chưa có WorkPackage được ghi nhận trong dự án này.</p>
         ) : (
           <ul className="prompt-history-list">
-            {nextActionRows.map(({work, blocked, dependencies}) => (
-              <li key={work.id} className="prompt-history-row">
+            {nextActionRows.map(({work, blockerReason, dependencies}) => (
+              <li key={work.id} className="prompt-history-row" style={{gridTemplateColumns: "minmax(0, 1fr)", overflowWrap: "anywhere"}}>
                 <div>
                   <Link className="text-link" href={roadmapPath + "#" + encodeURIComponent(workAnchor(work.id))}>
                     {work.title}
                   </Link>
-                  <small>{work.id} · record version {work.meta.recordVersion} · {work.meta.updatedAt}</small>
+                  <small>{work.id} · record version {work.meta.recordVersion} · cập nhật hồ sơ: {work.meta.updatedAt}</small>
+                  <small>Đọc hồ sơ: <time dateTime={observedAt}>{observedAt}</time></small>
                   <span>{work.status}</span>
-                  {blocked && <p>Có điểm nghẽn theo hồ sơ phụ thuộc.</p>}
+                  <p>Chưa xác minh người phụ trách.</p>
+                  {blockerReason && <p>{blockerReason}</p>}
                   <details>
                     <summary>Xem yêu cầu và phụ thuộc</summary>
                     <p style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>{work.purpose}</p>
+                    <p>Tham chiếu Gate: {work.qualityGateIds.length ? work.qualityGateIds.join(", ") : "Không có"}. Bằng chứng Gate chưa được đọc tại hàng này; xem Roadmap và Quality.</p>
                     <p>Dependencies: {dependencies.length ? dependencies.map(d =>
                       d.id + " (" + (d.status ?? "chưa tìm thấy hồ sơ") + ")").join(", ") : "Không có"}</p>
                   </details>
