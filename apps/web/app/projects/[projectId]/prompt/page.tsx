@@ -6,6 +6,8 @@ import {
 } from "../_components/project-workspace";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
 import { PromptTools } from "./prompt-tools";
+import { projectRoadmap, workAnchor } from "../roadmap/coordination.mjs";
+import { classifyCanonicalReadFailure } from "../../../../src/server/runtime-state";
 import {
   isRegisteredGovernedProject,
   readConstitutionalWorkflowCatalog,
@@ -43,7 +45,7 @@ export default async function PromptPage({
     return <ProjectWorkspaceState state={workspace.state} />;
   }
 
-  const [historyPage, currentSourceRevision] = await Promise.all([
+  const read = await Promise.all([
     workspace.runtime.prompts.historyPage(
       workspace.actor,
       workspace.projectId,
@@ -53,8 +55,22 @@ export default async function PromptPage({
       workspace.actor,
       workspace.projectId,
       workspace.project
-    )
-  ]);
+    ),
+    workspace.runtime.workQuality.listWorkPackages(workspace.actor, workspace.projectId)
+  ]).then(([historyPage, currentSourceRevision, workPackages]) => ({
+    state: "ready" as const, historyPage, currentSourceRevision,
+    rows: projectRoadmap(workspace.projectId, workPackages)
+  })).catch(error => ({ state: classifyCanonicalReadFailure(error) }));
+  if (read.state !== "ready") return <ProjectWorkspaceState state={read.state} />;
+  const { historyPage, currentSourceRevision, rows } = read;
+  const historical = (status: string) => status === "completed" || status === "archived";
+  const nextActionRows = [...rows].sort((a, b) =>
+    Number(historical(a.work.status)) - Number(historical(b.work.status)) ||
+    Number(b.blocked) - Number(a.blocked) ||
+    b.work.meta.updatedAt.localeCompare(a.work.meta.updatedAt) ||
+    a.work.id.localeCompare(b.work.id)
+  ).slice(0, 20);
+  const roadmapPath = "/projects/" + encodeURIComponent(workspace.projectId) + "/roadmap";
 
   const hubCatalog = workspace.projectId === "project:blueprint-os" &&
     await workspace.runtime.authority.canExerciseConstitutionalAuthority(workspace.actor);
@@ -119,6 +135,45 @@ export default async function PromptPage({
           </div>
         </section>
       ) : null}
+
+      <section className="workspace-section" aria-label="Next Action canonical work queue">
+        <div className="workspace-section-heading">
+          <div>
+            <p className="section-kicker">Next Action · Canonical Work</p>
+            <h3>Công việc hiện hữu và phụ thuộc</h3>
+            <p>Chỉ đọc WorkPackage của dự án này, không tạo hàng chờ riêng.
+              Trạng thái lưu không phải biên nhận giao việc, Agent đang chạy hay Gate PASS.</p>
+            <p>Hiển thị {nextActionRows.length}/{rows.length} hồ sơ; việc chưa kết thúc và có điểm nghẽn được xem trước.</p>
+          </div>
+          <Link href={roadmapPath}>Toàn bộ Work Packages</Link>
+        </div>
+        {nextActionRows.length === 0 ? (
+          <p role="status">Chưa có WorkPackage được ghi nhận trong dự án này.</p>
+        ) : (
+          <ul className="prompt-history-list">
+            {nextActionRows.map(({work, blocked, dependencies}) => (
+              <li key={work.id} className="prompt-history-row">
+                <div>
+                  <Link className="text-link" href={roadmapPath + "#" + encodeURIComponent(workAnchor(work.id))}>
+                    {work.title}
+                  </Link>
+                  <small>{work.id} · record version {work.meta.recordVersion} · {work.meta.updatedAt}</small>
+                  <span>{work.status}</span>
+                  {blocked && <p>Có điểm nghẽn theo hồ sơ phụ thuộc.</p>}
+                  <details>
+                    <summary>Xem yêu cầu và phụ thuộc</summary>
+                    <p style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>{work.purpose}</p>
+                    <p>Dependencies: {dependencies.length ? dependencies.map(d =>
+                      d.id + " (" + (d.status ?? "chưa tìm thấy hồ sơ") + ")").join(", ") : "Không có"}</p>
+                  </details>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p>Người nhận, ACK và quyền thực thi không được xác minh bởi màn hình đọc này.
+          Không suy ra các dữ liệu đó từ trạng thái WorkPackage hoặc bình luận GitHub.</p>
+      </section>
 
       <section className="prompt-workspace-summary">
         <div className="prompt-workspace-revision">

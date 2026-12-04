@@ -386,6 +386,17 @@ test("canonical project workspace has stable truthful views", async ({
   await expect(
     page.getByRole("heading", { name: "Prompt Projection snapshots" })
   ).toBeVisible();
+  const queue = page.getByRole("region", {name: "Next Action canonical work queue"});
+  await expect(queue).toBeVisible();
+  const workLink = queue.getByRole("link", {name: "Ship readiness dashboard", exact: true});
+  await expect(workLink).toHaveAttribute("href", "/projects/project%3Ap6-registry-beta/roadmap#work-work-package%3Ap6-beta-dashboard");
+  const workRow = queue.locator("li").filter({has: workLink});
+  await expect(workRow.getByText("blocked", {exact: true})).toBeVisible();
+  await expect(workRow.getByText(/work-package:p6-beta-dashboard · record version [1-9][0-9]*/)).toBeVisible();
+  await expect(queue.getByText(/Người nhận, ACK và quyền thực thi không được xác minh/)).toBeVisible();
+  await workLink.click();
+  await expect(page.locator('[id="work-work-package:p6-beta-dashboard"]')).toBeVisible();
+  await openWorkspaceView(page, "Prompt");
 
   if (testInfo.project.name === "desktop-chromium") {
     await expect(page.getByText("Stale", { exact: true }).first()).toBeVisible();
