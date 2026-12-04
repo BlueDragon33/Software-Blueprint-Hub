@@ -32,15 +32,16 @@ export function createD1BlueprintServerRuntime(db:D1CanonicalBinding,publication
   const constitutionAuthorityRepository =
     createD1ConstitutionAuthorityRepository(db);
   const runtimeRevision = publicationRuntimeRevision(trustedBuildRevision ?? process.env.BLUEPRINT_LOCAL_RUNTIME_REVISION, undefined);
+  const constitutionPublication = new GitHubConstitutionPublicationVerifier({
+    runtimePolicyVersion: CONSTITUTION_POLICY_VERSION,
+    ...(publicationTokenProvider ? { tokenProvider: publicationTokenProvider } : {}),
+    ...(runtimeRevision ? { runtimeRevision } : {}),
+    ...(process.env.CONSTITUTION_GITHUB_READ_TOKEN ? { token: process.env.CONSTITUTION_GITHUB_READ_TOKEN } : {})
+  });
   const constitutionAuthority = new ConstitutionAuthorityApplicationService(
     constitutionAuthorityRepository,
     authority,
-    new GitHubConstitutionPublicationVerifier({
-      runtimePolicyVersion: CONSTITUTION_POLICY_VERSION,
-      ...(publicationTokenProvider ? { tokenProvider: publicationTokenProvider } : {}),
-      ...(runtimeRevision ? { runtimeRevision } : {}),
-      ...(process.env.CONSTITUTION_GITHUB_READ_TOKEN ? { token: process.env.CONSTITUTION_GITHUB_READ_TOKEN } : {})
-    })
+    constitutionPublication
   );
   const profileRepository = new D1ProjectProfileRepository(domain);
   const workRepository = new D1WorkQualityRepository(domain);
@@ -109,6 +110,7 @@ export function createD1BlueprintServerRuntime(db:D1CanonicalBinding,publication
     workflowInspectionQaJournal: new D1WorkflowInspectionQaJournal(logs),
     authority,
     constitutionAuthority,
+    constitutionPublication,
     profiles,
     registry,
     readiness,

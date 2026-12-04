@@ -176,27 +176,54 @@ export async function submitConstitutionRatificationAction(
 export interface ConstitutionPublicationCommand {
   readonly amendmentId: string;
   readonly expectedRecordVersion: number;
-  readonly ciRunId: string;
-  readonly note: string;
 }
 
-export async function prepareConstitutionPublicationAction(input: ConstitutionPublicationCommand): Promise<ConstitutionCommandResult & { readonly seal?: string }> {
+async function resolveReviewedPublication(input: ConstitutionPublicationCommand) {
+  const actor = await resolveWebActor();
+  const runtime = getBlueprintServerRuntime();
+  const workspace = await runtime.constitutionAuthority.read(actor, input.amendmentId);
+  if (!workspace || workspace.amendment.recordVersion !== input.expectedRecordVersion) {
+    throw new TypeError("This amendment changed. Reload the existing record before continuing.");
+  }
+  if (workspace.amendment.state !== "ratified") {
+    throw new TypeError("An authenticated Owner must ratify this amendment before publication.");
+  }
+  const impact = workspace.evidence.find(item => item.kind === "impact" &&
+    workspace.amendment.impactEvidenceIds.includes(item.id));
+  const seal = workspace.evidence.find(item => item.kind === "migration" &&
+    workspace.amendment.migrationEvidenceIds.includes(item.id));
+  if (!seal || impact?.revision !== seal.revision || !/^sha256:[a-f0-9]{64}$/.test(seal.digest)) {
+    throw new TypeError("The amendment needs reviewed impact and migration evidence at the same exact revision.");
+  }
+  const ciRunId = await runtime.constitutionPublication.findFullGateRun(seal.revision);
+  const candidate = await runtime.constitutionAuthority.preparePublication(actor, {
+    amendmentId: input.amendmentId,
+    expectedRecordVersion: input.expectedRecordVersion,
+    ciRunId
+  });
+  return { actor, runtime, candidate };
+}
+
+export async function prepareConstitutionPublicationAction(input: ConstitutionPublicationCommand): Promise<
+  ConstitutionCommandResult & { readonly proof?: { readonly runId: string; readonly sourceRevision: string; readonly seal: string } }
+> {
   try {
-    const actor = await resolveWebActor();
-    const candidate = await getBlueprintServerRuntime().constitutionAuthority.preparePublication(actor, input);
-    return { ok: true, message: "Ratified candidate and exact GitHub Full Gate verified. Apply the approved patch through the existing release process, then verify canonical/runtime activation.",
-      seal: `${candidate.attestation.sourceRevision} · ${candidate.attestation.authoritySetDigest} · patch ${candidate.publicationPatchDigest}` };
+    const { candidate } = await resolveReviewedPublication(input);
+    return {
+      ok: true, message: "Exact Full Gate and ratified candidate verified.",
+      proof: { runId: candidate.attestation.ciRunId, sourceRevision: candidate.attestation.sourceRevision,
+        seal: `${candidate.attestation.authoritySetDigest} · patch ${candidate.publicationPatchDigest}` }
+    };
   } catch (error) { return failure(error); }
 }
 
 export async function publishActivatedConstitutionAction(input: ConstitutionPublicationCommand): Promise<ConstitutionCommandResult> {
   try {
-    const actor = await resolveWebActor();
-    const runtime = getBlueprintServerRuntime();
-    const candidate = await runtime.constitutionAuthority.preparePublication(actor, input);
+    const { actor, runtime, candidate } = await resolveReviewedPublication(input);
     await runtime.constitutionAuthority.publishFromTrustedAttestation(actor, {
       amendmentId: input.amendmentId, expectedRecordVersion: input.expectedRecordVersion,
-      attestation: candidate.attestation, note: input.note
+      attestation: candidate.attestation,
+      note: `Owner requested activation readback for ${candidate.attestation.policyVersion}; verified Full Gate ${candidate.attestation.ciRunId}. No Production authority granted.`
     }, new Date().toISOString());
     revalidatePath("/constitution");
     return { ok: true, message: "Canonical repository and this runtime match the ratified authority set; append-only publication recorded. Production authority remains separate." };

@@ -6,6 +6,7 @@ import type {
   ConstitutionEvidenceKind,
   ConstitutionRatificationDecisionKind
 } from "@blueprint-os/application";
+import { CONSTITUTION_POLICY_VERSION } from "@blueprint-os/application";
 import { StatusChip } from "@blueprint-os/ui";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
@@ -145,14 +146,31 @@ export function ConstitutionAuthorityConsole({
     );
   }
 
-  function publication(form: HTMLFormElement, amendment: CanonicalConstitutionAmendmentRecord, activate: boolean) {
-    const data = new FormData(form);
-    const input = { amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion,
-      ciRunId: String(data.get("ciRunId") ?? ""), note: String(data.get("note") ?? "") };
-    run(async () => {
-      if (activate) return publishActivatedConstitutionAction(input);
-      const result = await prepareConstitutionPublicationAction(input);
-      return { ...result, message: result.seal ? `${result.message} ${result.seal}` : result.message };
+  const [proofs, setProofs] = useState<Record<string, {
+    readonly runId: string; readonly sourceRevision: string; readonly seal: string;
+  }>>({});
+  const [publicationMessages, setPublicationMessages] = useState<Record<string, string>>({});
+  function publication(amendment: CanonicalConstitutionAmendmentRecord, activate: boolean) {
+    const key = `${amendment.proposal.id}:${amendment.recordVersion}`;
+    const input = { amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion };
+    startTransition(async () => {
+      if (activate) {
+        const result = await publishActivatedConstitutionAction(input);
+        setPublicationMessages(previous => ({ ...previous, [key]: result.message }));
+        if (result.ok) {
+          setFeedback(result.message);
+          router.refresh();
+        }
+      } else {
+        const result = await prepareConstitutionPublicationAction(input);
+        setPublicationMessages(previous => ({ ...previous, [key]: result.message }));
+        setProofs(previous => {
+          const updated = { ...previous };
+          if (result.ok && result.proof) updated[key] = result.proof;
+          else delete updated[key];
+          return updated;
+        });
+      }
     });
   }
 
@@ -275,6 +293,9 @@ export function ConstitutionAuthorityConsole({
                   ? ("migration" as const)
                   : null;
 
+            const publicationKey = `${amendment.proposal.id}:${amendment.recordVersion}`;
+            const proof = proofs[publicationKey];
+            const onTargetRuntime = CONSTITUTION_POLICY_VERSION === amendment.proposal.targetPolicyVersion;
             return (
               <article
                 className="constitution-amendment-card"
@@ -448,16 +469,29 @@ export function ConstitutionAuthorityConsole({
                 ) : null}
 
                 {amendment.state === "ratified" ? (
-                  <form className="constitution-command-form constitution-ratification-form" onSubmit={(event) => event.preventDefault()}>
-                    <h4>Publish the ratified Constitution</h4>
-                    <p>Verify the approved candidate and Full Gate before applying its sealed patch. Publication is recorded only when the canonical repository and this deployed runtime match all approved bytes. Production authority remains separate.</p>
-                    <label>Full Release Gate run ID<input name="ciRunId" inputMode="numeric" required disabled={pending} /></label>
-                    <label>Publication evidence note<textarea name="note" required rows={2} disabled={pending} /></label>
+                  <section className="constitution-command-form constitution-ratification-form" aria-label="Constitution activation">
+                    <h4>Activate the ratified Constitution</h4>
+                    <ol>
+                      <li>Owner ratification: recorded.</li>
+                      <li>Full Gate: {proof ? "verified against the reviewed revision." : "check the exact GitHub evidence below."}</li>
+                      <li>{onTargetRuntime
+                        ? "Target version detected here. Recording activation still verifies the exact deployed revision and canonical bytes."
+                        : "Target version is not running here. Use the existing release process with separate Production approval."}</li>
+                    </ol>
+                    <p role="status">{publicationMessages[publicationKey]}</p>
+                    {proof ? (
+                      <details>
+                        <summary>Verified CI evidence</summary>
+                        <p><a href={`https://github.com/BlueDragon33/Software-Blueprint-Hub/actions/runs/${proof.runId}`}>Full Gate {proof.runId}</a></p>
+                        <p><code>{proof.sourceRevision}</code></p>
+                        <p><code>{proof.seal}</code></p>
+                      </details>
+                    ) : null}
                     <div className="constitution-decision-actions">
-                      <button className="secondary-button" type="button" disabled={pending} onClick={(event) => { if (event.currentTarget.form) publication(event.currentTarget.form, amendment, false); }}>Verify publication candidate</button>
-                      <button className="primary-button" type="button" disabled={pending} onClick={(event) => { if (event.currentTarget.form) publication(event.currentTarget.form, amendment, true); }}>Record verified activation</button>
+                      <button className="secondary-button" type="button" disabled={pending} onClick={() => publication(amendment, false)}>Verify publication candidate</button>
+                      <button className="primary-button" type="button" disabled={pending || !proof || !onTargetRuntime} onClick={() => publication(amendment, true)}>Record verified activation</button>
                     </div>
-                  </form>
+                  </section>
                 ) : null}
 
                 {amendment.state === "published" ? (
