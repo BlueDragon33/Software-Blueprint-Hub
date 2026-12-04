@@ -7,6 +7,7 @@ import {
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
 import { PromptTools } from "./prompt-tools";
 import { projectRoadmap, workAnchor } from "../roadmap/coordination.mjs";
+import { qualityGateHref } from "../quality/gate-navigation.mjs";
 import { classifyCanonicalReadFailure } from "../../../../src/server/runtime-state";
 import {
   isRegisteredGovernedProject,
@@ -56,14 +57,17 @@ export default async function PromptPage({
       workspace.projectId,
       workspace.project
     ),
-    workspace.runtime.workQuality.listWorkPackages(workspace.actor, workspace.projectId)
-  ]).then(([historyPage, currentSourceRevision, workPackages]) => ({
+    workspace.runtime.workQuality.listWorkPackages(workspace.actor, workspace.projectId),
+    workspace.runtime.workQuality.listQualityGates(workspace.actor, workspace.projectId)
+  ]).then(([historyPage, currentSourceRevision, workPackages, gateModels]) => ({
     state: "ready" as const, historyPage, currentSourceRevision,
     rows: projectRoadmap(workspace.projectId, workPackages),
+    gateModels,
     observedAt: new Date().toISOString()
   })).catch(error => ({ state: classifyCanonicalReadFailure(error) }));
   if (read.state !== "ready") return <ProjectWorkspaceState state={read.state} />;
-  const { historyPage, currentSourceRevision, rows, observedAt } = read;
+  const { historyPage, currentSourceRevision, rows, observedAt, gateModels } = read;
+  const graphPath = "/projects/" + encodeURIComponent(workspace.projectId) + "/evidence-graph";
   const historical = (status: string) => status === "completed" || status === "archived";
   const nextActionRows = [...rows].sort((a, b) =>
     Number(historical(a.work.status)) - Number(historical(b.work.status)) ||
@@ -166,7 +170,15 @@ export default async function PromptPage({
                   <details>
                     <summary>Xem yêu cầu và phụ thuộc</summary>
                     <p style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>{work.purpose}</p>
-                    <p>Tham chiếu Gate: {work.qualityGateIds.length ? work.qualityGateIds.join(", ") : "Không có"}. Bằng chứng Gate chưa được đọc tại hàng này; xem Roadmap và Quality.</p>
+                    <div>Gate và bằng chứng liên kết: {work.qualityGateIds.length ? <ul>{work.qualityGateIds.map(gateId => {
+                      const bundles = gateModels.filter(b=>b.gate.id===gateId && b.gate.projectId===workspace.projectId);
+                      const bundle = bundles.length===1 ? bundles[0] : undefined;
+                      return <li key={gateId}>{bundle ? <><Link href={qualityGateHref(workspace.projectId, gateId)}>{gateId}</Link>
+                        <ul>{bundle.gate.evidenceIds.length ? bundle.gate.evidenceIds.map(id => {
+                          const matches = bundle.evidence.filter(e=>e.id===id && e.gateId===gateId);
+                          return <li key={id}>{matches.length===1 ? <Link href={graphPath + "#" + encodeURIComponent("evidence-node-"+id)}>{id}</Link> : id + " · chưa xác minh được bằng chứng"}</li>;
+                        }) : <li>Chưa có liên kết bằng chứng.</li>}</ul></> : gateId + " · chưa xác minh được Gate"}</li>;
+                    })}</ul> : "Không có"}</div>
                     <p>Dependencies: {dependencies.length ? dependencies.map(d =>
                       d.id + " (" + (d.status ?? "chưa tìm thấy hồ sơ") + ")").join(", ") : "Không có"}</p>
                   </details>

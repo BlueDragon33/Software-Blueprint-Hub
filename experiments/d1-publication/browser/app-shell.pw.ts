@@ -418,6 +418,8 @@ test("canonical project workspace has stable truthful views", async ({
   await expect(workRow.getByText("Còn bước phụ thuộc chưa hoàn thành hoặc chưa có hồ sơ.", {exact:true})).toBeVisible();
   await expect(workRow.getByText("Chưa xác minh người phụ trách.", {exact:true})).toBeVisible();
   await expect(workRow.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
+  await workRow.getByText("Xem yêu cầu và phụ thuộc",{exact:true}).click();
+  await expect(workRow.getByRole("link",{name:"gate:quality:evidence",exact:true})).toHaveAttribute("href","/projects/project%3Ap6-registry-beta/quality?gate=gate%3Aquality%3Aevidence");
   await expect(workRow.getByText(/work-package:p6-beta-dashboard · record version [1-9][0-9]*/)).toBeVisible();
   await expect(queue.getByText(/Người nhận, ACK và quyền thực thi không được xác minh/)).toBeVisible();
   await workLink.click();

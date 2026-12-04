@@ -7,6 +7,7 @@ import {
 import { qualityGateHref } from "../quality/gate-navigation.mjs";
 import { projectRoadmap, workAnchor } from "./coordination.mjs";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
+import { classifyCanonicalReadFailure } from "../../../../src/server/runtime-state";
 
 export const dynamic = "force-dynamic";
 
@@ -45,12 +46,13 @@ export default async function ProjectRoadmapPage({
     return <ProjectWorkspaceState state={workspace.state} />;
   }
 
-  const workPackages = await workspace.runtime.workQuality.listWorkPackages(
+  const read = await workspace.runtime.workQuality.listWorkPackages(
     workspace.actor,
     workspace.projectId
-  );
-
-  const rows = projectRoadmap(workspace.projectId, workPackages);
+  ).then(workPackages=>({state:"ready" as const, workPackages, rows:projectRoadmap(workspace.projectId,workPackages)}))
+    .catch(error=>({state:classifyCanonicalReadFailure(error)}));
+  if(read.state!=="ready") return <ProjectWorkspaceState state={read.state}/>;
+  const {workPackages,rows}=read;
   const completed = rows.filter(({ work }) => work.status === "completed").length;
   const blocked = rows.filter((row) => row.blocked);
 
