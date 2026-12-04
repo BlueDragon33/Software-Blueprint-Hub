@@ -369,11 +369,9 @@ test("canonical project workspace has stable truthful views", async ({
   await expect(
     page.getByRole("heading", { name: "Tiến độ công việc và điểm nghẽn" })
   ).toBeVisible();
-  await expect(
-    page.getByText("Ship readiness dashboard", { exact: true })
-  ).toBeVisible();
-
-  await expect(page.locator('[id="work-work-package:p6-beta-dashboard"]')).toContainText("Điểm nghẽn");
+  const dashboardWork = page.locator('[id="work-work-package:p6-beta-dashboard"]');
+  await expect(dashboardWork.getByRole("heading", { name: "Ship readiness dashboard", exact: true })).toBeVisible();
+  await expect(dashboardWork).toContainText("Điểm nghẽn");
   await page.locator('[id="work-work-package:p6-beta-dashboard"]').getByRole("link", {name:"gate:quality:evidence",exact:true}).click();
   await expect(page.getByRole("link", {name:"Xem tất cả cổng nghiệm thu"})).toBeVisible();
   await expect(
@@ -397,7 +395,7 @@ test("canonical project workspace has stable truthful views", async ({
   await expect(workNode).toBeVisible();
   await workNode.click();
   await expect(page.locator('[id="evidence-node-work-package:p6-beta-dashboard"]')).toBeVisible();
-  await expect(page).toHaveURL(/#evidence-node-work-package%3Ap6-beta-dashboard$/);
+  await expect.poll(() => decodeURIComponent(new URL(page.url()).hash)).toBe("#evidence-node-work-package:p6-beta-dashboard");
   await openWorkspaceView(page, "Prompt");
   await expect(
     page.getByRole("heading", { name: "Derived execution projection" })

@@ -60,6 +60,8 @@ on:
       - ".github/workflows/prompt-workflow-ci.yml"
       - "experiments/d1-publication/build-worker-local.sh"
       - "experiments/d1-publication/smoke-worker-local.sh"
+      - "experiments/d1-publication/browser/app-shell.pw.ts"
+      - "tests/e2e/app-shell.pw.ts"
 
 permissions:
   contents: read
