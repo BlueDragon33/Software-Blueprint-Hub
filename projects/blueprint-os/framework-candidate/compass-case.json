@@ -1,0 +1,30 @@
+{
+  "scope": {
+    "projectId": "advisory:am-pr418",
+    "repository": "BlueDragon33/Application-Management",
+    "pr": 418,
+    "findingId": "BP09B-AM-COMPASS-SEARCH-001",
+    "scopeRef": "https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7356399607",
+    "ownerRef": "BP-11",
+    "head": "4c3c8b5151af56da9f11a78ee10fbd251d760ac8",
+    "checks": [{"id":"unicode-source-logic","level":"source"},{"id":"unicode-native-logic","level":"native"},{"id":"react-browser-interaction","level":"browser"}]
+  },
+  "finding": {
+    "projectId": "advisory:am-pr418", "repository": "BlueDragon33/Application-Management", "pr": 418,
+    "findingId": "BP09B-AM-COMPASS-SEARCH-001", "scopeRef": "https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7356399607",
+    "revision": "47cfad431677d23a1ab8d881949328a6d696c695", "reviewerRef": "BP-09B", "evidenceRef": "https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7356399607"
+  },
+  "repair": {
+    "projectId": "advisory:am-pr418", "repository": "BlueDragon33/Application-Management", "pr": 418,
+    "findingId": "BP09B-AM-COMPASS-SEARCH-001", "scopeRef": "https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7356399607",
+    "base": "47cfad431677d23a1ab8d881949328a6d696c695", "head": "4c3c8b5151af56da9f11a78ee10fbd251d760ac8", "ownerRef": "BP-11",
+    "findingRef": "https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7356399607", "evidenceRef": "https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7359128112"
+  },
+  "review": {
+    "projectId": "advisory:am-pr418", "repository": "BlueDragon33/Application-Management", "pr": 418,
+    "findingId": "BP09B-AM-COMPASS-SEARCH-001", "scopeRef": "https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7356399607",
+    "revision": "4c3c8b5151af56da9f11a78ee10fbd251d760ac8", "reviewerRef": "BP-09B",
+    "repairRef": "https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7359128112", "evidenceRef": "https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7359577494",
+    "checks": [{"id":"unicode-source-logic","level":"source","state":"REPORTED_MET","evidenceRef":"https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7359577494"},{"id":"unicode-native-logic","level":"native","state":"REPORTED_MET","evidenceRef":"https://github.com/BlueDragon33/Application-Management/pull/418#issuecomment-7359577494"},{"id":"react-browser-interaction","level":"browser","state":"UNVERIFIED","evidenceRef":null}]
+  }
+}

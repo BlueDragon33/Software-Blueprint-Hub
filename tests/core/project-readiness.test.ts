@@ -157,3 +157,39 @@ describe("Project readiness aggregation", () => {
     expect(snapshot.nextAction.kind).toBe("verify-release");
   });
 });
+
+describe("Exact next-action record and explicit blocker", () => {
+  const snapshot = (packages: WorkPackage[], gates: QualityGate[] = [gate("gate:quality:evidence", "pass", [evidence.id])]) =>
+    summarizeProjectReadiness({projectId, requiredGateIds: ["gate:quality:evidence"], workPackages: packages, qualityGates: gates, evidenceByGate: new Map([[evidence.gateId, [evidence]]])});
+
+  it("preserves explicitly blocked work without a dependency blocker", () => {
+    const blocked = work("work-package:manual-block", "blocked");
+    const result = snapshot([blocked]);
+    expect(result.state).toBe("blocked");
+    expect(result.workSummary.blocked).toBe(1);
+    expect(result.nextAction.kind).toBe("unblock-work");
+    expect(result.nextAction.targetId).toBe(blocked.id);
+    expect(result.blockedWork[0]?.blockers).toHaveLength(0);
+    expect(result.nextAction.reason).toContain("explicitly blocked");
+  });
+
+  it("does not erase an explicit blocker when dependencies complete", () => {
+    const done = work("work-package:done", "completed");
+    const blocked = work("work-package:blocked", "blocked", [done.id]);
+    expect(snapshot([done, blocked]).nextAction.targetId).toBe(blocked.id);
+  });
+
+  it("keeps missing required gate priority and its exact identity", () => {
+    const result = snapshot([work("work-package:blocked", "blocked")], []);
+    expect(result.nextAction.kind).toBe("define-gate");
+    expect(result.nextAction.targetId).toBe("gate:quality:evidence");
+  });
+
+  it("binds failed, candidate and not-ready gates to their actual IDs", () => {
+    for (const [status, kind] of [["fail", "resolve-failed-gate"], ["candidate", "review-candidate"], ["not-ready", "prepare-gate"]] as const) {
+      const result = snapshot([], [gate("gate:quality:evidence", status)]);
+      expect(result.nextAction.kind).toBe(kind);
+      expect(result.nextAction.targetId).toBe("gate:quality:evidence");
+    }
+  });
+});

@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: reserve boundary 100/80/0/0
+ok 1 - reserve boundary 100/80/0/0
+  ---
+  duration_ms: 1.291016
+  type: 'test'
+  ...
+# Subtest: reserve boundary 100/80/1/0
+ok 2 - reserve boundary 100/80/1/0
+  ---
+  duration_ms: 0.184863
+  type: 'test'
+  ...
+# Subtest: reserve boundary 100/80/20/0
+ok 3 - reserve boundary 100/80/20/0
+  ---
+  duration_ms: 0.110252
+  type: 'test'
+  ...
+# Subtest: reserve boundary 100/79/0/2
+ok 4 - reserve boundary 100/79/0/2
+  ---
+  duration_ms: 0.163291
+  type: 'test'
+  ...
+# Subtest: reserve boundary 101/80/1/0
+ok 5 - reserve boundary 101/80/1/0
+  ---
+  duration_ms: 0.156702
+  type: 'test'
+  ...
+# Subtest: reserve boundary 100/79/0/1
+ok 6 - reserve boundary 100/79/0/1
+  ---
+  duration_ms: 0.103923
+  type: 'test'
+  ...
+# Subtest: routing reports pre-existing reserve breach and proposes nothing
+ok 7 - routing reports pre-existing reserve breach and proposes nothing
+  ---
+  duration_ms: 1.936298
+  type: 'test'
+  ...
+# Subtest: routing distinguishes exhausted usable budget from reserve breach
+ok 8 - routing distinguishes exhausted usable budget from reserve breach
+  ---
+  duration_ms: 0.592254
+  type: 'test'
+  ...
+# Subtest: routing can use last available unit without reducing reserve
+ok 9 - routing can use last available unit without reducing reserve
+  ---
+  duration_ms: 0.615158
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 66.858991

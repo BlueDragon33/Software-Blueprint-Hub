@@ -1,0 +1,100 @@
+TAP version 13
+# Subtest: priority, dependency and capacity; no dispatch
+ok 1 - priority, dependency and capacity; no dispatch
+  ---
+  duration_ms: 9.504619
+  type: 'test'
+  ...
+# Subtest: planned package is not made ready by advisory
+ok 2 - planned package is not made ready by advisory
+  ---
+  duration_ms: 0.601879
+  type: 'test'
+  ...
+# Subtest: completion status without exact receipt does not unlock
+ok 3 - completion status without exact receipt does not unlock
+  ---
+  duration_ms: 0.535491
+  type: 'test'
+  ...
+# Subtest: reported exact completion unlocks advisory only
+ok 4 - reported exact completion unlocks advisory only
+  ---
+  duration_ms: 0.327033
+  type: 'test'
+  ...
+# Subtest: stale completion remains blocked
+ok 5 - stale completion remains blocked
+  ---
+  duration_ms: 1.175688
+  type: 'test'
+  ...
+# Subtest: no skill evidence does not trigger training
+ok 6 - no skill evidence does not trigger training
+  ---
+  duration_ms: 0.551075
+  type: 'test'
+  ...
+# Subtest: known skill gap recommends review of targeted training
+ok 7 - known skill gap recommends review of targeted training
+  ---
+  duration_ms: 0.271
+  type: 'test'
+  ...
+# Subtest: missing environment is an execution blocker
+ok 8 - missing environment is an execution blocker
+  ---
+  duration_ms: 0.212484
+  type: 'test'
+  ...
+# Subtest: unapproved department not considered
+ok 9 - unapproved department not considered
+  ---
+  duration_ms: 0.366702
+  type: 'test'
+  ...
+# Subtest: budget mismatch cannot bypass reserve
+ok 10 - budget mismatch cannot bypass reserve
+  ---
+  duration_ms: 0.970575
+  type: 'test'
+  ...
+# Subtest: feature skill and dependency cannot be omitted
+ok 11 - feature skill and dependency cannot be omitted
+  ---
+  duration_ms: 0.289118
+  type: 'test'
+  ...
+# Subtest: record version and project binding enforced
+ok 12 - record version and project binding enforced
+  ---
+  duration_ms: 0.177332
+  type: 'test'
+  ...
+# Subtest: deterministic highest minimum score before cost
+ok 13 - deterministic highest minimum score before cost
+  ---
+  duration_ms: 0.193065
+  type: 'test'
+  ...
+# Subtest: missing scenario condition blocks proposed work
+ok 14 - missing scenario condition blocks proposed work
+  ---
+  duration_ms: 0.157843
+  type: 'test'
+  ...
+# Subtest: completed descendant with unverified ancestor cannot unlock further work
+ok 15 - completed descendant with unverified ancestor cannot unlock further work
+  ---
+  duration_ms: 0.21007
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 105.794508

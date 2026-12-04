@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: explicit blocked state without dependencies is not lost
+ok 1 - explicit blocked state without dependencies is not lost
+  ---
+  duration_ms: 1.612669
+  type: 'test'
+  ...
+# Subtest: completed dependency does not erase explicit blocked state
+ok 2 - completed dependency does not erase explicit blocked state
+  ---
+  duration_ms: 0.265269
+  type: 'test'
+  ...
+# Subtest: dependency blocker retains its actual reason
+ok 3 - dependency blocker retains its actual reason
+  ---
+  duration_ms: 0.173752
+  type: 'test'
+  ...
+# Subtest: gate fail preserves exact target
+ok 4 - gate fail preserves exact target
+  ---
+  duration_ms: 0.293903
+  type: 'test'
+  ...
+# Subtest: gate candidate preserves exact target
+ok 5 - gate candidate preserves exact target
+  ---
+  duration_ms: 0.25234
+  type: 'test'
+  ...
+# Subtest: gate not-ready preserves exact target
+ok 6 - gate not-ready preserves exact target
+  ---
+  duration_ms: 0.196947
+  type: 'test'
+  ...
+# Subtest: missing gate still has first priority over blocked work
+ok 7 - missing gate still has first priority over blocked work
+  ---
+  duration_ms: 0.180271
+  type: 'test'
+  ...
+# Subtest: continue work names actual work but remains Prompt navigation
+ok 8 - continue work names actual work but remains Prompt navigation
+  ---
+  duration_ms: 0.515637
+  type: 'test'
+  ...
+# Subtest: release verification is not release approval
+ok 9 - release verification is not release approval
+  ---
+  duration_ms: 0.352431
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 71.747264

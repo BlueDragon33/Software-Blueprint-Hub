@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: real PR418 report projection retains source and native claims but not browser acceptance
+ok 1 - real PR418 report projection retains source and native claims but not browser acceptance
+  ---
+  duration_ms: 2.670586
+  type: 'test'
+  ...
+# Subtest: real PR418 does not have a frozen weighted rubric or authenticated release evidence
+ok 2 - real PR418 does not have a frozen weighted rubric or authenticated release evidence
+  ---
+  duration_ms: 0.339301
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 76.574817

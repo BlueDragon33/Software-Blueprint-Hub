@@ -1,0 +1,31 @@
+{
+  "id": "F01-quality-rubric-draft-v1",
+  "status": "LOCAL_ADVISORY_CANDIDATE_NOT_CANONICAL",
+  "threshold": 80,
+  "scale": {"0":"observed failure/absence", "1-99":"fraction of predeclared measurable acceptance subcriteria satisfied", "100":"all predeclared acceptance subcriteria satisfied", "null":"unverified"},
+  "source": {"hubMain":"b2004b47d3d52c1c0fa1d76c80abf5b17a882baf","contractBlob":"92f40d29f245d65c294b02d11ee3051f806235ee","candidate":"f7057339358e49ed846dd1d2a6c9cc0eea7b3e7d","candidateDocBlob":"12c83f265ce4083024f361f20978245e18b5c4f1","lastAuthenticatedActiveReported":"1.3.0","runtimeActiveFreshRead":null},
+  "pillars": ["structural-capacity","architectural-longevity","product-elegance","premium-usability","long-term-durability","fortress-security-disaster-resilience","operational-sovereignty-dependency-minimization"],
+  "profiles": {
+    "general": [
+      {"id":"functionality","weight":25,"measure":"critical journey and approved requirement acceptance"},
+      {"id":"value","weight":15,"measure":"real user task success against approved baseline"},
+      {"id":"reliability","weight":15,"measure":"failure/recovery and regression acceptance"},
+      {"id":"visual","weight":10,"measure":"visual hierarchy, contrast, responsive design and human review"},
+      {"id":"usability","weight":10,"measure":"task success, accessibility, errors and time"},
+      {"id":"performance","weight":10,"measure":"same-workload latency and resource budget"},
+      {"id":"maintainability","weight":10,"measure":"boundaries, compatibility, growth, portability"},
+      {"id":"content-fit","weight":5,"measure":"accuracy and task-appropriate content"}
+    ],
+    "education": [
+      {"id":"functionality","weight":20,"measure":"approved learning journeys, stability, recovery"},
+      {"id":"learning","weight":20,"measure":"independent linguistic/pedagogical review, delayed retention and transfer"},
+      {"id":"visual","weight":15,"measure":"human visual review, clarity, contrast, responsive design"},
+      {"id":"usability","weight":10,"measure":"task success, accessibility and navigation"},
+      {"id":"gameplay","weight":10,"measure":"meaningful challenge, voluntary exploration and difficulty fit"},
+      {"id":"narrative","weight":10,"measure":"accurate, coherent story/content and consequential choices"},
+      {"id":"adaptation","weight":10,"measure":"observed learner-state adaptation and appropriate feedback"},
+      {"id":"performance","weight":5,"measure":"same-workload latency and resource budget"}
+    ]
+  },
+  "rules": ["Freeze project profile, approved scope, weights, measurable subcriteria, existing gate references and revision before evaluation.","All seven pillars remain applicable at appropriate depth; map each to existing requirement/gate IDs. Weights never replace pillars or gates.","Use eligible evidence only after exact-scope/revision/impact validation by authorized source owner. No fake independent identity.","Unknown criteria remain in denominator, report lower/upper bound and coverage. Technical evidence and actual user value separate.","80 is a proposed minimum quality threshold, not release authority. Existing critical requirements and mandatory conditions must be independently satisfied as applicable.","100 means all criteria for frozen scope evidenced, not perpetual perfection. Future scope changes require applicable existing approval.","RDM: preserve existing curriculum, data, voices, images, learning outcomes; engagement must not reward coercive use or undermine learning.","Feasibility is separate from quality: provide scenario, assumptions, resource/authority constraints, dependencies and range; no probability claims from test counts."]
+}

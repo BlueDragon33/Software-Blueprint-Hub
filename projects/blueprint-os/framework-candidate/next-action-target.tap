@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: define-gate targets exact gate
+ok 1 - define-gate targets exact gate
+  ---
+  duration_ms: 1.350264
+  type: 'test'
+  ...
+# Subtest: resolve-failed-gate targets exact gate
+ok 2 - resolve-failed-gate targets exact gate
+  ---
+  duration_ms: 1.883778
+  type: 'test'
+  ...
+# Subtest: review-candidate targets exact gate
+ok 3 - review-candidate targets exact gate
+  ---
+  duration_ms: 0.143767
+  type: 'test'
+  ...
+# Subtest: prepare-gate targets exact gate
+ok 4 - prepare-gate targets exact gate
+  ---
+  duration_ms: 0.265881
+  type: 'test'
+  ...
+# Subtest: blocked work goes to its exact Roadmap anchor
+ok 5 - blocked work goes to its exact Roadmap anchor
+  ---
+  duration_ms: 0.163426
+  type: 'test'
+  ...
+# Subtest: reserved characters remain data within scoped path
+ok 6 - reserved characters remain data within scoped path
+  ---
+  duration_ms: 0.195714
+  type: 'test'
+  ...
+# Subtest: invalid explicit target does not fall back to another record
+ok 7 - invalid explicit target does not fall back to another record
+  ---
+  duration_ms: 0.340573
+  type: 'test'
+  ...
+# Subtest: legacy navigation remains scoped without a target
+ok 8 - legacy navigation remains scoped without a target
+  ---
+  duration_ms: 0.136907
+  type: 'test'
+  ...
+# Subtest: prompt and release remain their existing navigation actions
+ok 9 - prompt and release remain their existing navigation actions
+  ---
+  duration_ms: 0.429868
+  type: 'test'
+  ...
+# Subtest: unknown action and foreign URL remain rejected
+ok 10 - unknown action and foreign URL remain rejected
+  ---
+  duration_ms: 0.539863
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 80.996503

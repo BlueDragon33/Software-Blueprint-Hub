@@ -1,0 +1,72 @@
+{
+  "status": "PROPOSED_TAXONOMY_ONLY_ALL_UNVERIFIED",
+  "count": 38,
+  "skills": {
+    "BP-00": [
+      "workpackage-governance",
+      "quality-evidence-projection",
+      "closed-loop-runtime-coordination"
+    ],
+    "BP-01": [
+      "appraisal-alternative-comparison",
+      "feasibility-forecast",
+      "real-project-calibration"
+    ],
+    "BP-02": [
+      "master-plan-S2",
+      "dependency-resource-planning"
+    ],
+    "BP-03": [
+      "dependency-scheduling",
+      "cross-department-delivery"
+    ],
+    "BP-04": [
+      "technology-research",
+      "reproducible-experiment",
+      "design-transfer"
+    ],
+    "BP-05": [
+      "architecture-design",
+      "ux-visual-design",
+      "gameplay-narrative-design"
+    ],
+    "BP-06": [
+      "defensive-review",
+      "independent-remediation-evaluation"
+    ],
+    "BP-07": [
+      "bounded-task-authorization",
+      "admitted-transport-verification"
+    ],
+    "BP-08": [
+      "isolated-training-evaluation",
+      "structured-contract-engineering",
+      "product-frontend-backend-integration",
+      "gameplay-adaptive-learning-implementation"
+    ],
+    "BP-09A": [
+      "technical-review",
+      "workflow-evidence-analysis",
+      "paired-performance-evaluation"
+    ],
+    "BP-09B": [
+      "source-byte-evidence-validation",
+      "independent-product-holdout"
+    ],
+    "BP-10": [
+      "release-artifact-rollback",
+      "protected-release-coordination"
+    ],
+    "BP-11": [
+      "management-projection",
+      "live-graph-runtime-ux"
+    ],
+    "BP-12": [
+      "risk-root-cause-analysis",
+      "critical-path-resource-analysis",
+      "monitoring-incremental-learning",
+      "skill-assessment-calibration",
+      "training-effectiveness-evaluation"
+    ]
+  }
+}

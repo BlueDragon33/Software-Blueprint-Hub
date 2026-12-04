@@ -1,0 +1,62 @@
+{
+  "scope": "F11 exact current CI observation and advisory check projection",
+  "base": "38e3424e5f3b5eb70fc1f65118d05ccf37bf2de2",
+  "results": [
+    {
+      "name": "real current observation preserves three failures",
+      "pass": true
+    },
+    {
+      "name": "successful CI alone does not accept",
+      "pass": true
+    },
+    {
+      "name": "old successful check excluded",
+      "pass": true
+    },
+    {
+      "name": "skipped is not success",
+      "pass": true
+    },
+    {
+      "name": "pending is not success",
+      "pass": true
+    },
+    {
+      "name": "different PR rejected",
+      "pass": true
+    },
+    {
+      "name": "duplicate run rejected",
+      "pass": true
+    },
+    {
+      "name": "wrong observation head rejected",
+      "pass": true
+    }
+  ],
+  "execution": "V8 tool isolate: projectPilotChecks only; Node integration assertion with F08 is authored, NOT executed",
+  "sourceBlobs": [
+    {
+      "path": "projects/blueprint-os/framework-candidate/pilot-evidence.mjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "c3f89668e28ca5e3895cb5b85b24bf1e18e4af0c"
+    },
+    {
+      "path": "projects/blueprint-os/framework-candidate/coursework-current-ci.json",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "9db6ee70deea832c4597ead2eab1d3ea7a0e1040"
+    },
+    {
+      "path": "projects/blueprint-os/framework-candidate/pilot-evidence.test.mjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d7bae5ae1569315812ebb513ab8920d56c8d3a97"
+    }
+  ],
+  "quality": null,
+  "independentReview": "UNVERIFIED",
+  "notes": "Prior Coursework source and producer report retained at old revision. New product delta is DOM test only, actual JSDOM double is not real IndexedDB. No causes inferred from CI names. No product repo changes, no CI rerun."
+}

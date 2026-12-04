@@ -347,6 +347,10 @@ test("canonical project workspace has stable truthful views", async ({
     "page"
   );
 
+  const next = page.getByRole("link", { name: "Mở bước tiếp theo →" });
+  await expect(next).toHaveAttribute("href", "/projects/project%3Ap6-registry-beta/quality?gate=gate%3Aarchitecture%3Afuture-scale");
+  await next.click();
+  await expect(page.getByRole("status").filter({hasText:"Không tìm thấy đúng cổng nghiệm thu"})).toBeVisible();
   await openWorkspaceView(page, "Profile");
   await expect(
     page.getByRole("heading", { name: "Canonical Project Profile" })
@@ -363,13 +367,18 @@ test("canonical project workspace has stable truthful views", async ({
 
   await openWorkspaceView(page, "Roadmap");
   await expect(
-    page.getByRole("heading", { name: "Dependency-aware Work Packages" })
+    page.getByRole("heading", { name: "Tiến độ công việc và điểm nghẽn" })
   ).toBeVisible();
-  await expect(
-    page.getByText("Ship readiness dashboard", { exact: true })
-  ).toBeVisible();
-
-  await openWorkspaceView(page, "Quality");
+  const dashboardWork = page.locator('[id="work-work-package:p6-beta-dashboard"]');
+  await expect(dashboardWork.getByRole("heading", { name: "Ship readiness dashboard", exact: true })).toBeVisible();
+  await expect(dashboardWork).toContainText("Điểm nghẽn");
+  await page.locator('[id="work-work-package:p6-beta-dashboard"]').getByRole("link", {name:"gate:quality:evidence",exact:true}).click();
+  await expect(page.getByRole("link", {name:"Xem tất cả cổng nghiệm thu"})).toBeVisible();
+  const reviewAccess = page.getByRole("region", {name:"Project review access"});
+  await expect(reviewAccess.getByRole("heading", {name:"PROJECT_REVIEW verified for this read"})).toBeVisible();
+  await expect(reviewAccess.getByText(/Required blueprint gate keys.*not instance IDs/)).toBeVisible();
+  await expect(page.getByText(/^gate:quality:evidence · record version [1-9][0-9]*$/)).toBeVisible();
+  await expect(page.locator(".workspace-quality-card")).toHaveCount(1);
   await expect(
     page.getByRole("heading", {
       name: "Quality Gates and revision-specific evidence"
@@ -384,18 +393,53 @@ test("canonical project workspace has stable truthful views", async ({
     fullPage: true
   });
 
+  await page.goto("/projects/project%3Ap6-registry-beta/evidence-graph");
+  await expect(page.getByRole("heading",{name:"Graph Intelligence Studio"})).toBeVisible();
+  await page.getByRole("searchbox",{name:"Tìm kiếm"}).fill("Ship readiness dashboard");
+  const neural = page.getByRole("region", {name:"Đồ thị có thể cuộn"});
+  await expect(neural).toBeVisible();
+  const workNode = neural.getByRole("button",{name:/Ship readiness dashboard/});
+  await expect(workNode).toBeVisible();
+  await workNode.click();
+  const selectedNode = page.getByRole("region",{name:"Chi tiết node"});
+  await expect(selectedNode.getByText("recorded:blocked",{exact:true})).toBeVisible();
+  await selectedNode.getByRole("link",{name:"Mở hồ sơ nguồn"}).click();
+  await expect(page.locator('[id="evidence-node-work-package:p6-beta-dashboard"]')).toBeVisible();
+  await expect.poll(() => decodeURIComponent(new URL(page.url()).hash)).toBe("#evidence-node-work-package:p6-beta-dashboard");
   await openWorkspaceView(page, "Prompt");
   await expect(
     page.getByRole("heading", { name: "Derived execution projection" })
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Export .md" })).toBeEnabled();
   await expect(
     page.getByRole("heading", { name: "Prompt Projection snapshots" })
   ).toBeVisible();
+  const queue = page.getByRole("region", {name: "Next Action canonical work queue"});
+  await expect(queue).toBeVisible();
+  const workLink = queue.getByRole("link", {name: "Ship readiness dashboard", exact: true});
+  await expect(workLink).toHaveAttribute("href", "/projects/project%3Ap6-registry-beta/roadmap#work-work-package%3Ap6-beta-dashboard");
+  const workRow = queue.locator("li").filter({has: page.getByRole("link", {name: "Ship readiness dashboard", exact: true})});
+  await expect(workRow).toHaveCount(1);
+  await expect(workRow.getByText("blocked", {exact: true})).toBeVisible();
+  await expect(workRow.getByText("Còn bước phụ thuộc chưa hoàn thành hoặc chưa có hồ sơ.", {exact:true})).toBeVisible();
+  await expect(workRow.getByText("Chưa xác minh người phụ trách.", {exact:true})).toBeVisible();
+  await expect(workRow.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
+  await workRow.getByText("Xem yêu cầu và phụ thuộc",{exact:true}).click();
+  await expect(workRow.getByRole("link",{name:"gate:quality:evidence",exact:true})).toHaveAttribute("href","/projects/project%3Ap6-registry-beta/quality?gate=gate%3Aquality%3Aevidence");
+  const evidenceLink=workRow.getByRole("link",{name:"evidence:p6-beta-quality",exact:true});
+  await expect(evidenceLink).toHaveAttribute("href","/projects/project%3Ap6-registry-beta/evidence-graph#evidence-node-evidence%3Ap6-beta-quality");
+  await evidenceLink.click();
+  await expect(page.locator('[id="evidence-node-evidence:p6-beta-quality"]')).toBeVisible();
+  await openWorkspaceView(page,"Prompt");
+  await expect(workRow.getByText(/work-package:p6-beta-dashboard · record version [1-9][0-9]*/)).toBeVisible();
+  await expect(queue.getByText(/Người nhận, ACK và quyền thực thi không được xác minh/)).toBeVisible();
+  await workLink.click();
+  await expect(page.locator('[id="work-work-package:p6-beta-dashboard"]')).toBeVisible();
+  await openWorkspaceView(page, "Prompt");
 
   if (testInfo.project.name === "desktop-chromium") {
     await expect(page.getByText("Stale", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Export .md" })).toBeDisabled();
     await expect(
       page.getByText(/Canonical state has changed since this prompt was generated/)
     ).toBeVisible();
@@ -405,6 +449,8 @@ test("canonical project workspace has stable truthful views", async ({
 
     await page.getByRole("button", { name: "Regenerate" }).click();
     await expect(page.getByText("Fresh", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Export .md" })).toBeEnabled();
     await expect(
       page.getByText(/This prompt matches the current canonical source revision/)
     ).toBeVisible();
@@ -412,9 +458,15 @@ test("canonical project workspace has stable truthful views", async ({
       page.getByText("Page 1 · 2 shown", { exact: true })
     ).toBeVisible();
   } else {
-    await expect(
-      page.getByText(/^(Fresh|Stale)$/).first()
-    ).toBeVisible();
+    const status = page.getByText(/^(Fresh|Stale)$/).first();
+    await expect(status).toBeVisible();
+    if (await status.innerText() === "Stale") {
+      await expect(page.getByRole("button", { name: "Copy" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Export .md" })).toBeDisabled();
+    } else {
+      await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Export .md" })).toBeEnabled();
+    }
   }
 
   await page.screenshot({
@@ -554,7 +606,7 @@ test("Phase 6 Product UX Gate traverses the canonical product without dead ends"
     ["Overview", /Readiness is blocked by canonical engineering state/],
     ["Profile", /Canonical Project Profile/],
     ["Blueprint", /Yêu cầu kỹ thuật của dự án/],
-    ["Roadmap", /Dependency-aware Work Packages/],
+    ["Roadmap", /Tiến độ công việc và điểm nghẽn/],
     ["Quality", /Quality Gates and revision-specific evidence/],
     ["Prompt", /Derived execution projection/],
     ["Decisions", /Architecture Decisions/],
@@ -842,7 +894,11 @@ test("P7-002 disclosures preserve critical truth and are keyboard operable", asy
   await expect(
     page.getByText("Current canonical source revision", { exact: true })
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
+  if (await page.getByText(/^(Fresh|Stale)$/).first().innerText() === "Stale") {
+    await expect(page.getByRole("button", { name: "Copy" })).toBeDisabled();
+  } else {
+    await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
+  }
   await expect(page.locator(".prompt-card pre")).toBeVisible();
 
   const historyDisclosure = page.locator(

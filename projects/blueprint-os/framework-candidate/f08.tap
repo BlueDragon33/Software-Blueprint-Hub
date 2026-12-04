@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: measured scoped advisory score cannot authorize release
+ok 1 - measured scoped advisory score cannot authorize release
+  ---
+  duration_ms: 3.154501
+  type: 'test'
+  ...
+# Subtest: missing frozen rubric produces no percentage
+ok 2 - missing frozen rubric produces no percentage
+  ---
+  duration_ms: 0.252923
+  type: 'test'
+  ...
+# Subtest: native evidence cannot fill unverified browser criterion
+ok 3 - native evidence cannot fill unverified browser criterion
+  ---
+  duration_ms: 0.518446
+  type: 'test'
+  ...
+# Subtest: source evidence without explicit measurement cannot produce score
+ok 4 - source evidence without explicit measurement cannot produce score
+  ---
+  duration_ms: 0.512948
+  type: 'test'
+  ...
+# Subtest: unrelated measurement reference excluded
+ok 5 - unrelated measurement reference excluded
+  ---
+  duration_ms: 0.440962
+  type: 'test'
+  ...
+# Subtest: known failed measured condition cannot be averaged to readiness
+ok 6 - known failed measured condition cannot be averaged to readiness
+  ---
+  duration_ms: 0.959187
+  type: 'test'
+  ...
+# Subtest: failed condition cannot contribute positive measurement
+ok 7 - failed condition cannot contribute positive measurement
+  ---
+  duration_ms: 0.635048
+  type: 'test'
+  ...
+# Subtest: existing gate failure remains visible independently of score
+ok 8 - existing gate failure remains visible independently of score
+  ---
+  duration_ms: 0.471557
+  type: 'test'
+  ...
+# Subtest: stale review does not contribute to current score
+ok 9 - stale review does not contribute to current score
+  ---
+  duration_ms: 0.576492
+  type: 'test'
+  ...
+# Subtest: wrong scope revision or rubric binding rejected
+ok 10 - wrong scope revision or rubric binding rejected
+  ---
+  duration_ms: 0.944315
+  type: 'test'
+  ...
+# Subtest: criterion omission and unknown check rejected
+ok 11 - criterion omission and unknown check rejected
+  ---
+  duration_ms: 0.544235
+  type: 'test'
+  ...
+# Subtest: duplicate measurement cannot be hidden by filtering
+ok 12 - duplicate measurement cannot be hidden by filtering
+  ---
+  duration_ms: 0.17641
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 99.166073

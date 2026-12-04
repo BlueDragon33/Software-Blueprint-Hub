@@ -1,0 +1,65 @@
+{
+  "scope": "F09 visual layout, author JavaScript assertions executed in V8 tool isolate (not Node/React/browser)",
+  "base": "8c149bc2769b8da79bb98b558baf2741f4c721a0",
+  "results": [
+    {
+      "name": "empty view",
+      "pass": true
+    },
+    {
+      "name": "source links exactly preserved",
+      "pass": true
+    },
+    {
+      "name": "stable positions after input reorder",
+      "pass": true
+    },
+    {
+      "name": "no generated edges",
+      "pass": true
+    },
+    {
+      "name": "layers do not overlap",
+      "pass": true
+    },
+    {
+      "name": "bounded view discloses omissions",
+      "pass": true
+    },
+    {
+      "name": "large view represents all present kinds",
+      "pass": true
+    },
+    {
+      "name": "unknown endpoint rejected",
+      "pass": true
+    },
+    {
+      "name": "duplicate node rejected",
+      "pass": true
+    }
+  ],
+  "sourceBlobs": [
+    {
+      "path": "apps/web/app/projects/[projectId]/evidence-graph/evidence-layout.mjs",
+      "sha": "c065d6a4669743914e5be0132e283855df0404ce"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/evidence-graph/evidence-layout.d.mts",
+      "sha": "558521ccbcb2484fa08ecf9596ed7bdcf09dddbf"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/evidence-graph/evidence-neural-view.tsx",
+      "sha": "d28225615757489a7fe3171f557007378562b165"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/evidence-graph/evidence-layout.test.mjs",
+      "sha": "2d718c82bb029fa6050f758975f0b94078947b48"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/evidence-graph/page.tsx",
+      "sha": "e0110b51d6e6adca9136ce89c34dd2bc50a55546"
+    }
+  ],
+  "limits": "No runtime, browser, independent QA or canonical progress verified; future PR173 integration should reuse this layout/rendering pattern, not create second route."
+}

@@ -1,0 +1,17 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {projectReviewLoop} from './review-loop.mjs';
+const old='a'.repeat(40),head='b'.repeat(40),binding={projectId:'p',repository:'o/r',pr:1,findingId:'f',scopeRef:'s'};
+const fixture=()=>({scope:{...binding,head,ownerRef:'owner',checks:[{id:'logic',level:'native'},{id:'ux',level:'browser'}]},finding:{...binding,revision:old,evidenceRef:'finding',reviewerRef:'reviewer'},repair:{...binding,base:old,head,ownerRef:'owner',findingRef:'finding',evidenceRef:'repair'},review:{...binding,revision:head,repairRef:'repair',reviewerRef:'reviewer',evidenceRef:'review',checks:[{id:'logic',level:'native',state:'REPORTED_MET',evidenceRef:'native-log'},{id:'ux',level:'browser',state:'UNVERIFIED',evidenceRef:null}]}});
+test('original finding returns to product owner only as advice',()=>{let x=fixture();x.scope.head=old;x.repair=null;x.review=null;let r=projectReviewLoop(x);assert.equal(r.state,'RETURN_FINDING_TO_OWNER');assert.equal(r.next,'owner');assert.equal(r.dispatchAuthorized,false)});
+test('repair awaits existing reviewer, not automatic acceptance',()=>{let x=fixture();x.review=null;assert.equal(projectReviewLoop(x).state,'REQUEST_SCOPED_REVIEW')});
+test('native evidence does not substitute for browser',()=>{let r=projectReviewLoop(fixture());assert.equal(r.state,'MISSING_SCOPED_EVIDENCE');assert.equal(r.checks[1].state,'UNVERIFIED');assert.equal(r.canonicalClosure,false)});
+test('missing check remains unknown',()=>{let x=fixture();x.review.checks.pop();assert.equal(projectReviewLoop(x).checks[1].state,'UNVERIFIED')});
+test('reported complete review still lacks canonical authority',()=>{let x=fixture();x.review.checks[1].state='REPORTED_MET';x.review.checks[1].evidenceRef='browser';let r=projectReviewLoop(x);assert.equal(r.state,'SCOPED_REVIEW_REPORTED_MET');assert.equal(r.releaseAuthorized,false);assert.equal(r.canonicalClosure,false)});
+test('failed delta returns to owner even with other unknowns',()=>{let x=fixture();x.review.checks[0].state='REPORTED_FAILED';assert.equal(projectReviewLoop(x).state,'RETURN_FAILED_DELTA_TO_OWNER')});
+test('stale candidate does not unlock review',()=>{let x=fixture();x.scope.head='c'.repeat(40);assert.equal(projectReviewLoop(x).state,'RECONCILE_CURRENT_REVISION')});
+test('stale reviewer revision cannot close current finding',()=>{let x=fixture();x.review.revision=old;assert.equal(projectReviewLoop(x).state,'RECONCILE_CURRENT_REVISION')});
+test('foreign product and wrong original finding rejected',()=>{let x=fixture();x.repair.projectId='other';assert.throws(()=>projectReviewLoop(x),/repair binding/);x=fixture();x.repair.findingRef='foreign';assert.throws(()=>projectReviewLoop(x),/repair binding/)});
+test('self review and evidence reference reuse rejected',()=>{let x=fixture();x.review.reviewerRef='owner';assert.throws(()=>projectReviewLoop(x),/review binding/);x=fixture();x.review.evidenceRef='repair';assert.throws(()=>projectReviewLoop(x),/review binding/)});
+test('wrong evidence level and duplicate check rejected',()=>{let x=fixture();x.review.checks[0].level='browser';assert.throws(()=>projectReviewLoop(x),/review check/);x=fixture();x.review.checks[1]={...x.review.checks[0]};assert.throws(()=>projectReviewLoop(x),/review check/)});
+test('cannot provide reviewed outcome without remediation',()=>{let x=fixture();x.repair=null;assert.throws(()=>projectReviewLoop(x),/without remediation/)});
