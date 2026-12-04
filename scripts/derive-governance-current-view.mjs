@@ -1,3 +1,4 @@
+import { supportsGovernanceObservationSourceVersion } from "./governance-observation-source-version.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -64,7 +65,7 @@ export function buildGovernanceCurrentView(baseline, queue, ledger, policy) {
   assert(ledger.authority === "operational-registration-not-constitutional-amendment", "registration ledger claims constitutional authority");
   // Registration observations are historical 1.3 records; a constitutional
   // successor does not reinterpret or re-ratify those observations.
-  assert(["1.3.0", "1.4.0"].includes(policy?.policyVersion), "unsupported policy version");
+  assert(supportsGovernanceObservationSourceVersion(policy?.policyVersion), "unsupported policy version");
   assert(policy.schemaVersion === "1.0.0" && policy.productionReleaseAuthority === false &&
     ["normativeDocument", "machineContract", "universalTemplate", "policySource"].every(
       key => policy[key]?.version === policy.policyVersion), "policy authority component version mismatch");

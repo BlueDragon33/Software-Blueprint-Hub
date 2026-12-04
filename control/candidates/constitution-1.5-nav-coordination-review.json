@@ -1,0 +1,58 @@
+{
+  "status": "REVIEW_ONLY_NOT_ADMITTED",
+  "policyVersion": "1.5.0",
+  "sourceRevision": "f7057339358e49ed846dd1d2a6c9cc0eea7b3e7d",
+  "predecessorRevision": "b2004b47d3d52c1c0fa1d76c80abf5b17a882baf",
+  "predecessorDigest": "sha256:229b4084e5f4efe0a70432bb447ca76cf6e1101790ba3d79e5066775d5cbea2d",
+  "historicalCandidateRevision": "0cc16e2f47468c8680f7d2a4f2cbb5a24d6fe4c4",
+  "historicalCandidateDigest": "sha256:5e802bf1cf50c6947f7c8b335d35acc20782ebda12fb4ce8af7e4d79c74ae6cb",
+  "revisedAuthoritySetDigest": "sha256:b09665e7dce0b0ea2986955e9f3795fc72ed4cc67ac05d23c51f1d9b8ba66873",
+  "components": [
+    {
+      "id": "machine-contract",
+      "path": "control/universal-constitution.contract.json",
+      "version": "1.5.0",
+      "digest": "sha256:adfa4666035dddfdad7d95b07f933a1996c1d21d1f3648f662ef0afcc6da52d2"
+    },
+    {
+      "id": "normative-document",
+      "path": "docs/UNIVERSAL-CONSTITUTION.md",
+      "version": "1.5.0",
+      "digest": "sha256:a146f67a88aed59a59485f0a1078e52053862553be2acce2caddfeeb1286b51c"
+    },
+    {
+      "id": "policy-version",
+      "path": "packages/application/src/constitution-authority.ts",
+      "version": "1.5.0",
+      "digest": "sha256:179ca9b765705fc4953bcbc14e99a2be8afcc3fa02d5888f5afd65775657343a"
+    },
+    {
+      "id": "universal-template",
+      "path": "packages/application/src/foundation-templates.ts",
+      "version": "1.5.0",
+      "digest": "sha256:07eaec3910908bca3e08805ffae719de23cb3317b59e3eb487ca96e77ca796c8"
+    }
+  ],
+  "patchPath": "docs/amendments/CONSTITUTION-1.5-NAV-COORDINATION-PUBLICATION.candidate.patch",
+  "patchDigest": "sha256:23f68653dd2830e2421cac86a687f5e9896a94832ef31cc757529f1e7a65842d",
+  "exactReplayPaths": [
+    "docs/UNIVERSAL-CONSTITUTION.md",
+    "control/universal-constitution.contract.json",
+    "packages/application/src/foundation-templates.ts",
+    "packages/application/src/constitution-authority.ts",
+    "control/universal-constitution-version.json",
+    ".blueprint/constitution-adoption.json",
+    "control/constitution-ecosystem-snapshot.json",
+    "control/constitution-compliance-snapshot.json"
+  ],
+  "changedAuthorityPaths": [
+    "docs/UNIVERSAL-CONSTITUTION.md",
+    "control/universal-constitution.contract.json",
+    "packages/application/src/foundation-templates.ts"
+  ],
+  "historicalRuleCount": 38,
+  "ratification": "NOT_ASSERTED",
+  "publication": "NOT_ASSERTED",
+  "nativeQA": "NOT_RUN",
+  "productionReleaseAuthority": false
+}

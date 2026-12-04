@@ -1,3 +1,4 @@
+import { supportsGovernanceObservationSourceVersion } from "./governance-observation-source-version.mjs";
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
@@ -15,7 +16,7 @@ export function validatePrivateServices(observation,baseline,publicQueue,policy)
  if(observation.authority!=="read-only-observation-not-canonical-registration"||observation.credentialBridgeStatus!=="NOT_CONFIGURED")bad("private repository access not independently verified");
  // Preserve the historical observation; it is not current adoption evidence.
  if(observation.policyVersion!=="1.3.0"||publicQueue.sealedBaseline?.policyVersion!==observation.policyVersion||
-    !["1.3.0","1.4.0"].includes(policy?.policyVersion)||policy?.schemaVersion!=="1.0.0"||
+    !supportsGovernanceObservationSourceVersion(policy?.policyVersion)||policy?.schemaVersion!=="1.0.0"||
     policy?.productionReleaseAuthority!==false||!["normativeDocument","machineContract","universalTemplate","policySource"].every(
       key=>policy[key]?.version===policy.policyVersion))bad("constitution policy mismatch");
  if(observation.sealedBaselineCount!==baseline?.repositories?.length)bad("sealed registry changed");

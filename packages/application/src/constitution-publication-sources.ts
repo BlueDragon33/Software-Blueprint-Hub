@@ -13,13 +13,34 @@ export const constitutionPublicationPatchPath = "docs/amendments/CONSTITUTION-1.
 export function constitutionPublicationProfile(baseVersion: string) {
   if (baseVersion === "1.2.0") return Object.freeze({ targetVersion: "1.3.0", patchPath: constitutionPublicationPatchPath, descriptorPath: "artifacts/constitution-1.3-candidate.json", attestationPath: "artifacts/constitution-1.3-authority-set.json" });
   if (baseVersion === "1.3.0") return Object.freeze({ targetVersion: "1.4.0", patchPath: "docs/amendments/CONSTITUTION-1.4-NAV-SUPPORT-PUBLICATION.patch", descriptorPath: "artifacts/constitution-1.4-candidate.json", attestationPath: "artifacts/constitution-1.4-authority-set.json" });
-  if (baseVersion === "1.4.0") return Object.freeze({ targetVersion: "1.5.0", patchPath: "docs/amendments/CONSTITUTION-1.5-ENTERPRISE-OPTIMIZATION-PUBLICATION.candidate.patch", descriptorPath: "artifacts/constitution-1.5-candidate.json", attestationPath: "artifacts/constitution-1.5-authority-set.json" });
+  if (baseVersion === "1.4.0") return Object.freeze({
+    targetVersion: "1.5.0",
+    patchPath: "docs/amendments/CONSTITUTION-1.5-NAV-COORDINATION-PUBLICATION.candidate.patch",
+    descriptorPath: "artifacts/constitution-1.5-candidate.json",
+    attestationPath: "artifacts/constitution-1.5-authority-set.json",
+    pins: Object.freeze({
+      predecessor: "sha256:229b4084e5f4efe0a70432bb447ca76cf6e1101790ba3d79e5066775d5cbea2d",
+      target: "sha256:b09665e7dce0b0ea2986955e9f3795fc72ed4cc67ac05d23c51f1d9b8ba66873",
+      patch: "sha256:23f68653dd2830e2421cac86a687f5e9896a94832ef31cc757529f1e7a65842d",
+    }),
+  });
   throw new TypeError("Unsupported Constitution publication transition");
 }
 
 export type ConstitutionSourceFiles = Readonly<Record<string, string>>;
 export const constitutionSourceDigest = (bytes: string) =>
   "sha256:" + createHash("sha256").update(bytes).digest("hex");
+// A version match alone does not distinguish competing 1.5 authority sets.
+export function assertConstitutionPublicationProfilePins(
+  profile: ReturnType<typeof constitutionPublicationProfile>,
+  patch: string, predecessor: string, target: string,
+): void {
+  if ("pins" in profile && profile.pins && (
+    profile.pins.patch !== constitutionSourceDigest(patch) ||
+    profile.pins.predecessor !== predecessor || profile.pins.target !== target
+  )) throw new TypeError("Selected publication source seal mismatch");
+}
+
 const stable = (value: unknown): unknown => Array.isArray(value) ? value.map(stable) :
   value && typeof value === "object" ? Object.fromEntries(Object.entries(value)
     .sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, stable(v)])) : value;
