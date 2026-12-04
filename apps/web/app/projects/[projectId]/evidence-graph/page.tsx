@@ -1,5 +1,6 @@
 import {
-  buildQualityEvidenceGraph,
+  buildQualityEvidenceGraph, buildGraphIntelligence,
+  blueprintOsThreatModelV1, blueprintOsDataLifecyclePolicyV1,
   type QualityEvidenceGraphNode
 } from "@blueprint-os/application";
 
@@ -10,7 +11,9 @@ import {
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
 import { classifyCanonicalReadFailure } from "../../../../src/server/runtime-state";
 
-import { EvidenceNeuralView, evidenceNodeAnchor } from "./evidence-neural-view";
+import { evidenceNodeAnchor } from "./evidence-neural-view";
+import { GraphIntelligenceStudio } from "./graph-intelligence-studio";
+import { registeredWorkflowManifests } from "../../../../src/server/prompt-workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -60,10 +63,18 @@ export default async function EvidenceGraphPage({
       qualityGates: gateModels.map((item) => item.gate),
       evidence: gateModels.flatMap((item) => item.evidence),
       releases
+    }),
+    studio: buildGraphIntelligence({
+      projectId: workspace.projectId, profile: workspace.project.profile, blueprint: workspace.project.blueprint,
+      workPackages, qualityGates: gateModels.map(item=>item.gate), evidence: gateModels.flatMap(item=>item.evidence), releases,
+      workflows: registeredWorkflowManifests(workspace.projectId),
+      sourceCodeRevision: null,
+      security: workspace.projectId === "project:blueprint-os" ? blueprintOsThreatModelV1 : null,
+      dataPolicy: workspace.projectId === "project:blueprint-os" ? blueprintOsDataLifecyclePolicyV1 : null
     })
   })).catch(error => ({ state: classifyCanonicalReadFailure(error) }));
   if (read.state !== "ready") return <ProjectWorkspaceState state={read.state} />;
-  const { graph } = read;
+  const { graph, studio } = read;
 
   return (
     <ProjectWorkspaceFrame
@@ -105,7 +116,7 @@ export default async function EvidenceGraphPage({
         </article>
       </section>
 
-      <EvidenceNeuralView graph={graph} />
+      <GraphIntelligenceStudio graph={studio} />
 
       <section className="evidence-graph-boundary">
         <strong>Authority boundary</strong>

@@ -372,11 +372,16 @@ test("canonical project workspace has stable truthful views", async ({
   });
 
   await page.goto("/projects/project%3Ap6-registry-beta/evidence-graph");
-  const neural = page.getByRole("region", {name:"Scrollable provenance graph"});
+  await expect(page.getByRole("heading",{name:"Graph Intelligence Studio"})).toBeVisible();
+  await page.getByRole("searchbox",{name:"Tìm kiếm"}).fill("Ship readiness dashboard");
+  const neural = page.getByRole("region", {name:"Đồ thị có thể cuộn"});
   await expect(neural).toBeVisible();
-  const workNode = neural.getByRole("link", {name:"Ship readiness dashboard · blocked",exact:true});
+  const workNode = neural.getByRole("button",{name:/Ship readiness dashboard/});
   await expect(workNode).toBeVisible();
   await workNode.click();
+  const selectedNode = page.getByRole("region",{name:"Chi tiết node"});
+  await expect(selectedNode.getByText("recorded:blocked",{exact:true})).toBeVisible();
+  await selectedNode.getByRole("link",{name:"Mở hồ sơ nguồn"}).click();
   await expect(page.locator('[id="evidence-node-work-package:p6-beta-dashboard"]')).toBeVisible();
   await expect.poll(() => decodeURIComponent(new URL(page.url()).hash)).toBe("#evidence-node-work-package:p6-beta-dashboard");
   await openWorkspaceView(page, "Prompt");
@@ -398,6 +403,11 @@ test("canonical project workspace has stable truthful views", async ({
   await expect(workRow.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
   await workRow.getByText("Xem yêu cầu và phụ thuộc",{exact:true}).click();
   await expect(workRow.getByRole("link",{name:"gate:quality:evidence",exact:true})).toHaveAttribute("href","/projects/project%3Ap6-registry-beta/quality?gate=gate%3Aquality%3Aevidence");
+  const evidenceLink=workRow.getByRole("link",{name:"evidence:p6-beta-quality",exact:true});
+  await expect(evidenceLink).toHaveAttribute("href","/projects/project%3Ap6-registry-beta/evidence-graph#evidence-node-evidence%3Ap6-beta-quality");
+  await evidenceLink.click();
+  await expect(page.locator('[id="evidence-node-evidence:p6-beta-quality"]')).toBeVisible();
+  await openWorkspaceView(page,"Prompt");
   await expect(workRow.getByText(/work-package:p6-beta-dashboard · record version [1-9][0-9]*/)).toBeVisible();
   await expect(queue.getByText(/Người nhận, ACK và quyền thực thi không được xác minh/)).toBeVisible();
   await workLink.click();
