@@ -1,4 +1,4 @@
-import { maintenanceRelease, readMaintenanceReviews } from "@blueprint-os/application";
+import { maintenanceRelease, readMaintenanceReleaseCandidate, readMaintenanceReviews } from "@blueprint-os/application";
 import { resolveMaintenanceActor } from "../../../../src/server/constitution-maintenance-actor";
 import { maintenanceDecisionPath, maintenanceQualityPath } from "../../../../src/server/constitution-maintenance-boundary";
 import type { getConstitutionMaintenanceContext } from "../../../../src/server/runtime";
@@ -18,7 +18,33 @@ export async function ConstitutionMaintenanceReview({ context }: { readonly cont
     );
   }
 
-  const reviews = await readMaintenanceReviews(runtime, actor, admission, new Date().toISOString());
+  const now = new Date().toISOString();
+  if (admission.purpose === "r33-release-candidate") {
+    const { candidate, canRecord } = await readMaintenanceReleaseCandidate(runtime, actor, admission, now);
+    return (
+      <main>
+        <h1>R33 release candidate</h1>
+        <dl>
+          <dt>Release revision</dt><dd><code>{maintenanceRelease.revision}</code></dd>
+          <dt>Release artifact</dt><dd>{maintenanceRelease.artifactId} · <code>{maintenanceRelease.digest}</code></dd>
+          <dt>Admission expires</dt><dd><time dateTime={admission.expiresAt}>{admission.expiresAt}</time></dd>
+        </dl>
+        {candidate ? (
+          <p>Canonical candidate <code>{candidate.id}</code> · {candidate.gateEvidenceIds.length} linked approval receipts.</p>
+        ) : canRecord ? (
+          <form method="post" action={maintenanceDecisionPath}>
+            <label>
+              <input type="checkbox" name="confirm" required />
+              Record the candidate for this revision and artifact.
+            </label>
+            <button type="submit" name="decision" value="create-release-candidate">Record release candidate</button>
+          </form>
+        ) : <p>Both canonical approval receipts are required.</p>}
+      </main>
+    );
+  }
+
+  const reviews = await readMaintenanceReviews(runtime, actor, admission, now);
   return (
     <main>
       <h1>R33 Quality Gate review</h1>

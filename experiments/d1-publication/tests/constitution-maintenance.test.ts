@@ -3,6 +3,7 @@ import {
   maintenanceProjectId,
   maintenanceRelease,
   readMaintenanceReviews,
+  recordMaintenanceReleaseCandidate,
   recordMaintenanceReview,
   type MaintenanceReviewSubmission
 } from "../../../packages/application/src";
@@ -145,6 +146,36 @@ describe("R33 maintenance recorder on disposable native D1", () => {
     const [bundle] = await runtime.workQuality.listQualityGates(fixture.admin, maintenanceProjectId);
     expect(bundle?.gate.status).toBe("not-ready");
     expect(bundle?.gate.evidenceIds).toEqual([]);
+  });
+
+  it("writes one A06 candidate using both original receipts, even on concurrent retries", async () => {
+    const original = {
+      revision: "e850d588e1da74fa00b0eac342eef13a7ce06693",
+      digest: "sha256:692f798f834d5e72496439ae35d28aa78dc8a7d6c44261a0287d2321f7bfe03a",
+      ownerDecisionId: "7350296284",
+      expiresAt: maintenanceRelease.expiresAt
+    };
+    const candidateAdmission = { ...artifact, purpose: "r33-release-candidate" } as const;
+    const record = () => recordMaintenanceReleaseCandidate(runtime, fixture.admin, candidateAdmission, now);
+    await expect(recordMaintenanceReleaseCandidate(runtime, fixture.admin, artifact, now))
+      .rejects.toThrow(/admission required/);
+    await expect(record()).rejects.toThrow(/Both exact/);
+    for (const packet of await readMaintenanceReviews(runtime, fixture.admin, original, now)) {
+      await recordMaintenanceReview(runtime, fixture.admin, original, approval(packet), now);
+    }
+
+    const [first, retry] = await Promise.all([record(), record()]);
+    expect(first).toEqual(retry);
+    expect(first).toMatchObject({
+      projectId: maintenanceProjectId,
+      version: "1.4.0",
+      revision: maintenanceRelease.revision,
+      status: "candidate",
+      meta: { recordVersion: 1 }
+    });
+    expect(first.releasedAt).toBeUndefined();
+    expect(first.gateEvidenceIds).toHaveLength(2);
+    expect(await runtime.releases.listReleases(fixture.admin, maintenanceProjectId)).toEqual([first]);
   });
 
   it("reconciles an interrupted CAS without creating another decision or receipt", async () => {

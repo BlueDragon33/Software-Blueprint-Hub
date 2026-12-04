@@ -16,6 +16,7 @@ import {
 } from "@blueprint-os/blueprint-engine";
 
 export * from "./constitution-maintenance-review";
+export * from "./constitution-maintenance-release";
 
 export interface TemplateCatalog {
   snapshotFor(

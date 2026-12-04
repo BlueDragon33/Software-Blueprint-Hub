@@ -1,4 +1,4 @@
-import { recordMaintenanceReview, type MaintenanceReviewSubmission } from "@blueprint-os/application";
+import { recordMaintenanceReleaseCandidate, recordMaintenanceReview, type MaintenanceReviewSubmission } from "@blueprint-os/application";
 import { resolveMaintenanceActor } from "../../../../../src/server/constitution-maintenance-actor";
 import { allowsMaintenanceRequest, maintenanceOrigin, maintenanceQualityPath } from "../../../../../src/server/constitution-maintenance-boundary";
 import { getConstitutionMaintenanceContext } from "../../../../../src/server/runtime";
@@ -40,9 +40,19 @@ export async function POST(request: Request) {
     const actor = await resolveMaintenanceActor(context.runtime);
     if (!actor) return new Response("System Owner authority required", { status: 403, headers });
     const body = await request.text();
-    const input = body.length <= formLimit ? parseSubmission(new URLSearchParams(body)) : null;
-    if (!input) return new Response("Invalid review form", { status: 400, headers });
-    await recordMaintenanceReview(context.runtime, actor, context.admission, input, new Date().toISOString());
+    if (body.length > formLimit) return new Response("Invalid review form", { status: 400, headers });
+    const form = new URLSearchParams(body);
+    const now = new Date().toISOString();
+    if (context.admission.purpose === "r33-release-candidate") {
+      if (form.size !== 2 || form.get("decision") !== "create-release-candidate" || form.get("confirm") !== "on") {
+        return new Response("Invalid release candidate form", { status: 400, headers });
+      }
+      await recordMaintenanceReleaseCandidate(context.runtime, actor, context.admission, now);
+    } else {
+      const input = parseSubmission(form);
+      if (!input) return new Response("Invalid review form", { status: 400, headers });
+      await recordMaintenanceReview(context.runtime, actor, context.admission, input, now);
+    }
     return new Response(null, {
       status: 303,
       headers: { ...headers, location: maintenanceOrigin + maintenanceQualityPath }

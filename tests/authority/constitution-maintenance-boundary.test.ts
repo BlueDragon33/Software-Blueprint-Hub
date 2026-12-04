@@ -40,6 +40,12 @@ describe("Constitution maintenance ingress", () => {
     expect(allowsMaintenanceRequest(make("/assets/../constitution"))).toBe(false);
   });
 
+  it("preserves the explicit release-candidate purpose and denies unknown purposes", () => {
+    const admission = { ...fixtureAdmission, purpose: "r33-release-candidate" };
+    expect(readMaintenanceAdmission(JSON.stringify(admission), revision, now)).toEqual(admission);
+    expect(readMaintenanceAdmission(JSON.stringify({ ...admission, purpose: "publish" }), revision, now)).toBeNull();
+  });
+
   it("denies cross-origin forms and unrelated server actions", () => {
     expect(allowsMaintenanceRequest(make(maintenanceDecisionPath, { method: "POST" }))).toBe(false);
     expect(allowsMaintenanceRequest(make(maintenanceDecisionPath, {

@@ -22,6 +22,7 @@ export function readMaintenanceAdmission(
       typeof admission.ownerDecisionId !== "string" ||
       !/^[1-9][0-9]{8,14}$/.test(admission.ownerDecisionId) ||
       admission.ownerDecisionId === designDecisionId ||
+      (admission.purpose !== undefined && admission.purpose !== "r33-release-candidate") ||
       !Number.isFinite(expires) ||
       new Date(expires).toISOString() !== admission.expiresAt ||
       !Number.isFinite(now) || expires <= now
@@ -30,7 +31,8 @@ export function readMaintenanceAdmission(
       revision: admission.revision,
       digest: admission.digest,
       ownerDecisionId: admission.ownerDecisionId,
-      expiresAt: admission.expiresAt
+      expiresAt: admission.expiresAt,
+      ...(admission.purpose === undefined ? {} : { purpose: admission.purpose })
     };
   } catch {
     return null;

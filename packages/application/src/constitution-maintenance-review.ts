@@ -70,6 +70,7 @@ export interface MaintenanceArtifactScope {
   readonly digest: string;
   readonly ownerDecisionId: string;
   readonly expiresAt: string;
+  readonly purpose?: "r33-release-candidate";
 }
 
 interface ReviewRuntime {
