@@ -1,10 +1,10 @@
 {
   "schemaVersion": "1.0.0",
   "policyId": "blueprint-os:universal-century-grade",
-  "policyVersion": "1.4.0",
+  "policyVersion": "1.5.0",
   "constitutionTemplate": {
     "id": "template:constitution:universal-v1",
-    "version": "1.4.0"
+    "version": "1.5.0"
   },
   "inheritanceRule": "mandatory-all-projects",
   "depthRule": "blueprint-level-scales-depth-never-removes-pillar",
@@ -264,6 +264,36 @@
       "requirementId": "module:ux:product-elegance",
       "enforcement": "immediate-evidence-obligation",
       "normativeSection": "10.R33"
+    },
+    {
+      "id": "R34",
+      "requirementId": "module:architecture:operational-sovereignty",
+      "enforcement": "immediate-evidence-obligation",
+      "normativeSection": "10.R34"
+    },
+    {
+      "id": "R35",
+      "requirementId": "module:governance:evolution",
+      "enforcement": "immediate-evidence-obligation",
+      "normativeSection": "10.R35"
+    },
+    {
+      "id": "R36",
+      "requirementId": "module:ux:product-elegance",
+      "enforcement": "immediate-evidence-obligation",
+      "normativeSection": "10.R36"
+    },
+    {
+      "id": "R37",
+      "requirementId": "module:operations:release",
+      "enforcement": "immediate-evidence-obligation",
+      "normativeSection": "10.R37"
+    },
+    {
+      "id": "R38",
+      "requirementId": "module:governance:evolution",
+      "enforcement": "immediate-evidence-obligation",
+      "normativeSection": "10.R38"
     }
   ],
   "academicProfiles": {
@@ -408,13 +438,16 @@
   },
   "navigationSupport": {
     "standard": "NAV-SUPPORT-001",
-    "version": "2.6.2",
+    "version": "2.7.1-candidate",
     "mandatoryAllGovernedProjects": true,
     "defaultMode": "UNTIL_REQUIRED_GATE",
     "modes": [
       "ONE_STEP",
       "ONE_PACKAGE",
-      "UNTIL_REQUIRED_GATE"
+      "UNTIL_REQUIRED_GATE",
+      "FINISH_PRODUCT",
+      "ONE_ROUND",
+      "TWO_ROUNDS"
     ],
     "promptReviewRequired": true,
     "invalidatesOn": [
@@ -475,7 +508,361 @@
       "terminalResultField": "VISIBLE_ON_HANDOFF_OPTIONAL_OTHERWISE",
       "unsupportedAttachmentControls": "HIDDEN",
       "hostFallback": "ACCESSIBLE_TEXT_AND_COPYABLE_PROMPT",
-      "actualHostAdoptionEvidenceRequired": true
-    }
+      "actualHostAdoptionEvidenceRequired": true,
+      "retainOn": [
+        "PARTIAL",
+        "BLOCKED_CAPABILITY",
+        "BLOCKED_AUTHORITY",
+        "BLOCKED_DEPENDENCY",
+        "FAILED",
+        "HANDOFF",
+        "DONE"
+      ],
+      "coordinationTableBeforePanel": true,
+      "showSelectedStopCondition": true,
+      "explicitVisibleGeneratedDefaultWhenBlank": true,
+      "nonblankCustomRequirementOverridesDefault": true,
+      "showPromptBeforeReview": true,
+      "truthfulContinuationTransport": true,
+      "neverRemoveAvailableControlsOnBlock": true,
+      "threeConsecutiveRepliesIncludingBlockedAcceptance": true
+    },
+    "primaryModes": [
+      {
+        "id": "ONE_ROUND",
+        "label": "1 lượt",
+        "verifiedRoundLimit": 1
+      },
+      {
+        "id": "TWO_ROUNDS",
+        "label": "2 lượt",
+        "verifiedRoundLimit": 2
+      },
+      {
+        "id": "FINISH_PRODUCT",
+        "label": "Hoàn thiện đợi Publish",
+        "verifiedRoundLimit": null
+      }
+    ],
+    "primaryDisplayDefault": "FINISH_PRODUCT",
+    "preserveLegacyModeSemantics": true
+  },
+  "productCompletion": {
+    "mode": "FINISH_PRODUCT",
+    "wholeApprovedScopeRequired": true,
+    "revisionBoundEvidence": true,
+    "rollbackRequired": true,
+    "publicationAuthoritySeparate": true,
+    "preMergePublication": "EXISTING_PROTECTED_ROUTE_ONLY",
+    "deployedRevisionReadbackRequired": true,
+    "userAcceptanceRequired": true,
+    "materialRevisionInvalidatesPriorApproval": true,
+    "mergeAuthoritySeparate": true,
+    "baseReconciliationRequired": true,
+    "automaticPublication": false,
+    "automaticMerge": false,
+    "readyForPublishRequiresAllMandatoryPrepublicationCriteria": true,
+    "notReadyIfBlocked": true
+  },
+  "operationalExecution": {
+    "routineAuthorizedEngineeringRequiresNewApproval": false,
+    "independentReadyWorkContinues": true,
+    "exactHeadCas": true,
+    "singleWriter": true,
+    "maxDistinctRemedies": 3,
+    "runnerEvidenceRequired": true,
+    "scheduleIsRunnerProof": false,
+    "capabilityFailureIsHumanApproval": false,
+    "hostedProductPreviewRequired": false,
+    "newMandatoryPaidProvider": false,
+    "productionAuthoritySeparate": true
+  },
+  "policyPublication": {
+    "independentOfUnrelatedProductUi": true,
+    "authenticatedRatificationRequired": true,
+    "atomicVersionSetRequired": true,
+    "actualAdoptionEvidenceRequired": true,
+    "proposalIsActive": false,
+    "productionReleaseAuthority": false
+  },
+  "enterpriseOptimization": {
+    "ruleBindings": [
+      {
+        "id": "EO-01",
+        "extends": [
+          "R23",
+          "R24",
+          "R27"
+        ]
+      },
+      {
+        "id": "EO-02",
+        "extends": [
+          "R21",
+          "R22",
+          "R35",
+          "R36"
+        ]
+      },
+      {
+        "id": "EO-03",
+        "extends": [
+          "R7",
+          "R9",
+          "R17",
+          "R20"
+        ]
+      },
+      {
+        "id": "EO-04",
+        "extends": [
+          "R17",
+          "R22",
+          "R35",
+          "R37"
+        ]
+      },
+      {
+        "id": "EO-05",
+        "extends": [
+          "R25",
+          "R26",
+          "R36"
+        ]
+      },
+      {
+        "id": "EO-06",
+        "extends": [
+          "R9",
+          "R36",
+          "R38"
+        ]
+      }
+    ],
+    "strategic": {
+      "S1": "APPROVED_DIRECTION_EXACT_REVISION",
+      "S2": "APPROVED_MASTER_PLAN_EXACT_REVISION",
+      "materialChange": "REASSESS_AFFECTED_SCOPE_ONLY",
+      "authority": "existing authenticated project authority; not constitutional or Production authority"
+    },
+    "groups": [
+      {
+        "id": "01",
+        "vi": "Chiến lược",
+        "roles": [
+          "thẩm định",
+          "quy hoạch"
+        ],
+        "repositories": [
+          "Software-Blueprint-Hub",
+          "BP-01-Tham-Dinh-Quy-Hoach"
+        ],
+        "specialistIds": [
+          "BP-00",
+          "BP-01"
+        ]
+      },
+      {
+        "id": "02",
+        "vi": "Nghiên cứu",
+        "roles": [
+          "công nghệ",
+          "thiết kế",
+          "phòng vệ"
+        ],
+        "repositories": [
+          "BP-04-Nghien-Cuu-Thiet-Ke",
+          "BP-06-Phong-Ve-Bao-Mat"
+        ],
+        "specialistIds": [
+          "BP-04",
+          "BP-06"
+        ]
+      },
+      {
+        "id": "03",
+        "vi": "Sản xuất",
+        "roles": [
+          "điều phối",
+          "kiểm soát thực thi",
+          "lập trình"
+        ],
+        "repositories": [
+          "Software-Blueprint-Hub",
+          "BP-07-Kiem-Soat-Thuc-Thi",
+          "BP-08-Nha-May-Phan-Mem"
+        ],
+        "specialistIds": [
+          "BP-00",
+          "BP-07",
+          "BP-08"
+        ]
+      },
+      {
+        "id": "04",
+        "vi": "Kiểm định",
+        "roles": [
+          "Reviewer A",
+          "Reviewer B"
+        ],
+        "repositories": [
+          "BP-09A-Kiem-Dinh-Ky-Thuat",
+          "BP-09B-Kiem-Dinh-Doc-Lap"
+        ],
+        "specialistIds": [
+          "BP-09A",
+          "BP-09B"
+        ]
+      },
+      {
+        "id": "05",
+        "vi": "Phát hành",
+        "roles": [
+          "đóng gói",
+          "phục hồi"
+        ],
+        "repositories": [
+          "Software-Blueprint-Hub",
+          "BP-08-Nha-May-Phan-Mem",
+          "Application-Management"
+        ],
+        "specialistIds": [
+          "BP-00",
+          "BP-08",
+          "BP-11"
+        ]
+      },
+      {
+        "id": "06",
+        "vi": "Vận hành",
+        "roles": [
+          "quản trị",
+          "tri thức"
+        ],
+        "repositories": [
+          "Application-Management",
+          "Software-Blueprint-Hub"
+        ],
+        "specialistIds": [
+          "BP-11",
+          "BP-00"
+        ]
+      }
+    ],
+    "monitoring": {
+      "owner": "Software-Blueprint-Hub",
+      "mode": "deterministic-event-driven-advisory-until-admitted",
+      "burden": {
+        "thresholdExclusive": 30,
+        "formula": "100 * sum(unique unresolved root-cause burdenPoints) / approved scope budgetPoints; cap display at 100; compare unrounded",
+        "missing": "UNVERIFIED"
+      },
+      "danger": {
+        "thresholdExclusive": 40,
+        "formula": "maximum assessed unresolved incident dangerScore per scope; never portfolio average",
+        "missing": "UNVERIFIED"
+      },
+      "overrides": [
+        "critical",
+        "mandatory-gate-failure",
+        "unresolved-root-closure-latch"
+      ],
+      "closure": "canonical independently verified root cause remediation and recovery; no score-only closure",
+      "riskScore": "0..100 ordinal calibrated score, not probability; source-bound assessment and approved budget required",
+      "scope": "project/repository/workPackage/rootCause; isolate affected dependencies; continue unrelated authorized work",
+      "dedup": "canonical rootCauseId; conflicts remain UNVERIFIED, retain conservative known severity",
+      "assessmentSpecialistId": "BP-12",
+      "assessmentRepository": "BP-12-Giam-Sat-Toi-Uu",
+      "enforcementSpecialistId": "BP-00",
+      "enforcement": "Hub alone enforces canonical thresholds and dispatch; BP-12 independently assesses and recommends; existing independent verification establishes closure. No separate authority or journal."
+    },
+    "graph": {
+      "route": "/apps/software-blueprint-hub",
+      "source": "existing Hub canonical records and journals",
+      "projection": "snapshot + incremental events; stale/unknown explicit",
+      "progress": "verified weighted acceptance, not commits or tokens; risk independent",
+      "commandAuthority": "existing Hub server permissions, CAS, idempotency, exact scope",
+      "identity": [
+        "projectId",
+        "repository",
+        "revision",
+        "workPackageId",
+        "stageId",
+        "rootCauseId",
+        "detectedBy",
+        "causalOwner"
+      ]
+    },
+    "providerSelection": "measured-capability-quality-resource-availability-and-data-constraints",
+    "execution": {
+      "oneCanonicalWorkPackage": true,
+      "minimumContext": true,
+      "dependencyCriticalPath": true,
+      "scopedWipAndBudgets": true,
+      "deterministicMonitoringFirst": true,
+      "aiByException": true,
+      "duplicateExecutionAllowed": false,
+      "mandatoryExactGatesPreserved": true,
+      "unknownMeasurements": "UNVERIFIED"
+    },
+    "learning": {
+      "independentSpecialistEvaluation": true,
+      "provenanceAndHoldoutRequired": true,
+      "unprovenWeightTrainingClaimsAllowed": false
+    },
+    "repositoryLifecycle": {
+      "vietnameseDisplayAliases": true,
+      "canonicalIdentityPreserved": true,
+      "newOrRenamedRepositoryRequiresJustifiedReview": true,
+      "operationalLocatorRule": "Stable specialist IDs and existing canonical repository identity govern routing; repository names in groups are publication-time locators, not grants; verify current identity before use."
+    },
+    "rollout": {
+      "representativeRealVerticalSliceRequired": true,
+      "discretionaryUiBeforePolicyPublication": false
+    },
+    "productionReleaseAuthority": false
+  },
+  "workCoordination": {
+    "canonicalSource": "existing-workpackage-and-journal",
+    "requiredInSubstantiveExecutionReports": true,
+    "requiredInExistingWorkspace": true,
+    "requiredRowFields": [
+      "id",
+      "deliverable",
+      "acceptanceCriteria",
+      "priority",
+      "dependencies",
+      "writer",
+      "state",
+      "completedEvidence",
+      "currentAction",
+      "nextAction",
+      "blocker",
+      "revision",
+      "evidenceRef",
+      "observedAt"
+    ],
+    "summaryFields": [
+      "selectedMode",
+      "targetRoundsOrNull",
+      "completedRounds",
+      "stateCounts",
+      "weightedAcceptanceProgressOrUnverified",
+      "stopReason",
+      "nextAction"
+    ],
+    "updateInPlaceOnMaterialDelta": true,
+    "distinctVerifiedCyclesOnly": true,
+    "noFakeProgress": true,
+    "oneWriter": true,
+    "publicationAuthoritySeparate": true,
+    "policyReferences": [
+      "R7",
+      "R33",
+      "R35",
+      "R36",
+      "R37",
+      "R38"
+    ]
   }
 }

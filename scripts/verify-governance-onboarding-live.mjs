@@ -1,3 +1,4 @@
+import { supportsGovernanceObservationSourceVersion } from "./governance-observation-source-version.mjs";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -38,7 +39,7 @@ export async function inspectPendingOnboarding(queue, contract, getJson = github
   requireEvidence(queue?.scope === "bounded-observation-not-constitutional-authority", "untrusted queue");
   const historicalPolicyVersion = queue.sealedBaseline?.policyVersion;
   requireEvidence(historicalPolicyVersion === "1.3.0" &&
-    ["1.3.0", "1.4.0"].includes(contract?.policyVersion), "policy mismatch");
+    supportsGovernanceObservationSourceVersion(contract?.policyVersion), "policy mismatch");
   // The R33 successor preserves the seven pillars. Inspect the exact queued
   // historical adoption, never relabel it as adoption of the successor.
   requireEvidence(Array.isArray(queue.entries) && queue.entries.length > 0, "no pending entries");

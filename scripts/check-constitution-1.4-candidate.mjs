@@ -32,7 +32,11 @@ export function readNavigationBaseline(root=process.cwd()){
  let r33=current;
  if(active.policyVersion==="1.5.0"){
   // Historical readback selects only the exact immutable digest, never an arbitrary path.
-  const successorPath=active.authoritySetDigest==="sha256:b0fc80df000fa611474958cdb5668cb2d6913f519873a10c53e043c782fbd9b3"?"docs/amendments/CONSTITUTION-1.5-PRODUCT-COMPLETION-PUBLICATION.patch":active.authoritySetDigest==="sha256:5e802bf1cf50c6947f7c8b335d35acc20782ebda12fb4ce8af7e4d79c74ae6cb"?constitutionPublicationProfile("1.4.0").patchPath:null;
+  const successorPath=new Map([
+   ["sha256:b0fc80df000fa611474958cdb5668cb2d6913f519873a10c53e043c782fbd9b3","docs/amendments/CONSTITUTION-1.5-PRODUCT-COMPLETION-PUBLICATION.patch"],
+   ["sha256:5e802bf1cf50c6947f7c8b335d35acc20782ebda12fb4ce8af7e4d79c74ae6cb","docs/amendments/CONSTITUTION-1.5-ENTERPRISE-OPTIMIZATION-PUBLICATION.candidate.patch"],
+   ["sha256:b09665e7dce0b0ea2986955e9f3795fc72ed4cc67ac05d23c51f1d9b8ba66873","docs/amendments/CONSTITUTION-1.5-NAV-COORDINATION-PUBLICATION.candidate.patch"],
+  ]).get(active.authoritySetDigest);
   if(!successorPath)throw Error("Unknown activated 1.5 authority-set digest");
   const successor=read(successorPath);
   r33=applyConstitutionPublicationPatch(current,reverseNavigationPatch(successor));

@@ -1,5 +1,5 @@
 import {
-  applyConstitutionPublicationPatch, attestConstitutionAuthoritySources,
+  applyConstitutionPublicationPatch, assertConstitutionPublicationProfilePins, attestConstitutionAuthoritySources,
   constitutionPublicationPaths, constitutionPublicationProfile, constitutionSourceDigest,
   validateConstitutionAuthoritySetAttestation,
   type ConstitutionPublicationAttestationVerifier, type ConstitutionPublicationCandidate,
@@ -110,6 +110,7 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
     const files = applyConstitutionPublicationPatch(originals, patch);
     const attestation = validateConstitutionAuthoritySetAttestation(attestConstitutionAuthoritySources(files, revision, runId));
     if (attestation.policyVersion !== profile.targetVersion) throw new TypeError("Publication transition target mismatch");
+    assertConstitutionPublicationProfilePins(profile, patch, expectedBaseline.authoritySetDigest, attestation.authoritySetDigest);
     const evidence = await this.archive(artifact.id, artifact.digest);
     const recorded = evidence[profile.attestationPath] as ConstitutionAuthoritySetAttestation;
     const recordedBaseline = evidence["artifacts/constitution-authority-set.json"] as ConstitutionAuthoritySetAttestation;
