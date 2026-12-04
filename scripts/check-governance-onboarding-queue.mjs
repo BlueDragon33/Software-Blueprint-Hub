@@ -1,3 +1,4 @@
+import { supportsGovernanceObservationSourceVersion } from "./governance-observation-source-version.mjs";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +10,7 @@ export function validateOnboardingQueue(queue, governed, policy) {
   if (queue.scope !== "bounded-observation-not-constitutional-authority") reject("queue cannot claim constitutional authority");
   // The queue records the historical 1.3 registration scope, not current adoption.
   if (queue.sealedBaseline?.policyVersion !== "1.3.0" ||
-      !["1.3.0", "1.4.0"].includes(policy?.policyVersion) ||
+      !supportsGovernanceObservationSourceVersion(policy?.policyVersion) ||
       policy?.schemaVersion !== "1.0.0" || policy?.productionReleaseAuthority !== false ||
       !["normativeDocument", "machineContract", "universalTemplate", "policySource"].every(
         key => policy[key]?.version === policy.policyVersion)) reject("queue historical policy or active authority version mismatch");

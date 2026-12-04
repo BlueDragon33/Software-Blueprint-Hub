@@ -1,5 +1,7 @@
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { execFileSync } from "node:child_process";
+import { isNavFullGateJob, prepareNavFullGateEntries } from "./check-constitution-1.5-nav-coordination-candidate.mjs";
 import { combineReleaseVitestReports } from "./release-gate-vitest-reports.mjs";
 
 function required(name) {
@@ -88,6 +90,20 @@ const manifest = Object.freeze({
     "browser-e2e"
   ])
 });
+
+// Append successor evidence only in the existing authenticated Full Gate job,
+// after every report passed. Nothing here records ratification or deploys a Worker.
+if (outputPath === "artifacts/release-gate-evidence.json" && isNavFullGateJob(process.env)) {
+  const checkout = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const successorEntries = prepareNavFullGateEntries(process.cwd(), manifest, process.env, checkout);
+  if (successorEntries) {
+    await mkdir(dirname(outputPath), { recursive: true });
+    for (const [path, document] of Object.entries(successorEntries)) {
+      // Never replace stale output. A failed step invalidates the entire provider run.
+      await writeFile(path, JSON.stringify(document, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
+    }
+  }
+}
 
 await mkdir(dirname(outputPath), { recursive: true });
 await writeFile(
