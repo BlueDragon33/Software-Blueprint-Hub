@@ -71,6 +71,9 @@ on:
       - "packages/application/src/constitution-publication-sources.ts"
       - "packages/application/src/foundation-templates.ts"
       - "packages/runtime/src/constitution-publication.ts"
+      - "apps/web/app/projects/**/quality/**"
+      - "apps/web/src/server/project-quality-review.ts"
+      - "tests/web/project-quality-review.test.ts"
 
 permissions:
   contents: read
@@ -196,7 +199,7 @@ jobs:
       - name: Framework delta checks (PR193 candidate only)
         if: github.ref == 'refs/heads/candidate/bp00-framework-f01-f04'
         run: |
-          pnpm exec vitest run tests/core/project-readiness.test.ts tests/web/f09-roadmap.test.ts tests/web/f09-gate-navigation.test.ts --fileParallelism=false
+          pnpm exec vitest run tests/core/project-readiness.test.ts tests/web/f09-roadmap.test.ts tests/web/f09-gate-navigation.test.ts tests/web/project-quality-review.test.ts --fileParallelism=false
           node 'apps/web/app/projects/[projectId]/evidence-graph/evidence-layout.test.mjs'
           node 'apps/web/app/projects/[projectId]/prompt/f10-handoff.test.mjs'
       - name: Install Chromium for framework journey (PR193 candidate only)

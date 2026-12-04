@@ -352,6 +352,11 @@ test("canonical project workspace has stable truthful views", async ({
   await expect(dashboardWork).toContainText("Điểm nghẽn");
   await page.locator('[id="work-work-package:p6-beta-dashboard"]').getByRole("link", {name:"gate:quality:evidence",exact:true}).click();
   await expect(page.getByRole("link", {name:"Xem tất cả cổng nghiệm thu"})).toBeVisible();
+  const reviewAccess = page.getByRole("region", {name:"Project review access"});
+  await expect(reviewAccess.getByRole("heading", {name:"PROJECT_REVIEW verified for this read"})).toBeVisible();
+  await expect(reviewAccess.getByText(/Required blueprint gate keys.*not instance IDs/)).toBeVisible();
+  await expect(page.getByText(/^gate:quality:evidence · record version [1-9][0-9]*$/)).toBeVisible();
+  await expect(page.locator(".workspace-quality-card")).toHaveCount(1);
   await expect(
     page.getByRole("heading", {
       name: "Quality Gates and revision-specific evidence"
