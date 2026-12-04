@@ -62,6 +62,15 @@ on:
       - "experiments/d1-publication/smoke-worker-local.sh"
       - "experiments/d1-publication/browser/app-shell.pw.ts"
       - "tests/e2e/app-shell.pw.ts"
+      # Revalidate the existing local D1 journey when published policy source changes.
+      - ".blueprint/constitution-adoption.json"
+      - "control/universal-constitution-version.json"
+      - "control/universal-constitution.contract.json"
+      - "docs/UNIVERSAL-CONSTITUTION.md"
+      - "packages/application/src/constitution-authority.ts"
+      - "packages/application/src/constitution-publication-sources.ts"
+      - "packages/application/src/foundation-templates.ts"
+      - "packages/runtime/src/constitution-publication.ts"
 
 permissions:
   contents: read
