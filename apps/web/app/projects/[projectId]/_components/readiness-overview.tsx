@@ -53,7 +53,7 @@ export function ReadinessOverview({
 }: {
   readonly readiness: ReadinessSnapshot;
 }) {
-  const nextHref = nextWorkspaceHref(readiness.projectId, readiness.nextAction.kind);
+  const nextHref = nextWorkspaceHref(readiness.projectId, readiness.nextAction.kind, readiness.nextAction.targetId);
   return (
     <>
       <section
@@ -190,7 +190,10 @@ export function ReadinessOverview({
                   <div className="readiness-blocker" key={work.id}>
                     <strong>{work.title}</strong>
                     <span>{work.id}</span>
-                    {work.blockers.map((blocker) => (
+                    {work.blockers.length === 0 ? (
+                    <small>Hồ sơ đang bị chặn; chưa có lý do cụ thể trong danh sách phụ thuộc.</small>
+                  ) : null}
+                  {work.blockers.map((blocker) => (
                       <small key={blocker.dependencyId}>
                         {blocker.reason}
                       </small>

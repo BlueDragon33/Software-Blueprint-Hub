@@ -1,1 +1,1 @@
-export function nextWorkspaceHref(projectId:string,kind:string):string|null;
+export function nextWorkspaceHref(projectId:string,kind:string,targetId?:string|null):string|null;

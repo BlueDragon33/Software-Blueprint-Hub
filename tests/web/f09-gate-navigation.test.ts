@@ -1,5 +1,6 @@
 import { test } from "vitest";
 import { equal, deepEqual } from "node:assert/strict";
+import { nextWorkspaceHref } from "../../apps/web/app/projects/[projectId]/_components/next-action-navigation.mjs";
 import { qualityGateHref, selectQualityGate } from "../../apps/web/app/projects/[projectId]/quality/gate-navigation.mjs";
 
 const A04 = "gate:operations:dependency-sovereignty";
@@ -30,4 +31,13 @@ test("the ordinary Quality page still shows all canonical gate records", () => {
   const result = selectQualityGate(undefined, records);
   equal(result.state, "all");
   equal(result.models, records);
+});
+
+test("Readiness Next Action uses the exact existing gate selector and roadmap anchor", () => {
+  for (const kind of ["define-gate", "resolve-failed-gate", "review-candidate", "prepare-gate"]) {
+    equal(nextWorkspaceHref("project:blueprint-os", kind, A05), qualityGateHref("project:blueprint-os", A05));
+  }
+  equal(nextWorkspaceHref("project:blueprint-os", "unblock-work", "work-package:x"), "/projects/project%3Ablueprint-os/roadmap#work-work-package%3Ax");
+  equal(nextWorkspaceHref("project:blueprint-os", "resolve-failed-gate", ""), null);
+  equal(nextWorkspaceHref("project:blueprint-os", "continue-work", "work-package:x"), "/projects/project%3Ablueprint-os/prompt");
 });

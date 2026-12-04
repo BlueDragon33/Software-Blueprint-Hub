@@ -1,0 +1,17 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {summarizeProjectReadiness} from './project-readiness.js';
+import {nextWorkspaceHref} from './next-action-navigation.mjs';
+const projectId='project:blueprint-os';
+const g='gate:platform:compatibility';
+const work=(id,status,dependencies=[])=>({id,projectId,title:id,status,dependencies});
+const gate=(status)=>({id:g,projectId,name:'Compatibility',status,evidenceIds:[]});
+const read=(workPackages,qualityGates=[gate('pass')])=>summarizeProjectReadiness({projectId,requiredGateIds:[g],workPackages,qualityGates,evidenceByGate:new Map()});
+const href=s=>nextWorkspaceHref(s.projectId,s.nextAction.kind,s.nextAction.targetId);
+test('explicit blocked state without dependencies is not lost',()=>{const s=read([work('work-package:x','blocked')]);assert.equal(s.state,'blocked');assert.equal(s.workSummary.blocked,1);assert.equal(s.nextAction.kind,'unblock-work');assert.equal(s.nextAction.targetId,'work-package:x');assert.equal(s.blockedWork[0].blockers.length,0);assert.match(s.nextAction.reason,/explicitly blocked/);assert.match(href(s),/roadmap#work-work-package%3Ax$/)});
+test('completed dependency does not erase explicit blocked state',()=>{const s=read([work('work-package:a','completed'),work('work-package:b','blocked',['work-package:a'])]);assert.equal(s.nextAction.targetId,'work-package:b');assert.equal(s.workSummary.blocked,1)});
+test('dependency blocker retains its actual reason',()=>{const s=read([work('work-package:a','testing'),work('work-package:b','ready',['work-package:a'])]);assert.equal(s.nextAction.targetId,'work-package:b');assert.match(s.nextAction.reason,/work-package:a is testing/)});
+for(const [state,kind] of [['fail','resolve-failed-gate'],['candidate','review-candidate'],['not-ready','prepare-gate']])test('gate '+state+' preserves exact target',()=>{const s=read([], [gate(state)]);assert.equal(s.nextAction.kind,kind);assert.equal(s.nextAction.targetId,g);assert.equal(new URL(href(s),'https://example.test').searchParams.get('gate'),g)});
+test('missing gate still has first priority over blocked work',()=>{const s=read([work('work-package:x','blocked')],[]);assert.equal(s.nextAction.kind,'define-gate');assert.equal(s.nextAction.targetId,g)});
+test('continue work names actual work but remains Prompt navigation',()=>{const s=read([work('work-package:x','ready')]);assert.equal(s.nextAction.kind,'continue-work');assert.equal(s.nextAction.targetId,'work-package:x');assert.match(href(s),/\/prompt$/)});
+test('release verification is not release approval',()=>{const s=read([work('work-package:x','completed')]);assert.equal(s.nextAction.kind,'verify-release');assert.equal(s.nextAction.targetId,undefined);assert.match(s.nextAction.reason,/exact-revision review/)});
