@@ -186,7 +186,8 @@ jobs:
         if: github.ref == 'refs/heads/candidate/bp00-framework-f01-f04'
         run: |
           pnpm exec vitest run tests/core/project-readiness.test.ts tests/web/f09-roadmap.test.ts tests/web/f09-gate-navigation.test.ts --fileParallelism=false
-          pnpm exec node --test apps/web/app/projects/\[projectId\]/evidence-graph/evidence-layout.test.mjs apps/web/app/projects/\[projectId\]/prompt/f10-handoff.test.mjs
+          node 'apps/web/app/projects/[projectId]/evidence-graph/evidence-layout.test.mjs'
+          node 'apps/web/app/projects/[projectId]/prompt/f10-handoff.test.mjs'
       - name: Install Chromium for framework journey (PR193 candidate only)
         if: github.ref == 'refs/heads/candidate/bp00-framework-f01-f04'
         run: pnpm exec playwright install --with-deps chromium

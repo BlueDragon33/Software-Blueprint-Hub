@@ -37,10 +37,14 @@ for attempt in $(seq 1 30); do
 done
 if [ "$ready" != 1 ]; then tail -100 "$persist/worker.log"; exit 1; fi
 grep -Fq 'D1 accepted a readiness query.' "$persist/readiness.html" || { echo "D1 readiness response failed"; tail -100 "$persist/worker.log"; exit 1; }
-grep -Fq 'Authority bootstrap and human-review decision tables are present.' "$persist/readiness.html"
-curl --silent --fail --max-time 10 http://127.0.0.1:8787/constitution > "$persist/constitution.html"
-grep -Fq 'System Owner authentication required' "$persist/constitution.html"
-grep -Fq '1.3.0' "$persist/constitution.html"
+grep -Fq 'Authority bootstrap and human-review decision tables are present.' "$persist/readiness.html" || { echo "D1_SMOKE_SCHEMA_READINESS_MISMATCH"; exit 1; }
+echo "D1_SMOKE_SCHEMA_READY"
+curl --silent --fail --max-time 10 http://127.0.0.1:8787/constitution > "$persist/constitution.html" || { echo "D1_SMOKE_CONSTITUTION_HTTP_FAILURE"; exit 1; }
+grep -Fq 'System Owner authentication required' "$persist/constitution.html" || { echo "D1_SMOKE_ANONYMOUS_AUTHORITY_BOUNDARY_MISMATCH"; exit 1; }
+# Compare the rendered source policy to the same exact checkout; this is not runtime ratification or activation.
+expected_policy="$(node -e 'const p=require("./control/universal-constitution-version.json").policyVersion; if(typeof p!=="string"||!/^\d+\.\d+\.\d+$/.test(p))process.exit(1);process.stdout.write(p)')"
+grep -Fq "$expected_policy" "$persist/constitution.html" || { echo "D1_SMOKE_SOURCE_POLICY_MISMATCH expected=$expected_policy"; exit 1; }
+echo "D1_SMOKE_SOURCE_POLICY_MATCH $expected_policy"
 echo "ACTUAL_FULL_APP_WORKER_D1_SMOKE_PASS $EXPECTED_CANDIDATE_REVISION"
 if [[ "$mode" == "--anonymous-only" ]]; then
   echo "ANONYMOUS_LOCAL_SMOKE_ONLY; BROWSER_FIXTURE_NOT_REQUESTED"
