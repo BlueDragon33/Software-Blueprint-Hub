@@ -21,4 +21,4 @@ function runChecks(projectPilotChecks,obs){
 }
 const results=runChecks(projectPilotChecks,obs); console.log(JSON.stringify(results,null,2)); assert.ok(results.every(r=>r.pass));
 const historical=JSON.parse(readFileSync(new URL('./coursework-case.json',import.meta.url),'utf8'));
-const pilot=assessPilotSlice({caseInput:historical,observation:obs}); assert.equal(pilot.product.loop.state,'RECONCILE_CURRENT_REVISION'); assert.equal(pilot.product.loop.checks.filter(c=>c.state==='UNVERIFIED').length,2); assert.equal(pilot.quality,null); assert.equal(pilot.state,'REMEDIATION_REQUIRED'); assert.equal(pilot.canonicalMutationAllowed,false);
+const pilot=assessPilotSlice({caseInput:historical,currentHead:'e8af13953b8f19d0a58aa2baef7a8a1088cf7555',observation:obs}); assert.equal(pilot.product.loop.state,'RECONCILE_CURRENT_REVISION'); assert.equal(pilot.product.loop.checks.filter(c=>c.state==='UNVERIFIED').length,2); assert.equal(pilot.quality,null); assert.equal(pilot.state,'REMEDIATION_REQUIRED'); assert.equal(pilot.canonicalMutationAllowed,false);

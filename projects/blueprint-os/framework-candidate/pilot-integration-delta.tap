@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: current real records flow F11 to F07/F08 and F12 without false acceptance
+ok 1 - current real records flow F11 to F07/F08 and F12 without false acceptance
+  ---
+  duration_ms: 2.878029
+  type: 'test'
+  ...
+# Subtest: old evidence cannot select its own current revision
+ok 2 - old evidence cannot select its own current revision
+  ---
+  duration_ms: 0.503464
+  type: 'test'
+  ...
+# Subtest: missing separate current head rejected
+ok 3 - missing separate current head rejected
+  ---
+  duration_ms: 0.245943
+  type: 'test'
+  ...
+# Subtest: foreign product evidence rejected before learning
+ok 4 - foreign product evidence rejected before learning
+  ---
+  duration_ms: 0.268547
+  type: 'test'
+  ...
+# Subtest: successful observed checks cannot promote an old recovery review
+ok 5 - successful observed checks cannot promote an old recovery review
+  ---
+  duration_ms: 0.451757
+  type: 'test'
+  ...
+# Subtest: current finding without remediation stays visible even if CI green and no rubric
+ok 6 - current finding without remediation stays visible even if CI green and no rubric
+  ---
+  duration_ms: 0.281665
+  type: 'test'
+  ...
+# Subtest: stale learning cause does not enter the current product chain
+ok 7 - stale learning cause does not enter the current product chain
+  ---
+  duration_ms: 1.215544
+  type: 'test'
+  ...
+# Subtest: reported policy diagnosis is advice only and unrelated failures remain unresolved
+ok 8 - reported policy diagnosis is advice only and unrelated failures remain unresolved
+  ---
+  duration_ms: 0.415604
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 96.838514
