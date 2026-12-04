@@ -55,7 +55,7 @@ on:
       - ".github/workflows/prompt-workflow-ci.yml"
   workflow_dispatch:
   push:
-    branches: ["candidate/enterprise-optimization-20261127"]
+    branches: ["candidate/enterprise-optimization-20261127", "candidate/bp00-framework-f01-f04"]
     paths:
       - ".github/workflows/prompt-workflow-ci.yml"
       - "experiments/d1-publication/build-worker-local.sh"
@@ -158,7 +158,7 @@ jobs:
 
   enterprise-worker-build-only:
     # Exact selected candidate, public standard runner, no deployment or private credentials.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/candidate/enterprise-optimization-20261127' && github.repository == 'BlueDragon33/Software-Blueprint-Hub'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/candidate/enterprise-optimization-20261127' || github.ref == 'refs/heads/candidate/bp00-framework-f01-f04') && github.repository == 'BlueDragon33/Software-Blueprint-Hub'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -182,12 +182,29 @@ jobs:
           pnpm install --frozen-lockfile
           npm ci --prefix experiments/d1-publication --no-audit --no-fund
           pnpm prisma:generate
-      - name: Build exact isolated Worker and anonymous D1 smoke
+      - name: Framework delta checks (PR193 candidate only)
+        if: github.ref == 'refs/heads/candidate/bp00-framework-f01-f04'
+        run: |
+          pnpm exec vitest run tests/core/project-readiness.test.ts tests/web/f09-roadmap.test.ts tests/web/f09-gate-navigation.test.ts --fileParallelism=false
+          pnpm exec node --test apps/web/app/projects/\[projectId\]/evidence-graph/evidence-layout.test.mjs apps/web/app/projects/\[projectId\]/prompt/f10-handoff.test.mjs
+      - name: Install Chromium for framework journey (PR193 candidate only)
+        if: github.ref == 'refs/heads/candidate/bp00-framework-f01-f04'
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build exact isolated Worker and scoped D1 smoke
         env:
           EXPECTED_CANDIDATE_REVISION: ${{ github.sha }}
         run: |
           unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_KEY AUTH_SECRET GITHUB_ID GITHUB_SECRET DATABASE_URL BLUEPRINT_OWNER_BOOTSTRAP_PROVIDER BLUEPRINT_OWNER_BOOTSTRAP_SUBJECT BLUEPRINT_ALLOW_LOCAL_HTTP_AUTH
           export CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false
-          bash experiments/d1-publication/build-worker-local.sh --anonymous-only
+          if [[ "$GITHUB_REF" == "refs/heads/candidate/bp00-framework-f01-f04" ]]; then
+            bash experiments/d1-publication/build-worker-local.sh --framework-delta
+          else
+            bash experiments/d1-publication/build-worker-local.sh --anonymous-only
+          fi
       - name: Record narrow build scope
-        run: echo "CANDIDATE_WORKER_BUILD_AND_ANONYMOUS_LOCAL_SMOKE_ONLY; NO_REMOTE_ADMISSION_OR_PUBLICATION"
+        run: |
+          if [[ "$GITHUB_REF" == "refs/heads/candidate/bp00-framework-f01-f04" ]]; then
+            echo "CANDIDATE_WORKER_BUILD_AND_SCOPED_LOCAL_D1_JOURNEY; NO_REMOTE_ADMISSION_OR_PUBLICATION"
+          else
+            echo "CANDIDATE_WORKER_BUILD_AND_ANONYMOUS_LOCAL_SMOKE_ONLY; NO_REMOTE_ADMISSION_OR_PUBLICATION"
+          fi

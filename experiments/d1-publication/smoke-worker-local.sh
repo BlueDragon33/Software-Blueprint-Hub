@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mode="${1:-}"
-if [[ $# -gt 1 || ( $# -eq 1 && "$mode" != "--anonymous-only" ) ]]; then
-  echo "Usage: $0 [--anonymous-only]" >&2; exit 2
+if [[ $# -gt 1 || ( $# -eq 1 && "$mode" != "--anonymous-only" && "$mode" != "--framework-delta" ) ]]; then
+  echo "Usage: $0 [--anonymous-only|--framework-delta]" >&2; exit 2
 fi
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
@@ -70,9 +70,15 @@ if [ "$ready" != 1 ]; then tail -80 "$persist/browser-worker.log"; exit 1; fi
 mkdir -p artifacts
 # Scope fixture secret to the local worker and Playwright process only.
 export D1_BROWSER_REPORT="$persist/browser-results.json"
-if ! pnpm exec playwright test --config experiments/d1-publication/playwright.d1.config.mts --max-failures=1; then
+browser_args=()
+expected_tests=72
+if [[ "$mode" == "--framework-delta" ]]; then
+  browser_args=(--grep "canonical project workspace has stable truthful views")
+  expected_tests=3
+fi
+if ! pnpm exec playwright test --config experiments/d1-publication/playwright.d1.config.mts --max-failures=1 "${browser_args[@]}"; then
   # Do not dump raw requests, cookies, SQL or arbitrary server output.
   grep -Eo 'BLUEPRINT_CANONICAL_READ_FAILURE: [A-Z_]+|BLUEPRINT_WORKER_GATE: [A-Z_]+' "$persist/browser-worker.log" | sort | uniq -c || true
   exit 1
 fi
-node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; const stats=JSON.parse(readFileSync(process.env.D1_BROWSER_REPORT,"utf8")).stats; assert.equal(stats.expected,72);assert.equal(stats.unexpected,0);assert.equal(stats.skipped,0);assert.equal(stats.flaky,0);console.log("D1_BROWSER_FULL_PARITY",JSON.stringify(stats));'
+node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; const stats=JSON.parse(readFileSync(process.env.D1_BROWSER_REPORT,"utf8")).stats; assert.equal(stats.expected,Number(process.argv[1]));assert.equal(stats.unexpected,0);assert.equal(stats.skipped,0);assert.equal(stats.flaky,0);console.log(Number(process.argv[1])===72?"D1_BROWSER_FULL_PARITY":"D1_BROWSER_FRAMEWORK_JOURNEY",JSON.stringify(stats));' "$expected_tests"
