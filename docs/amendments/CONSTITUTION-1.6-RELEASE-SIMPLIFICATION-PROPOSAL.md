@@ -79,3 +79,9 @@ fixture receipt is never Production evidence or an Owner decision.
 
 R39–R41 do not claim the user-facing roadmap has shipped. F01–F12 and the RDM
 pilot still require their own integration and independent acceptance.
+
+## NAV-SUPPORT execution-round conformance (candidate, existing R37)
+
+The existing advisory helper accepted only the three legacy direction IDs even though active R37 exposes three new primary choices. This delta preserves the legacy paths and adds a read-only decision path for the primary choices. It derives the full dependency outline from the authorized scope, prefers independent eligible work over routine questions, counts distinct current-run evidence checkpoints only, and keeps protected decisions separate. A frozen plan revision is distinct from each verified outcome revision and from the final release revision; an authoritative host must validate all record and evidence references before supplying them. Advisory output is not an authenticated task, ACK, verifier, native Chat control or a runner. In an unconnected Chat host keep reviewed copy/handoff and label continuation support honestly. Do not start a relay or transmit work automatically.
+
+Host acceptance remains open: exercise all three choices across multiple substantive turns, retain the panel on a genuine blocked reply, read back a real authenticated WorkPackage handoff, validate changed input/revision, and prove no unauthorized action or duplicate run. Do not count GitHub comments, status-only reads, old checkpoints, or isolated test fixtures as live handoffs. Release and protected approvals remain separate.
