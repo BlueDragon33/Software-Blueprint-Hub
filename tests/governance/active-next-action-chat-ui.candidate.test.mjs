@@ -240,3 +240,21 @@ test("NAV both editors have composition guards and a canonical coordination tabl
   assert.ok(component.includes('<table aria-label="Bảng điều phối NAV-SUPPORT"'));
   for(const label of ["1 lượt","2 lượt","Hoàn thiện đợi Publish","Đã làm","Đang ở đâu","Tiếp theo"]) assert.ok(component.includes(label));
 });
+
+
+test("Graph and NAV share the same source-bound Prompt page without inferring ACK",()=>{
+  const page=readFileSync(new URL("../../apps/web/app/projects/[projectId]/prompt/page.tsx",import.meta.url),"utf8");
+  assert.ok(page.includes("inspectSourceFromProfile("));
+  assert.ok(page.includes("rows: projectRoadmap(workspace.projectId, source.workPackages)"));
+  assert.ok(page.includes("workPackages={source.workPackages}"));
+  assert.ok(page.includes("qualityGates={source.qualityGates}"));
+  assert.ok(page.includes("Next Action canonical work queue"));
+  assert.ok(page.includes("Người nhận, ACK và quyền thực thi không được xác minh"));
+  assert.ok(page.includes("<NavSupportContinuation"));
+  const browser=readFileSync(new URL("../../experiments/d1-publication/browser/app-shell.pw.ts",import.meta.url),"utf8");
+  assert.ok(browser.includes('page.goto("/projects/project%3Ablueprint-os/prompt")'));
+  assert.ok(browser.includes("Graph Intelligence Studio"));
+  const runner=readFileSync(new URL("../../experiments/d1-publication/smoke-worker-local.sh",import.meta.url),"utf8");
+  assert.ok(runner.includes('--nav-r41-only'));
+  assert.ok(runner.includes('--grep-invert "NAV R41 exact Unicode"'));
+});
