@@ -1,3 +1,4 @@
+import { amIntakeBinding, amIntakeRegistrySnapshot, assertAmIntakeReconciliation, assertAmIntakeEmpty, assertAmIntakeConfirmation } from "../../apps/web/src/server/am-profile-intake.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -257,4 +258,47 @@ test("Graph and NAV share the same source-bound Prompt page without inferring AC
   const runner=readFileSync(new URL("../../experiments/d1-publication/smoke-worker-local.sh",import.meta.url),"utf8");
   assert.ok(runner.includes('--nav-r41-only'));
   assert.ok(runner.includes('--grep-invert "NAV R41 exact Unicode"'));
+});
+
+
+test("AM intake accepts only the unique registered B4 repository identity",()=>{
+  const row={repository:"BlueDragon33/Application-Management",projectId:"project:application-management",blueprintLevel:"B4",branch:"main"};
+  const binding=amIntakeBinding([row]);
+  assert.equal(binding.profileId,"profile:application-management");
+  assert.throws(()=>amIntakeBinding([]));
+  assert.throws(()=>amIntakeBinding([row,row]));
+  assert.throws(()=>amIntakeBinding([{...row,blueprintLevel:"B2"}]));
+});
+test("AM intake blocks exact IDs and possible aliases, with stable unrelated registry snapshot",()=>{
+  const binding=amIntakeBinding([{repository:"BlueDragon33/Application-Management",projectId:"project:application-management",blueprintLevel:"B4",branch:"main"}]);
+  const unrelated={projectId:"project:other",profileId:"profile:other",name:"Other",recordVersion:1,updatedAt:"2026-12-05"};
+  assert.equal(amIntakeRegistrySnapshot([unrelated],binding),amIntakeRegistrySnapshot([{...unrelated}],binding));
+  assert.throws(()=>amIntakeRegistrySnapshot([{...unrelated,projectId:binding.projectId}],binding));
+  assert.throws(()=>amIntakeRegistrySnapshot([{...unrelated,profileId:binding.profileId}],binding));
+  assert.throws(()=>amIntakeRegistrySnapshot([{...unrelated,name:"Application_Management"}],binding));
+});
+test("AM intake requires reconciliation and rejects existing related state",()=>{
+  assert.throws(()=>assertAmIntakeReconciliation("receipt-123",false));
+  assert.throws(()=>assertAmIntakeReconciliation("",true));
+  assert.doesNotThrow(()=>assertAmIntakeReconciliation("receipt-123",true));
+  assert.doesNotThrow(()=>assertAmIntakeEmpty(null,[],[]));
+  assert.throws(()=>assertAmIntakeEmpty({},[],[]));
+  assert.throws(()=>assertAmIntakeEmpty(null,[{}],[]));
+  assert.throws(()=>assertAmIntakeEmpty(null,[],[{}]));
+});
+test("AM intake confirmation binds exact reviewed identity and preview",()=>{
+  assert.doesNotThrow(()=>assertAmIntakeConfirmation("fresh","fresh","project:application-management"));
+  assert.throws(()=>assertAmIntakeConfirmation("old","fresh","project:application-management"));
+  assert.throws(()=>assertAmIntakeConfirmation("fresh","fresh","project:other"));
+});
+test("AM intake uses existing server authority, exact pair creation and readback",()=>{
+  const actions=readFileSync(new URL("../../apps/web/app/actions.ts",import.meta.url),"utf8");
+  const part=actions.slice(actions.indexOf("async function prepareAmIntake"),actions.indexOf("export async function createCanonicalWorkAction"));
+  assert.ok(part.includes("requireConstitutionalAuthority(actor)"));
+  assert.ok(part.includes('require(actor, binding.projectId, "PROJECT_MUTATE")'));
+  assert.ok(part.includes("assertAmIntakeConfirmation(expectedFingerprint, prepared.fingerprint, reviewedIdentity)"));
+  assert.ok(part.includes("prepared.runtime.profiles.create(actor, profile)"));
+  assert.ok(part.includes("prepared.runtime.profiles.read(actor, profile.projectId)"));
+  assert.ok(!part.includes("newCanonicalIds("));
+  assert.ok(!part.includes("createWorkPackage("));
 });

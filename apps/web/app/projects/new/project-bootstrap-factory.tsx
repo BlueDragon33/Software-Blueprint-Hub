@@ -9,7 +9,9 @@ import { useMemo, useState, useTransition } from "react";
 
 import {
   createCanonicalProjectFromBootstrapAction,
-  createProjectBootstrapPreviewAction
+  createProjectBootstrapPreviewAction,
+  previewRegisteredAmIntakeAction,
+  confirmRegisteredAmIntakeAction
 } from "../../actions";
 
 const levelLabels = {
@@ -62,17 +64,21 @@ function humanize(id: string): string {
     .replaceAll("-", " ");
 }
 
-export function ProjectBootstrapFactory() {
+export function ProjectBootstrapFactory({ governedAm = false }: { readonly governedAm?: boolean } = {}) {
   const router = useRouter();
-  const [intent, setIntent] = useState<ProjectBootstrapIntent>(defaultIntent);
+  const [intent, setIntent] = useState<ProjectBootstrapIntent>(() => governedAm ? { ...defaultIntent, name: "Application Management", minimumBlueprintLevel: "B4" } : defaultIntent);
   const [primaryUsersText, setPrimaryUsersText] = useState(
-    joinList(defaultIntent.primaryUsers)
+    governedAm ? "" : joinList(defaultIntent.primaryUsers)
   );
   const [jobsText, setJobsText] = useState(
-    joinList(defaultIntent.jobsToBeDone)
+    governedAm ? "" : joinList(defaultIntent.jobsToBeDone)
   );
   const [integrationsText, setIntegrationsText] = useState("");
   const [plan, setPlan] = useState<ProjectBootstrapPlan | null>(null);
+  const [reconciliationRef, setReconciliationRef] = useState("");
+  const [reconciled, setReconciled] = useState(false);
+  const [intakeFingerprint, setIntakeFingerprint] = useState("");
+  const [intakeReview, setIntakeReview] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -102,6 +108,14 @@ export function ProjectBootstrapFactory() {
   function preview(): void {
     setFeedback(null);
     startTransition(async () => {
+      setIntakeReview(false);
+      if (governedAm) {
+        const result = await previewRegisteredAmIntakeAction(currentIntent(), {reference:reconciliationRef,confirmed:reconciled});
+        if (!result.ok) { setPlan(null); setFeedback(result.message); return; }
+        setPlan(result.value.plan); setIntakeFingerprint(result.value.fingerprint);
+        setFeedback("Review the exact AM profile and confirm only after reconciliation.");
+        return;
+      }
       const result = await createProjectBootstrapPreviewAction(currentIntent());
       if (!result.ok) {
         setPlan(null);
@@ -123,9 +137,9 @@ export function ProjectBootstrapFactory() {
 
     setFeedback(null);
     startTransition(async () => {
-      const result = await createCanonicalProjectFromBootstrapAction(
-        currentIntent()
-      );
+      const result = governedAm
+        ? await confirmRegisteredAmIntakeAction(currentIntent(), {reference:reconciliationRef,confirmed:reconciled}, intakeFingerprint, intakeReview ? "project:application-management" : "")
+        : await createCanonicalProjectFromBootstrapAction(currentIntent());
       if (!result.ok) {
         setFeedback(result.message);
         return;
@@ -143,6 +157,7 @@ export function ProjectBootstrapFactory() {
       <header className="bootstrap-hero">
         <div>
           <p className="eyebrow">Project Bootstrap Factory</p>
+          {governedAm ? <p role="status">Registered intake · BlueDragon33/Application-Management · project:application-management · B4</p> : <p><a href="/projects/new?intake=am">Intake existing governed Application Management (System Owner)</a></p>}
           <h1>From software idea to an evidence-ready engineering starting point.</h1>
           <p className="lede">
             Describe the project. Blueprint OS recommends the minimum safe
@@ -176,6 +191,7 @@ export function ProjectBootstrapFactory() {
               <span>Project name</span>
               <input
                 value={intent.name}
+                readOnly={governedAm}
                 onChange={(event) => patch("name", event.target.value)}
               />
             </label>
@@ -421,11 +437,21 @@ export function ProjectBootstrapFactory() {
             </label>
           </div>
 
+          {governedAm ? <section className="bootstrap-boundary">
+            <h3>Reconcile exact identity before intake</h3>
+            <p>Use the authorized Hub D1 readback and registry/backup review. An operator reference is not a verified machine receipt. Do not enter credentials or raw records.</p>
+            <label>Reconciliation receipt reference
+              <input value={reconciliationRef} onChange={event => {setReconciliationRef(event.target.value);setPlan(null);setIntakeReview(false);}} />
+            </label>
+            <label><input type="checkbox" checked={reconciled} onChange={event => {setReconciled(event.target.checked);setPlan(null);setIntakeReview(false);}} />
+              I verified zero Project/Profile/work/gate rows at the registered ID and reconciled aliases and retained backups. No equivalent AM project remains.
+            </label>
+          </section> : null}
           <div className="bootstrap-actions">
             <button
               type="button"
               className="primary-button"
-              disabled={isPending}
+              disabled={isPending || (governedAm && (!reconciled || !reconciliationRef.trim()))}
               onClick={preview}
             >
               {isPending ? "Resolving…" : "Generate Bootstrap Plan"}
@@ -434,10 +460,10 @@ export function ProjectBootstrapFactory() {
               <button
                 type="button"
                 className="secondary-button"
-                disabled={isPending}
+                disabled={isPending || (governedAm && !intakeReview)}
                 onClick={confirmCanonical}
               >
-                Confirm & create canonical project
+                {governedAm ? "Confirm exact registered AM intake" : "Confirm & create canonical project"}
               </button>
             ) : null}
           </div>
@@ -526,6 +552,12 @@ export function ProjectBootstrapFactory() {
                 ))}
               </div>
 
+              {governedAm ? <section className="bootstrap-boundary">
+                <h3>Exact profile to create</h3>
+                <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(plan.profile,null,2)}</pre>
+                <label><input type="checkbox" checked={intakeReview} onChange={event => setIntakeReview(event.target.checked)}/> I reviewed this exact profile and authorize intake under project:application-management.</label>
+                <p>No WorkPackage, role, grant, ACK or Gate PASS is created by this intake.</p>
+              </section> : null}
               <div className="bootstrap-boundary">
                 <strong>Authority boundary</strong>
                 <p>

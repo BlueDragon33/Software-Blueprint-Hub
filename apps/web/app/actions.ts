@@ -277,7 +277,10 @@ export async function generatePromptPreviewAction(
 }
 
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import governed from "../../../control/constitution-governed-repositories.json";
+import { amIntakeBinding, amIntakeRegistrySnapshot, assertAmIntakeReconciliation,
+  assertAmIntakeEmpty, assertAmIntakeConfirmation } from "../src/server/am-profile-intake.mjs";
 import { BlueprintResolutionConflictError } from "@blueprint-os/application";
 import { getBlueprintServerRuntime } from "../src/server/runtime";
 import { resolveWebActor, resolveWebIdentity } from "../src/auth/server-actor";
@@ -472,6 +475,101 @@ export async function createCanonicalProjectFromBootstrapAction(
         bootstrapPlan
       }
     };
+  } catch (error) {
+    return canonicalFailure(error);
+  }
+}
+
+
+/** Existing Bootstrap Factory, exact registered AM identity. No release or workflow authority. */
+export interface AmIntakeReconciliation {
+  readonly reference: string;
+  readonly confirmed: boolean;
+}
+
+async function prepareAmIntake(
+  actor: NonNullable<Awaited<ReturnType<typeof resolveWebActor>>>,
+  input: ProjectBootstrapIntent,
+  reconciliation: AmIntakeReconciliation
+) {
+  const runtime = getBlueprintServerRuntime();
+  await runtime.authority.requireConstitutionalAuthority(actor);
+  const binding = amIntakeBinding(governed.repositories);
+  await runtime.authority.require(actor, binding.projectId, "PROJECT_MUTATE");
+  assertAmIntakeReconciliation(reconciliation?.reference, reconciliation?.confirmed);
+  const [registry, existing, work, gates] = await Promise.all([
+    runtime.registry.list(actor),
+    runtime.profiles.read(actor, binding.projectId),
+    runtime.workQuality.listWorkPackages(actor, binding.projectId),
+    runtime.workQuality.listQualityGates(actor, binding.projectId)
+  ]);
+  assertAmIntakeEmpty(existing, work, gates);
+  const snapshot = amIntakeRegistrySnapshot(registry, binding);
+  if (input.name !== "Application Management") throw new TypeError("AM intake requires its registered project name");
+  const plan = createProjectBootstrapPlan({
+    ...input, minimumBlueprintLevel: input.minimumBlueprintLevel === "B5" ? "B5" : binding.blueprintLevel
+  });
+  if (plan.recommendation.level !== binding.blueprintLevel) {
+    throw new TypeError("Profile engineering depth differs from the governed B4 registration; reconcile first");
+  }
+  const profile: ProjectProfile = {
+    ...structuredClone(plan.profile), id: binding.profileId, projectId: binding.projectId,
+    extensions: { ...(plan.profile.extensions ?? {}), governedRepository: binding.repository,
+      operatorReconciliationReference: reconciliation.reference }
+  };
+  if (!validateProjectProfile(profile).valid) throw new TypeError("Exact-ID AM profile is invalid");
+  const resolved = resolveFoundationBlueprintPreview(profile);
+  if (resolved.status === "conflict") throw new TypeError("Exact-ID AM profile has a blueprint conflict");
+  const fingerprint = createHash("sha256").update(JSON.stringify([
+    actor.principalId, binding, snapshot, plan.intentFingerprint, profile, resolved.blueprint
+  ])).digest("hex");
+  return { runtime, profile, plan: { ...plan, profile, blueprint: resolved.blueprint }, fingerprint };
+}
+
+export async function previewRegisteredAmIntakeAction(
+  input: ProjectBootstrapIntent,
+  reconciliation: AmIntakeReconciliation
+): Promise<CanonicalActionResult<{ plan: ProjectBootstrapPlan; fingerprint: string }>> {
+  const actor = await resolveWebActor();
+  if (!actor) return { ok:false, kind:"authentication", message:"Sign in as the existing System Owner." };
+  try {
+    const prepared = await prepareAmIntake(actor, input, reconciliation);
+    return { ok:true, value:{plan:prepared.plan, fingerprint:prepared.fingerprint} };
+  } catch (error) {
+    if (error instanceof Error && /reconcile|Existing AM state|Intake preview/i.test(error.message)) {
+      return {ok:false,kind:"conflict",message:"Existing or changed AM state; reconcile before intake."};
+    }
+    return canonicalFailure(error);
+  }
+}
+
+export async function confirmRegisteredAmIntakeAction(
+  input: ProjectBootstrapIntent,
+  reconciliation: AmIntakeReconciliation,
+  expectedFingerprint: string,
+  reviewedIdentity: string
+): Promise<CanonicalActionResult<{ profile: ProjectProfile }>> {
+  const actor = await resolveWebActor();
+  if (!actor) return { ok:false, kind:"authentication", message:"Sign in as the existing System Owner." };
+  try {
+    const prepared = await prepareAmIntake(actor, input, reconciliation);
+    assertAmIntakeConfirmation(expectedFingerprint, prepared.fingerprint, reviewedIdentity);
+    const now = new Date().toISOString();
+    const profile: ProjectProfile = {
+      ...prepared.profile, meta: { ...prepared.profile.meta, createdAt:now, updatedAt:now },
+      extensions: { ...prepared.profile.extensions, bootstrapPreviewFingerprint:prepared.plan.intentFingerprint,
+        bootstrapConfirmedAt:now }
+    };
+    // Existing service checks PROJECT_MUTATE, schema, version and templates.
+    // Atomic pair creation fails on an existing Project even if its Profile is missing.
+    // Never update, upsert or generate a new UUID here.
+    const stored = await prepared.runtime.profiles.create(actor, profile);
+    const readback = await prepared.runtime.profiles.read(actor, profile.projectId);
+    if (!readback || readback.profile.id !== stored.profile.id ||
+        readback.profile.meta.recordVersion !== stored.profile.meta.recordVersion) {
+      return {ok:false,kind:"runtime",message:"Intake outcome needs reconciliation. Read the existing profile; do not retry creation."};
+    }
+    return { ok:true, value:{profile:readback.profile} };
   } catch (error) {
     return canonicalFailure(error);
   }
