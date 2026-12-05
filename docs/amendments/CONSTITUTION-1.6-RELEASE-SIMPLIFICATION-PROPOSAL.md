@@ -1,0 +1,93 @@
+# Constitution 1.6: release simplification proposal
+
+**Status: draft, not ratified, not admitted for publication.** The active policy
+remains 1.5.0. This proposal is separate from changes to the application release
+experience. Neither authorizes a Production rollout, migration, or propagation.
+
+## Proposed operating rules
+
+- **One existing record.** Constitution Center displays the current amendment,
+  its evidence, the next legal step and the actual blocker. Resume the same
+  record after an interruption. Do not send the Owner back to Work or require
+  copying a commit, digest, run number, or fixed receipt text.
+- **Reuse exact evidence; validate the delta.** Reuse evidence only if the
+  scope, source, applicable policy, workflow and independent authority still
+  match. Differences in code, rules or release profile reopen only affected
+  checks. Run any Full Gate explicitly required by the existing release policy.
+- **Batch eligible work and keep human decisions distinct.** Prepare one
+  concise decision brief. Do not request duplicate approval for the same
+  unchanged scope. Owner ratification and bounded Production release approval
+  remain separate. The assistant may read, prepare and verify; it may not
+  ratify, override a gate, or deploy without the separate scoped authority.
+- **Recover only reversible work.** Resume inspection or evidence preparation
+  after transient failures without writes. If a deployment was attempted and
+  its result is uncertain, reconcile attempt, version inventory and live
+  traffic before deciding any further action. No automatic replay or rollback.
+- **Separate law from delivery infrastructure.** Maintain one authorized path
+  using the existing canonical repository, recorder and release controls.
+  Do not require a new Preview, schema migration, or runner per amendment.
+  Use the permitted environment that can produce the required evidence, and
+  record genuine infrastructure blockers separately from missing decisions.
+- **Measure friction and outcomes.** For each release, use time from proposal
+  readiness to verified activation, number of manual Owner actions, resumptions,
+  and duplicate checks avoided, with timestamps and the reason for each
+  blocked interval. Record verified activation only after real runtime and
+  canonical evidence agree. Do not claim a shorter release until measured.
+
+## Checkout acceptance
+
+Replay NAV-SUPPORT 1.4→1.5 using the reviewed source `8d41edb5` and Full Gate
+`47389160492` as the historical reference, distinct from release verification
+on `6898ec66` / `47403295345`. On the normal route the Owner sees verified
+provenance and does not type either run ID. A pending, stale, ambiguous, failed,
+or unattested run cannot count. Candidate verification never licenses
+Production, and the runtime version banner alone never proves activation.
+
+Before adopting this proposal: complete independent review of the selected
+change, seal the actual 1.6 candidate, then ratify and publish via the existing
+controlled process. Do not cut a 1.6 version number merely to turn checks green.
+
+## Candidate for independent review
+
+The inactive operating-evidence patch adds three rules while preserving R1–R38:
+
+- **R39:** exact evidence reuse, durable resumption, separate diagnoses for
+  missing evidence, provider capability and human authority, and measurable
+  release friction.
+- **R40:** evidence-backed capability, targeted training and independent
+  reassessment. Product maturity at 80% is only grounds for considering a
+  release, never a substitute for any mandatory gate.
+- **R41:** authorized one-action execution, visible progress and blockers from
+  existing records, and real product-journey acceptance before claiming value.
+
+The [review seal](../../control/candidates/constitution-1.6-operating-evidence-review.json)
+binds the [eight-path patch](CONSTITUTION-1.6-OPERATING-EVIDENCE-PUBLICATION.candidate.patch)
+to the verified 1.5 authority set. These are review bytes, not a Release Gate
+artifact. The existing active manifests, publication profile, release workflows,
+Production route, and historical adoption records are unchanged. A future
+admission must bind an identified independent review and its exact source before
+the protected CI path can emit 1.6 publication evidence.
+
+For early acceptance, replay the patch:
+`pnpm exec vitest run tests/application/constitution-1.6-review.test.ts`.
+With the existing locked isolated D1 dependencies installed, exercise the
+amendment lifecycle:
+`pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts constitution-1.6-review-lifecycle`.
+This second check uses real isolated D1 and the existing application service,
+but substitutes the external GitHub verification and browser session. Its
+fixture receipt is never Production evidence or an Owner decision.
+
+R39–R41 do not claim the user-facing roadmap has shipped. F01–F12 and the RDM
+pilot still require their own integration and independent acceptance.
+
+## NAV-SUPPORT execution-round conformance (candidate, existing R37)
+
+The existing advisory helper accepted only the three legacy direction IDs even though active R37 exposes three new primary choices. This delta preserves the legacy paths and adds a read-only decision path for the primary choices. It derives the full dependency outline from the authorized scope, prefers independent eligible work over routine questions, counts distinct current-run evidence checkpoints only, and keeps protected decisions separate. A frozen plan revision is distinct from each verified outcome revision and from the final release revision; an authoritative host must validate all record and evidence references before supplying them. Advisory output is not an authenticated task, ACK, verifier, native Chat control or a runner. In an unconnected Chat host keep reviewed copy/handoff and label continuation support honestly. Do not start a relay or transmit work automatically.
+
+Host acceptance remains open: exercise all three choices across multiple substantive turns, retain the panel on a genuine blocked reply, read back a real authenticated WorkPackage handoff, validate changed input/revision, and prove no unauthorized action or duplicate run. Do not count GitHub comments, status-only reads, old checkpoints, or isolated test fixtures as live handoffs. Release and protected approvals remain separate.
+
+### Hub fallback surface (candidate only)
+
+The existing BP-00 Prompt Workspace now offers an interactive **manual** handoff panel: select purpose and round mode, explicitly generate an editable six-stage outline, review the exact text, then copy. Creating, editing and copying this draft do not issue a task, send a chat message or grant authority. The source must have a current Prompt Projection; snapshot ID/hash, source revision, mode, purpose and requirements bind the draft, and changing the scope or text clears review. Clipboard failure falls back to selecting the text. Keep the existing canonical WorkPackage board and do not install or imitate native ChatGPT widgets.
+
+Author verification used isolated Chromium at 1280 and 390 CSS pixels with the actual React component and a synthetic source snapshot: keyboard selection for all three modes; distinct output; L0–L5 outline; exact review and invalidation on text, purpose and revision changes; fallback selection; stale source blocked; no non-GET traffic. Scoped TypeScript and the 64-test NAV contract suite passed. This is not a full authenticated Worker run, phone test, actual business ACK or proof a ChatGPT interaction card survives consecutive turns.

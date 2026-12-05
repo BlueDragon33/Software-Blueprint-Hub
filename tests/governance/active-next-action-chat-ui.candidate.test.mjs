@@ -101,3 +101,86 @@ test("each selected execution direction has a distinct explicit stop instruction
 import {combineReleaseVitestReports} from "../../scripts/release-gate-vitest-reports.mjs";
 const makeVitestReport=(name,statuses)=>({numTotalTests:statuses.length,numPassedTests:statuses.filter(s=>s==="passed").length,numFailedTests:statuses.filter(s=>s==="failed").length,numPendingTests:statuses.filter(s=>s==="pending").length,numTodoTests:0,testResults:[{name,assertionResults:statuses.map(status=>({status}))}]});
 test("protected manual gate combines disjoint actual Vitest results without masking skips",()=>{const pub=makeVitestReport("/repo/tests/unit/ordinary.test.ts",["passed","pending"]);const bridge=makeVitestReport("/repo/tests/application/prompt-workflow-live-private-bridge.test.ts",Array(8).fill("passed"));assert.deepEqual(combineReleaseVitestReports(pub,bridge),{passed:9,failed:0,skipped:1});assert.throws(()=>combineReleaseVitestReports(bridge,bridge),/already present/);assert.throws(()=>combineReleaseVitestReports(pub,makeVitestReport(bridge.testResults[0].name,Array(7).fill("passed"))),/eight private/);assert.throws(()=>combineReleaseVitestReports(pub,makeVitestReport("/repo/tests/unit/unrelated.test.ts",Array(8).fill("passed"))),/eight private/);assert.throws(()=>combineReleaseVitestReports(pub,makeVitestReport(bridge.testResults[0].name,[...Array(7).fill("passed"),"pending"])),/eight private/);assert.throws(()=>combineReleaseVitestReports({...pub,numPassedTests:2},bridge),/Inconsistent/);assert.throws(()=>combineReleaseVitestReports(pub),/Unpartitioned gate requires/);assert.deepEqual(combineReleaseVitestReports(bridge),{passed:8,failed:0,skipped:0});});
+
+const roundStep=(id,packageId,options={})=>step(id,{packageId,...options});
+const round=(steps,options={})=>decideContinuation({mode:"TWO_ROUNDS",sourceVerified:true,scopeAuthorized:true,revision:"exact-source",runId:"current-run",steps,...options});
+const proof=(packageId,id,options={})=>({packageId,runId:"current-run",revision:"exact-source",outcomeRevision:"verified-outcome-"+id,checkpointRef:"canonical:checkpoint:"+id,changedStepIds:[id],...options});
+
+test("R37 rounds: three reviewed prompt choices preserve their own continuation instructions",()=>{
+  for(const mode of ["ONE_ROUND","TWO_ROUNDS","FINISH_PRODUCT"]){
+    const context={...ctx,mode};
+    const draft=executionDirectionInstruction(mode);
+    const reviewed=promptReviewTransition(promptReviewTransition(initialPromptReview(),{type:"GENERATE",context,draft}),{type:"REVIEW"});
+    assert.equal(canSendReviewedPrompt(reviewed,context),true);
+    assert.equal(canSendReviewedPrompt(reviewed,{...context,mode:mode==="ONE_ROUND"?"TWO_ROUNDS":"ONE_ROUND"}),false);
+  }
+  assert.equal(new Set(["ONE_ROUND","TWO_ROUNDS","FINISH_PRODUCT"].map(executionDirectionInstruction)).size,3);
+});
+
+test("R37 rounds: complete plan is generated from existing scope; blocked P0 does not stall independent P1",()=>{
+  const result=round([roundStep("later","b",{dependsOn:["gate"]}),roundStep("gate","a",{state:"HUMAN_REQUIRED"}),roundStep("independent","c",{priority:"P1"})]);
+  assert.ok(result.plan.findIndex(s=>s.id==="gate")<result.plan.findIndex(s=>s.id==="later"));
+  assert.equal(result.stepId,"independent");
+  assert.deepEqual(result.progress,{completed:0,target:2});
+});
+
+test("R37 rounds: 1/1 stops only after distinct checkpoint readback; existing done states do not count",()=>{
+  const steps=[roundStep("a","wp1",{state:"VERIFIED_DONE"}),roundStep("b","wp2")];
+  const input={mode:"ONE_ROUND"};
+  assert.equal(round(steps,input).stepId,"b");
+  assert.equal(round(steps,{...input,activePackage:"wp1"}).action,"CHECKPOINT_REQUIRED");
+  assert.equal(round(steps,{...input,proofs:[proof("wp1","a")]}).action,"ROUND_LIMIT_REACHED");
+  assert.equal(round(steps,{...input,proofs:[proof("wp1","a",{changedStepIds:[]})]}).reason,"UNVERIFIED_COMPLETION");
+});
+
+test("R37 rounds: 2/2 reselects after first checkpoint and rejects replay, stale source or nonmaterial completion",()=>{
+  const done=state=>roundStep("a","wp1",{state});
+  const first=proof("wp1","a"),second=proof("wp2","b");
+  const a=done("VERIFIED_DONE"), b=roundStep("b","wp2",{state:"VERIFIED_DONE"});
+  const atOne=round([a,roundStep("b","wp2")],{proofs:[first]});
+  assert.equal(atOne.stepId,"b");
+  assert.deepEqual(atOne.progress,{completed:1,target:2});
+  const atTwo=round([a,b],{proofs:[first,second]});
+  assert.equal(atTwo.action,"ROUND_LIMIT_REACHED");
+  assert.deepEqual(atTwo.progress,{completed:2,target:2});
+  for(const bad of [[first,first],[first,{...second,revision:"stale"}],[first,{...second,runId:"old"}],
+                    [first,{...second,checkpointRef:first.checkpointRef}],[first,{...second,changedStepIds:["a"]}]]){
+    assert.equal(round([a,b],{proofs:bad}).reason,"UNVERIFIED_COMPLETION");
+  }
+  assert.equal(round([done("READY"),b],{proofs:[first]}).reason,"UNVERIFIED_COMPLETION");
+});
+
+test("R37 rounds: a partial cycle saves without counting or interrupting independent work",()=>{
+  const result=round([roundStep("a","wp1",{state:"CAPABILITY_BLOCKED"}),roundStep("b","wp2")],{activePackage:"wp1"});
+  assert.equal(result.action,"RESELECT_SCOPE");
+  assert.equal(result.stepId,"b");
+  assert.equal(result.progress.completed,0);
+});
+
+test("R37 rounds: only named protected decisions can ask; independent work goes first",()=>{
+  const decision={owner:"Owner",reference:"canonical:decision:17",question:"Approve exact release scope?"};
+  const gate=roundStep("approve","wp1",{state:"HUMAN_REQUIRED",decision});
+  assert.equal(round([gate,roundStep("repair","wp2",{priority:"P1"})]).stepId,"repair");
+  assert.equal(round([{...gate,decision:undefined}]).action,"BLOCKED");
+  assert.deepEqual(round([gate]).decision,decision);
+  assert.equal(round([{...gate,authorized:false}]).action,"BLOCKED");
+});
+
+test("R37 rounds: recover boundedly; preserve the five-hour token reserve and reject cycles",()=>{
+  const retry=roundStep("retry","wp1",{state:"RECOVERABLE",distinctRemedies:2});
+  assert.equal(round([retry]).action,"RETRY_STEP");
+  assert.equal(round([{...retry,distinctRemedies:3}]).action,"BLOCKED");
+  assert.equal(round([roundStep("work","wp1")],{tokenWindowUsed:0.8}).action,"SAVE_AND_STOP");
+  assert.equal(round([roundStep("work","wp1")],{tokenWindowUsed:null}).action,"RUN_STEP");
+  assert.equal(round([roundStep("a","wp1",{dependsOn:["b"]}),roundStep("b","wp2",{dependsOn:["a"]})]).reason,"INVALID_DEPENDENCY");
+});
+
+test("R37 rounds: Finish Product is never Publish and needs verified release evidence",()=>{
+  const steps=[roundStep("a","wp1",{state:"VERIFIED_DONE"})];
+  const release={revision:"release-candidate",journeyRef:"test",gatesRef:"review",artifactRef:"artifact",rollbackRef:"rollback",publishDecisionRef:"decision",publishAuthorizationPending:true};
+  assert.equal(round(steps,{mode:"FINISH_PRODUCT"}).action,"BLOCKED");
+  assert.equal(round(steps,{mode:"FINISH_PRODUCT",releaseRevision:"release-candidate",release:{...release,revision:"wrong"}}).action,"BLOCKED");
+  assert.equal(round(steps,{mode:"FINISH_PRODUCT",releaseRevision:"release-candidate",release:{...release,artifactRef:""}}).action,"BLOCKED");
+  assert.equal(round([], {mode:"FINISH_PRODUCT",releaseRevision:"release-candidate",release}).action,"BLOCKED");
+  assert.equal(round(steps,{mode:"FINISH_PRODUCT",releaseRevision:"release-candidate",release}).action,"READY_FOR_PUBLISH");
+});

@@ -10,6 +10,7 @@ import type { ConstitutionAuthoritySetAttestation } from "@blueprint-os/core";
 
 const repository = "BlueDragon33/Software-Blueprint-Hub";
 const githubUserAgent = "Software-Blueprint-Hub/constitution-publication";
+const fullGatePaths = [".github/workflows/ci.yml", ".github/workflows/release-gate.yml"];
 const requiredSteps = ["Install dependencies", "Generate Prisma Client", "Validate Prisma schema", "Migrate empty PostgreSQL database",
   "Verify migration status", "Universal Constitution compliance", "Constitution authority-set atomicity", "Constitution ecosystem snapshot",
   "Constitution compliance matrix snapshot", "Generated contract drift", "Schema compatibility", "Source-of-truth contradiction gate",
@@ -30,7 +31,7 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
   }
   // Workers supports manual, not error. Only successful responses pass the existing status guards;
   // the sole accepted redirect is the explicitly validated artifact download below.
-  private async request(url: string, stage: "run" | "jobs" | "artifacts" | "main"): Promise<Response> {
+  private async request(url: string, stage: "run" | "runs" | "jobs" | "artifacts" | "main"): Promise<Response> {
     const token = this.options.token ?? await this.options.tokenProvider?.();
     const response = await this.http(url, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000),
       headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": githubUserAgent,
@@ -43,7 +44,7 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
     }
     return response;
   }
-  private async api<T>(path: string, stage: "run" | "jobs" | "artifacts" | "main"): Promise<T> {
+  private async api<T>(path: string, stage: "run" | "runs" | "jobs" | "artifacts" | "main"): Promise<T> {
     return (await this.request(`https://api.github.com/repos/${repository}/${path}`, stage)).json() as Promise<T>;
   }
   private async raw(revision: string, path: string): Promise<string> {
@@ -81,26 +82,56 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
     }
     return readConstitutionArtifactZip(Buffer.concat(chunks), digest);
   }
+  private exactSuccessfulRun(run: ProviderRun, revision: string): boolean {
+    return Number.isSafeInteger(run.id) && run.id > 0 && run.head_sha === revision &&
+      run.status === "completed" && run.conclusion === "success" && run.repository?.full_name === repository &&
+      ["push", "workflow_dispatch"].includes(run.event) && fullGatePaths.includes(run.path) &&
+      Number.isInteger(run.run_attempt) && run.run_attempt >= 1;
+  }
+  private async hasCompleteGate(run: ProviderRun): Promise<boolean> {
+    const { jobs } = await this.api<{ jobs: ProviderJob[] }>(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`, "jobs");
+    const gate = jobs.find(job => job.name === "release-gate" && job.run_id === run.id && job.head_sha === run.head_sha);
+    const manifestStep = run.path.endsWith("ci.yml") ? "Generate exact Release Gate evidence manifest" : "Generate Release Gate evidence manifest";
+    return Boolean(gate && gate.status === "completed" && gate.conclusion === "success" &&
+      requiredSteps.concat(manifestStep).every(name => gate.steps.some(step => step.name === name && step.status === "completed" && step.conclusion === "success")) &&
+      gate.steps.every(step => step.status === "completed" && step.conclusion === "success"));
+  }
+  async canonicalMainRevision(): Promise<string> {
+    const { object } = await this.api<{ object: { sha: string } }>("git/ref/heads/main", "main");
+    if (!/^[a-f0-9]{40}$/.test(object?.sha ?? "")) throw new TypeError("Canonical main revision unavailable.");
+    return object.sha;
+  }
+  /** Discovery is not evidence verification or authority. The selected run still passes prepare(). */
+  async findFullGateRun(revision: string): Promise<string> {
+    if (!/^[a-f0-9]{40}$/.test(revision)) throw new TypeError("The reviewed amendment does not name an exact Git revision.");
+    const { total_count: total, workflow_runs: runs } = await this.api<{ total_count: number; workflow_runs: ProviderRun[] }>(
+      `actions/runs?head_sha=${revision}&per_page=20`, "runs");
+    if (!Array.isArray(runs) || !Number.isSafeInteger(total) || total !== runs.length || runs.length > 20) {
+      throw new TypeError("Full Gate discovery could not establish a bounded set of runs for the reviewed revision.");
+    }
+    const candidates = runs.filter(run => this.exactSuccessfulRun(run, revision));
+    if (candidates.length > 6) throw new TypeError("Too many candidate Full Gate runs for this revision. Reconcile CI before proceeding.");
+    const matches = [];
+    for (const run of candidates) {
+      if (await this.hasCompleteGate(run)) matches.push(run);
+    }
+    if (matches.length > 1) throw new TypeError("More than one complete Full Gate was found for this revision. Reconcile CI evidence before proceeding.");
+    if (!matches[0]) throw new TypeError("No complete Full Gate for the reviewed revision. Check the existing GitHub run or wait for it to finish.");
+    return String(matches[0].id);
+  }
   async prepare(revision: string, runId: string): Promise<ConstitutionPublicationCandidate> {
     if (!/^[a-f0-9]{40}$/.test(revision) || !/^\d+$/.test(runId)) throw new TypeError("Exact publication SHA/run required");
     if (!/^[a-f0-9]{40}$/.test(this.options.runtimeRevision ?? "")) throw new TypeError("Trusted deployment workflow revision unavailable");
     const run = await this.api<ProviderRun>(`actions/runs/${runId}`, "run");
-    if (run.id !== Number(runId) || run.head_sha !== revision || run.status !== "completed" || run.conclusion !== "success" ||
-        run.repository?.full_name !== repository || !["push", "workflow_dispatch"].includes(run.event) ||
-        ![".github/workflows/ci.yml", ".github/workflows/release-gate.yml"].includes(run.path) ||
-        !Number.isInteger(run.run_attempt) || run.run_attempt < 1) throw new TypeError("Full Gate provenance mismatch");
-    const [{ jobs }, { artifacts }, originals, workflow, trustedWorkflow] = await Promise.all([
-      this.api<{ jobs: ProviderJob[] }>(`actions/runs/${runId}/attempts/${run.run_attempt}/jobs?per_page=100`, "jobs"),
+    if (String(run.id) !== runId || !this.exactSuccessfulRun(run, revision)) throw new TypeError("Full Gate provenance mismatch");
+    const [complete, { artifacts }, originals, workflow, trustedWorkflow] = await Promise.all([
+      this.hasCompleteGate(run),
       this.api<{ artifacts: ProviderArtifact[] }>(`actions/runs/${runId}/artifacts?per_page=100`, "artifacts"),
       this.files(revision),
       this.raw(revision, run.path), this.raw(this.options.runtimeRevision!, run.path)
     ]);
     if (workflow !== trustedWorkflow) throw new TypeError("Full Gate workflow differs from trusted deployment");
-    const gate = jobs.find(job => job.name === "release-gate" && job.run_id === Number(runId) && job.head_sha === revision);
-    const manifestStep = run.path.endsWith("ci.yml") ? "Generate exact Release Gate evidence manifest" : "Generate Release Gate evidence manifest";
-    if (!gate || gate.status !== "completed" || gate.conclusion !== "success" ||
-        !requiredSteps.concat(manifestStep).every(name => gate.steps.some(step => step.name === name && step.status === "completed" && step.conclusion === "success")) ||
-        gate.steps.some(step => step.status !== "completed" || step.conclusion !== "success")) throw new TypeError("Full Gate checks incomplete/skipped");
+    if (!complete) throw new TypeError("Full Gate checks incomplete/skipped");
     const artifact = artifacts.filter(item => Number.isInteger(item.id) && item.id > 0 && item.name === `release-gate-evidence-${revision}` && item.expired === false &&
       item.workflow_run?.id === Number(runId) && item.workflow_run.head_sha === revision && /^sha256:[a-f0-9]{64}$/.test(item.digest)).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
     if (!artifact) throw new TypeError("Full Gate artifact missing/expired");
@@ -140,9 +171,9 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
       if (JSON.stringify(candidate.attestation) !== JSON.stringify(attestation) ||
           this.options.runtimePolicyVersion !== attestation.policyVersion ||
           !/^[a-f0-9]{40}$/.test(this.options.runtimeRevision ?? "")) return false;
-      const main = await this.api<{ object: { sha: string } }>("git/ref/heads/main", "main");
-      if (main.object.sha !== this.options.runtimeRevision) return false;
-      const active = await this.files(main.object.sha);
+      const revision = await this.canonicalMainRevision();
+      if (revision !== this.options.runtimeRevision) return false;
+      const active = await this.files(revision);
       return constitutionPublicationPaths.every(path => active[path] === candidate.files[path]) &&
         attestConstitutionAuthoritySources(active, attestation.sourceRevision, attestation.ciRunId).authoritySetDigest === attestation.authoritySetDigest;
     } catch { return false; }

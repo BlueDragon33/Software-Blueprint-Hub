@@ -1,3 +1,4 @@
+import { NavSupportContinuation } from "./nav-support-continuation";
 import Link from "next/link";
 import { StatusChip } from "@blueprint-os/ui";
 import {
@@ -217,6 +218,17 @@ export default async function PromptPage({
             derived snapshot. It does not mutate project truth.
           </p>
         </section>
+      )}
+
+      {workspace.projectId === "project:blueprint-os" && (
+        <NavSupportContinuation
+          key={JSON.stringify([workspace.projectId,currentSourceRevision,latest?.id,latest?.contentHash,latestIsStale])}
+          projectId={workspace.projectId}
+          currentRevision={currentSourceRevision}
+          snapshotId={latest?.id ?? null}
+          snapshotHash={latest?.contentHash ?? null}
+          snapshotFresh={Boolean(latest && !latestIsStale)}
+        />
       )}
 
       <section className="workspace-section">
