@@ -196,7 +196,7 @@ test("NAV empty generated draft remains editable and unreviewed after reload",()
   assert.ok(component.includes("{draft.generated && <>"));
   assert.ok(component.includes("...current, text, reviewed: false"));
   assert.ok(component.includes("disabled={!canGenerate || !draft.text.trim()}"));
-  assert.ok(component.includes("if (!isReviewed) return;"));
+  assert.ok(component.includes("if (!isReviewed || composing.current !== null) return;"));
 });
 test("NAV restored drafts preserve source invalidation and legacy records",()=>{
   const record={mode:"TWO_ROUNDS",purpose:"FIX",requirements:"keep",workPackageId:"wp:one",text:"Vietnamese nội dung",reviewed:true,revisionBinding:"rev1"};
@@ -213,4 +213,30 @@ test("NAV restored drafts preserve source invalidation and legacy records",()=>{
   assert.equal(restoreNavHandoffDraft(JSON.stringify({...record,generated:true,text:"  "}),"rev1").draft.reviewed,false);
   assert.equal(restoreNavHandoffDraft(JSON.stringify({...record,generated:"true"}),"rev1"),null);
   assert.equal(restoreNavHandoffDraft("{","rev1"),null);
+});
+
+import {resolveNavRequirements} from "../../scripts/navigation-support-execution.candidate.mjs";
+test("NAV requirements keep exact multilingual raw input, blank uses guidance",()=>{
+  for(const raw of ["  Tiếng Việt\nРусский язык  ","  tiếng Việt 😀\r\n","字 中文  ","\tа́бв\n"]){
+    assert.equal(resolveNavRequirements(raw,"guidance"),raw);
+    const saved={mode:"FINISH_PRODUCT",purpose:"IMPROVE",requirements:raw,workPackageId:"wp:one",generated:true,text:raw,reviewed:false,revisionBinding:"rev1"};
+    const restored=restoreNavHandoffDraft(JSON.stringify(saved),"rev1");
+    assert.equal(restored.draft.requirements,raw);
+    assert.equal(restored.draft.text,raw);
+  }
+  for(const raw of [""," ","\t\n"]) assert.equal(resolveNavRequirements(raw,"guidance"),"guidance");
+});
+test("NAV both editors have composition guards and a canonical coordination table",()=>{
+  const component=readFileSync(new URL("../../apps/web/app/projects/[projectId]/prompt/nav-support-continuation.tsx",import.meta.url),"utf8");
+  for(const field of ["requirements","draft"]){
+    assert.ok(component.includes('beginComposition("'+field+'")'));
+    assert.ok(component.includes('endComposition("'+field+'", event.currentTarget.value)'));
+  }
+  assert.ok(component.includes('composingField === null && validSource'));
+  assert.ok(component.includes('if (!canGenerate || composing.current !== null) return;'));
+  assert.ok(component.includes('if (!isReviewed || composing.current !== null) return;'));
+  assert.ok(component.includes('resolveNavRequirements(draft.requirements, suggestedRequirement)'));
+  assert.ok(component.includes('placeholder={suggestedRequirement}'));
+  assert.ok(component.includes('<table aria-label="Bảng điều phối NAV-SUPPORT"'));
+  for(const label of ["1 lượt","2 lượt","Hoàn thiện đợi Publish","Đã làm","Đang ở đâu","Tiếp theo"]) assert.ok(component.includes(label));
 });

@@ -13,3 +13,5 @@ export function restoreNavHandoffDraft(raw: string | null, revisionBinding: stri
   };
   changed: boolean;
 } | null;
+
+export function resolveNavRequirements(raw: string, suggestion: string): string;

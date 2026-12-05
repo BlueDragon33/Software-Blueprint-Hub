@@ -113,7 +113,7 @@ index 8a523c2d6ea7a2573f0930b14089d7955ab53c1e..3930df3374ddf69ae17642ba2c318008
    ],
    "academicProfiles": {
 diff --git a/docs/UNIVERSAL-CONSTITUTION.md b/docs/UNIVERSAL-CONSTITUTION.md
-index 12c83f265ce4083024f361f20978245e18b5c4f1..4a4835dbc44619c88038a288986871bfadd010e8 100644
+index 12c83f265ce4083024f361f20978245e18b5c4f1..09fb79500cbdce3428a58b651515d1c0ef74d196 100644
 --- a/docs/UNIVERSAL-CONSTITUTION.md
 +++ b/docs/UNIVERSAL-CONSTITUTION.md
 @@ -1,7 +1,7 @@
@@ -139,7 +139,7 @@ index 12c83f265ce4083024f361f20978245e18b5c4f1..4a4835dbc44619c88038a288986871bf
 +
 +### 10.R41
 +
-+**R41 — Observable, scope-bound product execution.** Expose one reviewed request and one clear next action using the existing workspace. An execution control may drive only eligible steps in the approved scope and must stop before any protected decision; it does not grant ratification, merge, or Production authority. Show progress, ownership, dependency blockers, resource pressure and supporting evidence from existing canonical records and actual observations, with stale or unknown state visible. Developer detail may surface execution logs and dependency graphs when supported, but shall not invent live telemetry or add a competing authority surface. Demonstrate value through a real product journey before claiming end-to-end coordination. For instructional products, assess appropriate engagement and return-to-task continuity alongside the existing pedagogical checks; game mechanics are optional and cannot substitute for learning outcomes.
++**R41 — Observable, scope-bound product execution.** Expose one reviewed request and one clear next action using the existing workspace. An execution control may drive only eligible steps in the approved scope and must stop before any protected decision; it does not grant ratification, merge, or Production authority. Show progress, ownership, dependency blockers, resource pressure and supporting evidence from existing canonical records and actual observations, with stale or unknown state visible. Developer detail may surface execution logs and dependency graphs when supported, but shall not invent live telemetry or add a competing authority surface. Demonstrate value through a real product journey before claiming end-to-end coordination. For instructional products, assess appropriate engagement and return-to-task continuity alongside the existing pedagogical checks; game mechanics are optional and cannot substitute for learning outcomes. In every supported interactive host, NAV-SUPPORT shall be a functional, accessible interaction panel, not a text-only report: preserve the existing three visible execution choices, scope-bound next action, editable requirements and prompt, exact review, copy or supported continuation, and access to canonical evidence. All editable inputs shall preserve raw Unicode, whitespace, multiline paste, cursor editing and IME composition within stated limits; no regeneration, remount from keystrokes, silent normalization or premature approval or submission during composition. Validate these journeys on desktop and mobile, including clear-and-reenter, paste, reload and source-change invalidation. An incapable host retains the explicit R33/R37 accessible fallback; text fallback cannot count as interactive host acceptance or authorize execution.
 +
  ## 11. Computed contrast and legibility
  

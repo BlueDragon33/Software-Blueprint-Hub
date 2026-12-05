@@ -204,3 +204,8 @@ export function restoreNavHandoffDraft(raw, revisionBinding, maxDraftLength = 40
     changed: !matches
   };
 }
+
+/** Empty/whitespace-only selects guidance; all other input stays byte-for-byte unchanged. */
+export function resolveNavRequirements(raw, suggestion) {
+  return raw.trim() ? raw : suggestion;
+}

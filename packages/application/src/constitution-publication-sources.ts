@@ -17,8 +17,8 @@ const operatingPublicationProfile = Object.freeze({
   attestationPath: "artifacts/constitution-1.6-authority-set.json",
   pins: Object.freeze({
     predecessor: "sha256:b09665e7dce0b0ea2986955e9f3795fc72ed4cc67ac05d23c51f1d9b8ba66873",
-    target: "sha256:deee1db0fe844245ed5a365b6449f817e1bb3def995beaff9ac6949bb8270ebe",
-    patch: "sha256:bd5e32372ade446d50575477b218778ac7ff2366ea3b6d77a7acec4b64e5d066",
+    target: "sha256:4f500a8f4422a91aac9a8dc6149ca6dc1508fcff72f967a1712ff10ffb4bd15e",
+    patch: "sha256:885481470ad9c00c136b4e23ff0bd6e8db982e3b78d95f4f224ae81652f1ba8f",
   }),
 });
 
@@ -218,7 +218,7 @@ export function replayOperatingPublication(
   const attestation = attestConstitutionAuthoritySources(files, revision, runId);
   assertConstitutionPublicationProfilePins(profile, patch, baseline.authoritySetDigest, attestation.authoritySetDigest);
   if (operatingAuthorityFilesDigest(originals) !== "sha256:e148f7e0ec0a47a97a2905cfbdc6779de3722feb3ab8d64a3f07d6bbd259bebc" ||
-      operatingAuthorityFilesDigest(files) !== "sha256:3416170acac644ffb4953fa590b85cc38e3e128ed723149ef9ca4957821a4482") {
+      operatingAuthorityFilesDigest(files) !== "sha256:0969d687fb09850da92672eab19206b8ad7f3fb6f8047bd994dc518e2dceb90f") {
     throw new TypeError("Operating evidence authority files differ from the eight reviewed sources");
   }
   const contract = "control/universal-constitution.contract.json";

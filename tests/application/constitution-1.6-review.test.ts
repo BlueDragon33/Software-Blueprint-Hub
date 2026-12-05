@@ -63,6 +63,11 @@ describe("1.6 operating evidence candidate remains inactive", () => {
     expect(review.status).toBe("REVIEW_ONLY_NOT_ADMITTED");
   });
 
+  it("requires interactive NAV and exact raw input in R41 without claiming unsupported hosts", () => {
+    const r41 = target[docPath]!.split("### 10.R41\n")[1]!.split("## 11.")[0]!;
+    for (const phrase of ["functional, accessible interaction panel, not a text-only report", "raw Unicode, whitespace, multiline paste", "IME composition", "text fallback cannot count as interactive host acceptance"]) expect(r41).toContain(phrase);
+  });
+
   it("rejects baseline and scope drift and does not add a live publication profile", () => {
     expect(() => applyConstitutionPublicationPatch({ ...base, [docPath]: "# drift\n" + base[docPath] }, patch)).toThrow();
     expect(() => applyConstitutionPublicationPatch(base, patch.replace(/docs\/UNIVERSAL-CONSTITUTION\.md/g, "docs/WRONG.md"))).toThrow();
@@ -75,7 +80,7 @@ describe("1.6 operating evidence candidate remains inactive", () => {
     expect(replay.files).toEqual(target);
     expect(replay.descriptor).toMatchObject({
       sourceRevision: context.revision, ciRunId: context.runId, runAttempt: context.runAttempt,
-      authoritySetDigest: "sha256:deee1db0fe844245ed5a365b6449f817e1bb3def995beaff9ac6949bb8270ebe",
+      authoritySetDigest: "sha256:4f500a8f4422a91aac9a8dc6149ca6dc1508fcff72f967a1712ff10ffb4bd15e",
       productionReleaseAuthority: false,
     });
   });

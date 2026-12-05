@@ -58,12 +58,12 @@ The inactive operating-evidence patch adds three rules while preserving R1–R38
   reassessment. Product maturity at 80% is only grounds for considering a
   release, never a substitute for any mandatory gate.
 - **R41:** authorized one-action execution, visible progress and blockers from
-  existing records, and real product-journey acceptance before claiming value.
+  existing records, and real product-journey acceptance before claiming value. NAV-SUPPORT must remain an interactive, accessible panel on supported hosts; exact raw Unicode, composition, editing and paste are mandatory. Text fallback is explicitly limited and cannot satisfy interactive acceptance.
 
 The [review seal](../../control/candidates/constitution-1.6-operating-evidence-review.json)
 binds the [eight-path patch](CONSTITUTION-1.6-OPERATING-EVIDENCE-PUBLICATION.candidate.patch)
 to the verified 1.5 authority set. The shared producer and reader replay the
-eight source files against the updated R39 seal. Their 1.6 paths require the
+eight source files against the updated R39/R41 seal. Their 1.6 paths require the
 protected main Full Gate and an admitted source binding for the canonical
 amendment. That binding is currently absent. Impact records the exact SHA,
 run, attempt, artifact ID and digest. Migration uses the same artifact and
@@ -103,3 +103,8 @@ source, changed scope or edited text requires a fresh review. With no verified
 recipient or ACK, the panel offers the manual handoff only.
 
 Author verification used isolated Chromium at 1280 and 390 CSS pixels with the actual React component and a synthetic source snapshot: keyboard selection for all three modes; distinct output; L0–L5 outline; exact review and invalidation on text, purpose and revision changes; fallback selection; stale source blocked; no non-GET traffic. Scoped TypeScript and the 64-test NAV contract suite passed. This is not a full authenticated Worker run, phone test, actual business ACK or proof a ChatGPT interaction card survives consecutive turns.
+
+
+### R41 interactive NAV-SUPPORT delta
+
+Mandatory on every supported interactive host: visible canonical coordination table with current state and next action, three separate direction controls, editable raw requirements and preview, review invalidation, copy or real supported continuation, and actual evidence links. The controlled Hub uses its existing workspace, not a second registry. A user can clear and re-enter a draft. Keep Unicode including Vietnamese decomposed marks, Cyrillic, emoji, multiline whitespace and pasted data unchanged within field limits. A blank/whitespace-only requirement selects contextual guidance, otherwise retain exact raw input. Both editors protect IME composition: no generation or copy/review during composition, and commit the exact final value. Reuse scoped BP09B NAV-EMPTY-DRAFT-001 correction at de565768; verify only affected browser journeys (desktop/mobile, keyboard, composition, paste, clear/re-enter, reload, revision invalidation). Synthetic composition events are not physical IME acceptance. The native Chat host is outside GitHub control; an actual interactive panel is required there when supported, otherwise R33/R37 fallback is explicit and not interactive PASS. No Start activation without actual authorized handoff.
