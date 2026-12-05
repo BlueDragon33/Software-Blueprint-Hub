@@ -180,3 +180,27 @@ export function executionDirectionInstruction(mode){
  default: throw new TypeError("Unknown execution direction");
  }
 }
+
+/** Decode a session-local manual handoff draft; never confer execution authority. */
+export function restoreNavHandoffDraft(raw, revisionBinding, maxDraftLength = 40000) {
+  if (typeof raw !== "string" || !raw || raw.length > 6 * maxDraftLength) return null;
+  let saved;
+  try { saved = JSON.parse(raw); } catch { return null; }
+  if (!saved || !ROUND_MODES.includes(saved.mode) || !["CREATE", "IMPROVE", "FIX"].includes(saved.purpose) ||
+      typeof saved.requirements !== "string" || saved.requirements.length > 2000 ||
+      typeof saved.workPackageId !== "string" ||
+      typeof saved.text !== "string" || saved.text.length > maxDraftLength ||
+      (saved.generated !== undefined && typeof saved.generated !== "boolean")) return null;
+  const matches = saved.revisionBinding === revisionBinding;
+  // Legacy v1 records did not distinguish an absent draft from a deliberately empty one.
+  const generated = matches && (saved.generated === true || (saved.generated === undefined && saved.text.length > 0));
+  const text = generated ? saved.text : "";
+  return {
+    draft: {
+      mode: saved.mode, purpose: saved.purpose, requirements: saved.requirements,
+      workPackageId: matches ? saved.workPackageId : "", generated, text,
+      reviewed: generated && Boolean(text.trim()) && saved.reviewed === true,
+    },
+    changed: !matches
+  };
+}

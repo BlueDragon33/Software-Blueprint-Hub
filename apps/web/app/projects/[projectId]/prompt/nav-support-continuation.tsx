@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { GateEvidence, QualityGate, WorkPackage } from "@blueprint-os/contracts";
-import { executionDirectionInstruction, type NavRoundMode } from "../../../../../../scripts/navigation-support-execution.candidate.mjs";
+import { executionDirectionInstruction, restoreNavHandoffDraft, type NavRoundMode } from "../../../../../../scripts/navigation-support-execution.candidate.mjs";
 
 const modes: readonly [NavRoundMode, string][] = [
   ["ONE_ROUND", "1 lượt"],
@@ -22,32 +22,18 @@ interface Draft {
   purpose: Purpose;
   requirements: string;
   workPackageId: string;
+  generated: boolean;
   text: string;
   reviewed: boolean;
 }
 
 const initialDraft: Draft = {
-  mode: "FINISH_PRODUCT", purpose: "IMPROVE", requirements: "", workPackageId: "", text: "", reviewed: false
+  mode: "FINISH_PRODUCT", purpose: "IMPROVE", requirements: "", workPackageId: "", generated: false, text: "", reviewed: false
 };
 const maxDraftLength = 40000;
 
 function restoreDraft(key: string, revisionBinding: string) {
-  const raw = sessionStorage.getItem(key);
-  if (!raw || raw.length > 6 * maxDraftLength) return null;
-  const saved = JSON.parse(raw);
-  if (!saved || !modes.some(([mode]) => mode === saved.mode) || !purposes.some(([purpose]) => purpose === saved.purpose) ||
-      typeof saved.requirements !== "string" || saved.requirements.length > 2000 ||
-      typeof saved.workPackageId !== "string" ||
-      typeof saved.text !== "string" || saved.text.length > maxDraftLength) return null;
-  const matches = saved.revisionBinding === revisionBinding;
-  return {
-    draft: {
-      mode: saved.mode as NavRoundMode, purpose: saved.purpose as Purpose,
-      requirements: saved.requirements, workPackageId: matches ? saved.workPackageId : "", text: matches ? saved.text : "",
-      reviewed: matches && saved.reviewed === true,
-    },
-    changed: !matches
-  };
+  return restoreNavHandoffDraft(sessionStorage.getItem(key), revisionBinding, maxDraftLength);
 }
 
 export function NavSupportContinuation({
@@ -77,7 +63,7 @@ export function NavSupportContinuation({
   const workPackage = workPackages.find(item => item.id === draft.workPackageId);
   const gates = qualityGates.filter(gate => workPackage?.qualityGateIds.includes(gate.id));
   const canGenerate = restored && validSource && (workPackages.length === 0 || Boolean(workPackage));
-  const isReviewed = canGenerate && draft.reviewed && Boolean(draft.text.trim());
+  const isReviewed = canGenerate && draft.generated && draft.reviewed && Boolean(draft.text.trim());
 
   useEffect(() => {
     try {
@@ -99,7 +85,7 @@ export function NavSupportContinuation({
   }, [restored, storageKey, revisionBinding, draft]);
 
   function changeScope(patch: Partial<Pick<Draft, "mode" | "purpose" | "requirements" | "workPackageId">>) {
-    setDraft(current => ({ ...current, ...patch, text: "", reviewed: false }));
+    setDraft(current => ({ ...current, ...patch, generated: false, text: "", reviewed: false }));
     setFeedback("");
   }
 
@@ -132,7 +118,7 @@ export function NavSupportContinuation({
       setFeedback("Bản bàn giao vượt giới hạn lưu trong phiên. Mở hồ sơ gốc để xem đầy đủ phạm vi.");
       return;
     }
-    setDraft(current => ({ ...current, text: request, reviewed: false }));
+    setDraft(current => ({ ...current, generated: true, text: request, reviewed: false }));
     setFeedback("Đã tạo bản xem trước. Chưa gửi lệnh.");
   }
 
@@ -216,7 +202,7 @@ export function NavSupportContinuation({
         onChange={event => changeScope({ requirements: event.target.value })} />
       {!validSource && <p role="status">Nguồn đã đổi hoặc chưa có. Tạo lại Prompt Projection trước khi bàn giao.</p>}
       <p><button type="button" className="secondary-button" disabled={!canGenerate} onClick={generate}>Tạo prompt bàn giao</button></p>
-      {draft.text && <>
+      {draft.generated && <>
         <label htmlFor={id + "-draft"}>Prompt xem trước (có thể sửa)</label>
         <textarea id={id + "-draft"} ref={output} rows={8} value={draft.text} maxLength={maxDraftLength}
           style={{width:"100%",boxSizing:"border-box"}} onChange={event => {
@@ -224,7 +210,7 @@ export function NavSupportContinuation({
             setDraft(current => ({ ...current, text, reviewed: false }));
             setFeedback("");
           }} />
-        <p><label><input type="checkbox" checked={isReviewed} disabled={!validSource || !draft.text.trim()}
+        <p><label><input type="checkbox" checked={isReviewed} disabled={!canGenerate || !draft.text.trim()}
           onChange={event => {
             const reviewed = event.target.checked;
             setDraft(current => ({ ...current, reviewed }));

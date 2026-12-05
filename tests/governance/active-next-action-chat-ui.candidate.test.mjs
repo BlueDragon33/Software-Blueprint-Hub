@@ -184,3 +184,33 @@ test("R37 rounds: Finish Product is never Publish and needs verified release evi
   assert.equal(round([], {mode:"FINISH_PRODUCT",releaseRevision:"release-candidate",release}).action,"BLOCKED");
   assert.equal(round(steps,{mode:"FINISH_PRODUCT",releaseRevision:"release-candidate",release}).action,"READY_FOR_PUBLISH");
 });
+
+import {restoreNavHandoffDraft} from "../../scripts/navigation-support-execution.candidate.mjs";
+test("NAV empty generated draft remains editable and unreviewed after reload",()=>{
+  const record={mode:"FINISH_PRODUCT",purpose:"IMPROVE",requirements:"",workPackageId:"wp:one",generated:true,text:"",reviewed:true,revisionBinding:"rev1"};
+  const restored=restoreNavHandoffDraft(JSON.stringify(record),"rev1");
+  assert.equal(restored.draft.generated,true);
+  assert.equal(restored.draft.text,"");
+  assert.equal(restored.draft.reviewed,false);
+  const component=readFileSync(new URL("../../apps/web/app/projects/[projectId]/prompt/nav-support-continuation.tsx",import.meta.url),"utf8");
+  assert.ok(component.includes("{draft.generated && <>"));
+  assert.ok(component.includes("...current, text, reviewed: false"));
+  assert.ok(component.includes("disabled={!canGenerate || !draft.text.trim()}"));
+  assert.ok(component.includes("if (!isReviewed) return;"));
+});
+test("NAV restored drafts preserve source invalidation and legacy records",()=>{
+  const record={mode:"TWO_ROUNDS",purpose:"FIX",requirements:"keep",workPackageId:"wp:one",text:"Vietnamese nội dung",reviewed:true,revisionBinding:"rev1"};
+  const same=restoreNavHandoffDraft(JSON.stringify(record),"rev1");
+  assert.equal(same.draft.generated,true);
+  assert.equal(same.draft.reviewed,true);
+  const changed=restoreNavHandoffDraft(JSON.stringify({...record,generated:true}),"rev2");
+  assert.equal(changed.changed,true);
+  assert.equal(changed.draft.generated,false);
+  assert.equal(changed.draft.reviewed,false);
+  assert.equal(changed.draft.workPackageId,"");
+  assert.equal(changed.draft.requirements,"keep");
+  assert.equal(restoreNavHandoffDraft(JSON.stringify({...record,text:""}),"rev1").draft.generated,false);
+  assert.equal(restoreNavHandoffDraft(JSON.stringify({...record,generated:true,text:"  "}),"rev1").draft.reviewed,false);
+  assert.equal(restoreNavHandoffDraft(JSON.stringify({...record,generated:"true"}),"rev1"),null);
+  assert.equal(restoreNavHandoffDraft("{","rev1"),null);
+});
