@@ -1,0 +1,64 @@
+{
+  "repository": "BlueDragon33/Application-Management",
+  "pr": 383,
+  "head": "e8af13953b8f19d0a58aa2baef7a8a1088cf7555",
+  "sourceRef": "https://api.github.com/repos/BlueDragon33/Application-Management/commits/e8af13953b8f19d0a58aa2baef7a8a1088cf7555/check-runs?per_page=100",
+  "checks": [
+    {
+      "id": "144605591654",
+      "name": "constitution / constitution",
+      "head": "e8af13953b8f19d0a58aa2baef7a8a1088cf7555",
+      "status": "completed",
+      "conclusion": "failure",
+      "evidenceRef": "https://github.com/BlueDragon33/Application-Management/actions/runs/47204714948/job/144605591654"
+    },
+    {
+      "id": "144605590251",
+      "name": "preview-browser-readonly",
+      "head": "e8af13953b8f19d0a58aa2baef7a8a1088cf7555",
+      "status": "completed",
+      "conclusion": "skipped",
+      "evidenceRef": "https://github.com/BlueDragon33/Application-Management/actions/runs/47204713927/job/144605590251"
+    },
+    {
+      "id": "144605590230",
+      "name": "Constitution 1.3 Application Management dependency sovereignty",
+      "head": "e8af13953b8f19d0a58aa2baef7a8a1088cf7555",
+      "status": "completed",
+      "conclusion": "success",
+      "evidenceRef": "https://github.com/BlueDragon33/Application-Management/actions/runs/47204714948/job/144605590230"
+    },
+    {
+      "id": "144605589130",
+      "name": "browser-qa",
+      "head": "e8af13953b8f19d0a58aa2baef7a8a1088cf7555",
+      "status": "completed",
+      "conclusion": "failure",
+      "evidenceRef": "https://github.com/BlueDragon33/Application-Management/actions/runs/47204714429/job/144605589130"
+    },
+    {
+      "id": "144605588235",
+      "name": "fast-check",
+      "head": "e8af13953b8f19d0a58aa2baef7a8a1088cf7555",
+      "status": "completed",
+      "conclusion": "success",
+      "evidenceRef": "https://github.com/BlueDragon33/Application-Management/actions/runs/47204713927/job/144605588235"
+    },
+    {
+      "id": "144605587840",
+      "name": "regression-check",
+      "head": "e8af13953b8f19d0a58aa2baef7a8a1088cf7555",
+      "status": "completed",
+      "conclusion": "failure",
+      "evidenceRef": "https://github.com/BlueDragon33/Application-Management/actions/runs/47204713927/job/144605587840"
+    },
+    {
+      "id": "144605586691",
+      "name": "full-check",
+      "head": "e8af13953b8f19d0a58aa2baef7a8a1088cf7555",
+      "status": "completed",
+      "conclusion": "success",
+      "evidenceRef": "https://github.com/BlueDragon33/Application-Management/actions/runs/47204713902/job/144605586691"
+    }
+  ]
+}

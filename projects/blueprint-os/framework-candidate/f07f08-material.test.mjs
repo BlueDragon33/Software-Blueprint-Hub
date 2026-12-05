@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {projectReviewLoop} from './review-loop.mjs';
+import {assessProductSlice} from './product-quality.mjs';
+const real=()=>JSON.parse(readFileSync(new URL('./coursework-case.json',import.meta.url),'utf8'));
+test('current Coursework receipt retains producer results separately from pending review',()=>{let r=projectReviewLoop(real());assert.equal(r.state,'REQUEST_SCOPED_REVIEW');assert.equal(r.producerChecks.length,2);assert.ok(r.producerChecks.every(c=>c.state==='REPORTED_MET'&&c.provenance==='PRODUCER_REPORTED_ONLY'));assert.ok(r.checks.every(c=>c.state==='UNVERIFIED'));assert.equal(r.canonicalClosure,false)});
+test('producer evidence cannot supply missing frozen product measurements',()=>{let r=assessProductSlice({loopInput:real()});assert.equal(r.quality,null);assert.equal(r.status,'MISSING_FROZEN_RUBRIC_AND_MEASUREMENTS');assert.equal(r.releaseReadiness,'NOT_DETERMINED')});
+test('stale producer repair is not projected for newer revision',()=>{let x=real();x.scope.head='d'.repeat(40);let r=projectReviewLoop(x);assert.equal(r.state,'RECONCILE_CURRENT_REVISION');assert.deepEqual(r.producerChecks,[])});
+test('producer check must be bound to declared evidence level',()=>{let x=real();x.repair.producerChecks[0].level='native';assert.throws(()=>projectReviewLoop(x),/invalid producer check/)});
+test('producer result does not replace a failed reviewer result without rubric',()=>{let x=real();const {projectId,repository,pr,findingId,scopeRef}=x.scope;x.review={projectId,repository,pr,findingId,scopeRef,revision:x.scope.head,repairRef:x.repair.evidenceRef,reviewerRef:'hypothetical-reviewer',evidenceRef:'synthetic-review',checks:[{id:'large-backup-reload',level:'browser',state:'REPORTED_FAILED',evidenceRef:'synthetic-failure'}]};let r=assessProductSlice({loopInput:x});assert.equal(r.status,'REMEDIATION_REQUIRED');assert.equal(r.measurementStatus,'MISSING_FROZEN_RUBRIC_AND_MEASUREMENTS');assert.equal(r.loop.next,x.scope.ownerRef);assert.equal(r.quality,null);assert.equal(r.releaseReadiness,'NOT_DETERMINED')});

@@ -1,0 +1,89 @@
+{
+  "scope": "F10 existing next-action navigation and authenticated prompt handoff recheck; author JavaScript assertions executed in V8 tool isolate (not Node/React/browser)",
+  "parent": "835e403ece90baf50622d2e5b726739801c9c8c2",
+  "results": [
+    {
+      "name": "all existing action kinds resolve to scoped workspace",
+      "pass": true
+    },
+    {
+      "name": "invalid project has no navigation",
+      "pass": true
+    },
+    {
+      "name": "unknown action has no navigation",
+      "pass": true
+    },
+    {
+      "name": "exact matching snapshot returns server text",
+      "pass": true
+    },
+    {
+      "name": "newer canonical state rejects stale handoff",
+      "pass": true
+    },
+    {
+      "name": "foreign project rejected",
+      "pass": true
+    },
+    {
+      "name": "changed prompt rejected",
+      "pass": true
+    },
+    {
+      "name": "missing snapshot rejected",
+      "pass": true
+    },
+    {
+      "name": "Git SHA is not canonical digest",
+      "pass": true
+    },
+    {
+      "name": "missing source rejects handoff",
+      "pass": true
+    },
+    {
+      "name": "empty content rejected",
+      "pass": true
+    }
+  ],
+  "sourceBlobs": [
+    {
+      "path": "apps/web/app/projects/[projectId]/_components/next-action-navigation.mjs",
+      "sha": "97feeacce53be74f79642363fe7c0fa59aa9e31c"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/_components/next-action-navigation.d.mts",
+      "sha": "0d214f7d77cdc1bd5e6ed6afbc152cef7a09215e"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/prompt/prompt-handoff.mjs",
+      "sha": "8027930bd65b78fbe78c5853e35b1f28b07e73e5"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/prompt/prompt-handoff.d.mts",
+      "sha": "4246e550561aee7cd27ec06885d0fb1c51550277"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/_components/readiness-overview.tsx",
+      "sha": "1a6b1b6c3b2c406eda4c9d8ccf01404f45090f99"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/prompt/actions.ts",
+      "sha": "e2577018344ca2dbe8c76fbf39fb943c70dc6503"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/prompt/prompt-tools.tsx",
+      "sha": "98da09b89c1afcf17a9abd125330bc6a4d7ae8c1"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/prompt/page.tsx",
+      "sha": "addce39c3a82820fa1b6f91d729396d6eefc657b"
+    },
+    {
+      "path": "apps/web/app/projects/[projectId]/prompt/f10-handoff.test.mjs",
+      "sha": "1f5ba329a3392154985487ae397df02c00aebb71"
+    }
+  ],
+  "limits": "No transactional guarantee that source stays unchanged after read; actual consumer must revalidate before mutation. No automatic agent execution, new controller, mode-to-runner binding, policy change, or canonical acceptance. Typecheck, browser, server integration and independent QA pending."
+}

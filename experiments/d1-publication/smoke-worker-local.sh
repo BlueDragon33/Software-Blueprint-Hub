@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mode="${1:-}"
-if [[ $# -gt 1 || ( $# -eq 1 && "$mode" != "--anonymous-only" ) ]]; then
-  echo "Usage: $0 [--anonymous-only]" >&2; exit 2
+if [[ $# -gt 1 || ( $# -eq 1 && "$mode" != "--anonymous-only" && "$mode" != "--framework-delta" ) ]]; then
+  echo "Usage: $0 [--anonymous-only|--framework-delta]" >&2; exit 2
 fi
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
@@ -37,10 +37,14 @@ for attempt in $(seq 1 30); do
 done
 if [ "$ready" != 1 ]; then tail -100 "$persist/worker.log"; exit 1; fi
 grep -Fq 'D1 accepted a readiness query.' "$persist/readiness.html" || { echo "D1 readiness response failed"; tail -100 "$persist/worker.log"; exit 1; }
-grep -Fq 'Authority bootstrap and human-review decision tables are present.' "$persist/readiness.html"
-curl --silent --fail --max-time 10 http://127.0.0.1:8787/constitution > "$persist/constitution.html"
-grep -Fq 'System Owner authentication required' "$persist/constitution.html"
-grep -Fq '1.3.0' "$persist/constitution.html"
+grep -Fq 'Authority bootstrap and human-review decision tables are present.' "$persist/readiness.html" || { echo "D1_SMOKE_SCHEMA_READINESS_MISMATCH"; exit 1; }
+echo "D1_SMOKE_SCHEMA_READY"
+curl --silent --fail --max-time 10 http://127.0.0.1:8787/constitution > "$persist/constitution.html" || { echo "D1_SMOKE_CONSTITUTION_HTTP_FAILURE"; exit 1; }
+grep -Fq 'System Owner authentication required' "$persist/constitution.html" || { echo "D1_SMOKE_ANONYMOUS_AUTHORITY_BOUNDARY_MISMATCH"; exit 1; }
+# Compare the rendered source policy to the same exact checkout; this is not runtime ratification or activation.
+expected_policy="$(node -e 'const p=require("./control/universal-constitution-version.json").policyVersion; if(typeof p!=="string"||!/^\d+\.\d+\.\d+$/.test(p))process.exit(1);process.stdout.write(p)')"
+grep -Fq "$expected_policy" "$persist/constitution.html" || { echo "D1_SMOKE_SOURCE_POLICY_MISMATCH expected=$expected_policy"; exit 1; }
+echo "D1_SMOKE_SOURCE_POLICY_MATCH $expected_policy"
 echo "ACTUAL_FULL_APP_WORKER_D1_SMOKE_PASS $EXPECTED_CANDIDATE_REVISION"
 if [[ "$mode" == "--anonymous-only" ]]; then
   echo "ANONYMOUS_LOCAL_SMOKE_ONLY; BROWSER_FIXTURE_NOT_REQUESTED"
@@ -70,9 +74,15 @@ if [ "$ready" != 1 ]; then tail -80 "$persist/browser-worker.log"; exit 1; fi
 mkdir -p artifacts
 # Scope fixture secret to the local worker and Playwright process only.
 export D1_BROWSER_REPORT="$persist/browser-results.json"
-if ! pnpm exec playwright test --config experiments/d1-publication/playwright.d1.config.mts --max-failures=1; then
+browser_args=()
+expected_tests=72
+if [[ "$mode" == "--framework-delta" ]]; then
+  browser_args=(--grep "canonical project workspace has stable truthful views")
+  expected_tests=3
+fi
+if ! pnpm exec playwright test --config experiments/d1-publication/playwright.d1.config.mts --max-failures=1 "${browser_args[@]}"; then
   # Do not dump raw requests, cookies, SQL or arbitrary server output.
   grep -Eo 'BLUEPRINT_CANONICAL_READ_FAILURE: [A-Z_]+|BLUEPRINT_WORKER_GATE: [A-Z_]+' "$persist/browser-worker.log" | sort | uniq -c || true
   exit 1
 fi
-node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; const stats=JSON.parse(readFileSync(process.env.D1_BROWSER_REPORT,"utf8")).stats; assert.equal(stats.expected,72);assert.equal(stats.unexpected,0);assert.equal(stats.skipped,0);assert.equal(stats.flaky,0);console.log("D1_BROWSER_FULL_PARITY",JSON.stringify(stats));'
+node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; const stats=JSON.parse(readFileSync(process.env.D1_BROWSER_REPORT,"utf8")).stats; assert.equal(stats.expected,Number(process.argv[1]));assert.equal(stats.unexpected,0);assert.equal(stats.skipped,0);assert.equal(stats.flaky,0);console.log(Number(process.argv[1])===72?"D1_BROWSER_FULL_PARITY":"D1_BROWSER_FRAMEWORK_JOURNEY",JSON.stringify(stats));' "$expected_tests"

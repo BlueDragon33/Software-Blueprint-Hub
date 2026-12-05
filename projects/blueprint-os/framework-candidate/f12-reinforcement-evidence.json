@@ -1,0 +1,82 @@
+{
+  "scope": "F12 failure classification and F04 reserve correction",
+  "parent": "59ea49d50095e338494a8b87964d1868d50554cf",
+  "results": [
+    {
+      "name": "commitments reduce training window",
+      "pass": true
+    },
+    {
+      "name": "exact remaining allowed",
+      "pass": true
+    },
+    {
+      "name": "preexisting reserve breach",
+      "pass": true
+    },
+    {
+      "name": "missing committed is not zero",
+      "pass": true
+    },
+    {
+      "name": "oversubscribed commitments rejected",
+      "pass": true
+    },
+    {
+      "name": "real failures have unknown cause, no training",
+      "pass": true
+    },
+    {
+      "name": "same reported root cause deduplicated",
+      "pass": true
+    },
+    {
+      "name": "policy cause routes to authority rather than training",
+      "pass": true
+    },
+    {
+      "name": "stale cause rejected",
+      "pass": true
+    },
+    {
+      "name": "foreign lesson does not suppress followup",
+      "pass": true
+    },
+    {
+      "name": "existing scoped lesson stays a review, not approval",
+      "pass": true
+    },
+    {
+      "name": "no failures produces no lessons",
+      "pass": true
+    }
+  ],
+  "execution": "V8 tool isolate: exact trainingBudgetDecision + shared budgetWindow function text verified against source and recommendLearningForFailures. Native integration assertions authored, not executed.",
+  "sourceBlobs": [
+    {
+      "path": "projects/blueprint-os/framework-candidate/training.mjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "2a48d0ec38ec95d10f6c25aeca973a7ddf787dd8"
+    },
+    {
+      "path": "projects/blueprint-os/framework-candidate/training.test.mjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "12e0bd710ec04a03879a13eeac9ddad5b603da8a"
+    },
+    {
+      "path": "projects/blueprint-os/framework-candidate/reinforcement.mjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "72a55aa0b8b06ef5bcb81697b801dba829fe771d"
+    },
+    {
+      "path": "projects/blueprint-os/framework-candidate/f12-reinforcement.test.mjs",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "d57e6a4e1c65623b0e6b2acafe91f2ba9179a331"
+    }
+  ],
+  "notes": "Current AM383 failure causes unknown. Do not assign training from CI names. Existing LessonLearned model remains sole canonical learning store; cross-repo lesson matching requires explicit scoped projection from owning service. No lesson writes or qualification. Training budget now requires explicit committed value, historic test fixture updated to explicit zero; actual budget unknown."
+}

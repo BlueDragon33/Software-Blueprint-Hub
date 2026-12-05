@@ -1,0 +1,76 @@
+TAP version 13
+# Subtest: quality and forecast distinct; no authority
+ok 1 - quality and forecast distinct; no authority
+  ---
+  duration_ms: 4.058634
+  type: 'test'
+  ...
+# Subtest: unknown feature retains full denominator
+ok 2 - unknown feature retains full denominator
+  ---
+  duration_ms: 0.571613
+  type: 'test'
+  ...
+# Subtest: essential criterion cannot be averaged away
+ok 3 - essential criterion cannot be averaged away
+  ---
+  duration_ms: 0.456323
+  type: 'test'
+  ...
+# Subtest: known cost above budget even with unknown other cost
+ok 4 - known cost above budget even with unknown other cost
+  ---
+  duration_ms: 0.39322
+  type: 'test'
+  ...
+# Subtest: budget includes existing commitments and integer reserve
+ok 5 - budget includes existing commitments and integer reserve
+  ---
+  duration_ms: 0.168348
+  type: 'test'
+  ...
+# Subtest: cross revision quality rejected
+ok 6 - cross revision quality rejected
+  ---
+  duration_ms: 0.899586
+  type: 'test'
+  ...
+# Subtest: scope cannot be shrunk to improve score
+ok 7 - scope cannot be shrunk to improve score
+  ---
+  duration_ms: 0.331288
+  type: 'test'
+  ...
+# Subtest: missing dependency and cycle rejected
+ok 8 - missing dependency and cycle rejected
+  ---
+  duration_ms: 0.35258
+  type: 'test'
+  ...
+# Subtest: invalid interval and foreign estimate rejected
+ok 9 - invalid interval and foreign estimate rejected
+  ---
+  duration_ms: 0.835231
+  type: 'test'
+  ...
+# Subtest: low optimistic forecast cannot reach target
+ok 10 - low optimistic forecast cannot reach target
+  ---
+  duration_ms: 0.688706
+  type: 'test'
+  ...
+# Subtest: missing conditions block scenario candidacy, not score
+ok 11 - missing conditions block scenario candidacy, not score
+  ---
+  duration_ms: 0.540938
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 100.649439

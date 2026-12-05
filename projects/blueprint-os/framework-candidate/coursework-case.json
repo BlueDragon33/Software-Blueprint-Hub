@@ -1,0 +1,30 @@
+{
+  "scope": {
+    "projectId": "advisory:am-pr383",
+    "repository": "BlueDragon33/Application-Management",
+    "pr": 383,
+    "findingId": "COURSEWORK-P0-RECOVERY",
+    "scopeRef": "https://github.com/BlueDragon33/Application-Management/pull/383#issuecomment-7385202073",
+    "ownerRef": "existing-product-writer",
+    "head": "c7b42e972ff28161aeb3ad864f21c2ae384f0b6b",
+    "checks": [{"id":"large-backup-reload","level":"browser"},{"id":"abort-preserves-backup","level":"browser"}]
+  },
+  "finding": {
+    "projectId":"advisory:am-pr383", "repository":"BlueDragon33/Application-Management", "pr":383,
+    "findingId":"COURSEWORK-P0-RECOVERY", "scopeRef":"https://github.com/BlueDragon33/Application-Management/pull/383#issuecomment-7385202073",
+    "revision":"9206c93c989388e94766c06dcd7c6904d7b38cce", "reviewerRef":"BP-00-intake-not-independent",
+    "evidenceRef":"https://github.com/BlueDragon33/Application-Management/pull/383#issuecomment-7385202073"
+  },
+  "repair": {
+    "projectId":"advisory:am-pr383", "repository":"BlueDragon33/Application-Management", "pr":383,
+    "findingId":"COURSEWORK-P0-RECOVERY", "scopeRef":"https://github.com/BlueDragon33/Application-Management/pull/383#issuecomment-7385202073",
+    "base":"9206c93c989388e94766c06dcd7c6904d7b38cce", "head":"c7b42e972ff28161aeb3ad864f21c2ae384f0b6b", "ownerRef":"existing-product-writer",
+    "findingRef":"https://github.com/BlueDragon33/Application-Management/pull/383#issuecomment-7385202073",
+    "evidenceRef":"https://github.com/BlueDragon33/Application-Management/pull/383#issuecomment-7391138694",
+    "producerChecks":[
+      {"id":"large-backup-reload","level":"browser","state":"REPORTED_MET","evidenceRef":"https://github.com/BlueDragon33/Application-Management/pull/383#issuecomment-7391138694","environmentScope":"Contributor-reported React 19.2.6 / Chromium 143 localhost component host, navigation stub; 1569709 bytes, 40 rows after reload; not full authenticated app"},
+      {"id":"abort-preserves-backup","level":"browser","state":"REPORTED_MET","evidenceRef":"https://github.com/BlueDragon33/Application-Management/pull/383#issuecomment-7391138694","environmentScope":"Contributor-reported Chromium component host: forced abort retained prior copy; not an independent review"}
+    ]
+  },
+  "review": null
+}
