@@ -113,7 +113,7 @@ index 8a523c2d6ea7a2573f0930b14089d7955ab53c1e..3930df3374ddf69ae17642ba2c318008
    ],
    "academicProfiles": {
 diff --git a/docs/UNIVERSAL-CONSTITUTION.md b/docs/UNIVERSAL-CONSTITUTION.md
-index 12c83f265ce4083024f361f20978245e18b5c4f1..d4f6a341971837acc16275a68f9252f5151877e5 100644
+index 12c83f265ce4083024f361f20978245e18b5c4f1..4a4835dbc44619c88038a288986871bfadd010e8 100644
 --- a/docs/UNIVERSAL-CONSTITUTION.md
 +++ b/docs/UNIVERSAL-CONSTITUTION.md
 @@ -1,7 +1,7 @@
@@ -131,7 +131,7 @@ index 12c83f265ce4083024f361f20978245e18b5c4f1..d4f6a341971837acc16275a68f9252f5
  
 +### 10.R39
 +
-+**R39 — Resumable, proportional constitutional release.** Use one existing amendment record from proposal through verified activation. Read evidence from its authorized source and bind it to exact scope, source revision, policy, workflow and independent qualifications. Reuse unchanged eligible evidence; validate the changed and impacted surface, including every currently mandatory gate, without repeating unaffected checks or approvals. Changes in material scope or seals reopen only affected decisions. Batch eligible reversible work and resume from the last durable step after a failure. Never retry a possibly consumed Production decision before reconciling the recorded attempt, deployed version and live traffic. Treat missing provider access, missing evidence and missing Owner decisions as different blockers. Avoid new environments or migrations by default. Measure time to verified activation, actual Owner actions and duplicate checks avoided, without weakening ratification, independent review or separately scoped Production authority.
++**R39 — Resumable, proportional constitutional release.** Use one existing amendment record from proposal through verified activation. Read evidence from its authorized source and bind it to exact scope, source revision, policy, workflow and independent qualifications. Reuse unchanged eligible evidence; validate the changed and impacted surface, including every currently mandatory gate, without repeating unaffected checks or approvals. Changes in material scope or seals reopen only affected decisions. Batch eligible reversible work and resume from the last durable step after a failure. Never retry a possibly consumed Production decision before reconciling the recorded attempt, deployed version and live traffic. Treat missing provider access, missing evidence and missing Owner decisions as different blockers. Avoid new environments or migrations by default. Measure time to verified activation, actual Owner actions and duplicate checks avoided, without weakening ratification, independent review or separately scoped Production authority. For each mandatory independent review, the coordinator shall record the exact revision and scope, acceptance criteria, qualified independent recipient and response deadline in the existing coordination record. Distinguish a transmitted request from attributable acknowledgement and from an evidence-bound conclusion. If acknowledgement or conclusion is overdue, route to an already authorized qualified backup or identify the authority responsible for resolving the assignment; silence is never acceptance. Implementers shall not independently accept their own work. Apply R40 to capability assessment and R35 to continuation of independent eligible work.
 +
 +### 10.R40
 +

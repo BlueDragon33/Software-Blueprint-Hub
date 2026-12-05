@@ -53,7 +53,7 @@ The inactive operating-evidence patch adds three rules while preserving R1–R38
 
 - **R39:** exact evidence reuse, durable resumption, separate diagnoses for
   missing evidence, provider capability and human authority, and measurable
-  release friction.
+  release friction. Mandatory independent-review handoff must distinguish sent, acknowledged and concluded, identify an authorized backup or escalation authority on expiry, and prohibit self-acceptance; capability review follows R40, unrelated eligible work follows R35.
 - **R40:** evidence-backed capability, targeted training and independent
   reassessment. Product maturity at 80% is only grounds for considering a
   release, never a substitute for any mandatory gate.
@@ -79,6 +79,10 @@ fixture receipt is never Production evidence or an Owner decision.
 
 R39–R41 do not claim the user-facing roadmap has shipped. F01–F12 and the RDM
 pilot still require their own integration and independent acceptance.
+
+## Independent review handoff (candidate clarification; usable under active 1.5)
+
+Use the existing coordination record and [department operating model](../EXECUTION-DEPARTMENTS-OPERATING-MODEL.v1.md#mandatory-independent-review-handoff). No new queue, authority or hard-coded constitutional SLA. Pilot evidence: BP07 R05 #7320466121 (frozen 95f48b53 and selected bba18b44, developer 87/87 only); RDM F03 #7426394089 (frozen R52 61df599a); BP09A #7441066452 and BP09B #7441067097 are transmitted notifications, not ACK. RU03 #7385736696 is provenance work, not final acceptance. F04 is a separate release-technical gate. Missing recipient/backup identity and authoritative acknowledgement remain UNVERIFIED. Existing ten core acceptance items remain unchanged. The earlier review seal is superseded for the affected candidate wording only when the authorized writer adopts this delta; existing independent review must cover the new exact seal.
 
 ## NAV-SUPPORT execution-round conformance (candidate, existing R37)
 

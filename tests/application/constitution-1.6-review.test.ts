@@ -53,6 +53,13 @@ describe("1.6 operating evidence candidate remains inactive", () => {
     expect(sealed(target).productionReleaseAuthority).toBe(false);
   });
 
+  it("adds independent review handoff duties in R39 without hard-coded operational deadlines", () => {
+    const r39 = target[docPath]!.split("### 10.R39\n")[1]!.split("### 10.R40\n")[0]!;
+    for (const phrase of ["qualified independent recipient and response deadline", "transmitted request from attributable acknowledgement", "silence is never acceptance", "Implementers shall not independently accept their own work", "Apply R40 to capability assessment and R35"]) expect(r39).toContain(phrase);
+    expect(r39).not.toMatch(/24h|72h|24 hours|72 hours/);
+    expect(review.status).toBe("REVIEW_ONLY_NOT_ADMITTED");
+  });
+
   it("rejects baseline and scope drift and does not add a live publication profile", () => {
     expect(() => applyConstitutionPublicationPatch({ ...base, [docPath]: "# drift\n" + base[docPath] }, patch)).toThrow();
     expect(() => applyConstitutionPublicationPatch(base, patch.replace(/docs\/UNIVERSAL-CONSTITUTION\.md/g, "docs/WRONG.md"))).toThrow();
