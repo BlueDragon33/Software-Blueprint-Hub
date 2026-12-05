@@ -2,14 +2,74 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 import type { GraphIntelligenceProjection, IntelligenceNode } from "@blueprint-os/application";
-import { GRAPH_LIMITS, graphDomains, graphRelations, traceGraphImpact,
+import { GRAPH_LIMITS, graphDomains, graphEdgeContracts, graphRelations, indexGraphImpact,
   type GraphDomain, type GraphRelation } from "../../../../../../packages/application/src/graph-intelligence-view";
 import { qualityGateHref } from "../quality/gate-navigation.mjs";
 import { workAnchor } from "../roadmap/coordination.mjs";
 import styles from "./graph-intelligence.module.css";
 
+const IMPACT_PAGE_SIZE = 40;
 const W = 224, H = 112, GAP = 54, PAD = 28;
 const LAYERS = ["mechanism", "project", "requirement", "workflow-node", "work-package", "quality-gate", "gate-evidence", "release"] as const;
+
+const EMPTY = [] as const;
+
+function ImpactPager({ label, page, total, onPage }: {
+  label: string; page: number; total: number; onPage: (page: number) => void;
+}) {
+  const pages = Math.ceil(total / IMPACT_PAGE_SIZE);
+  if (pages <= 1) return null;
+  return <nav className={styles.actions} aria-label={label}>
+    <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)}>Trước</button>
+    <span role="status">Trang {page + 1}/{pages} · {total} mục</span>
+    <button type="button" disabled={page + 1 >= pages} onClick={() => onPage(page + 1)}>Sau</button>
+  </nav>;
+}
+
+function ImpactResults({ index, name, edges, select }: {
+  index: ReturnType<typeof indexGraphImpact>;
+  name: (id: string) => string;
+  edges: ReadonlyMap<string, GraphIntelligenceProjection["edges"][number]>;
+  select: (id: string) => void;
+}) {
+  const [listPage, setListPage] = useState(0);
+  const [trace, setTrace] = useState<{id: string; page: number} | null>(null);
+  const pendingFocus = useRef(false);
+  const page = Math.min(listPage, Math.max(0, Math.ceil(index.nodeIds.length / IMPACT_PAGE_SIZE) - 1));
+  const traceId = trace?.id;
+  const path = useMemo(() => traceId ? index.pathTo(traceId) : EMPTY, [index, traceId]);
+  const pathPage = Math.min(trace?.page ?? 0, Math.max(0, Math.ceil(path.length / IMPACT_PAGE_SIZE) - 1));
+  return <>
+    <ul className={styles.list} aria-label="Bản ghi chịu tác động">
+      {index.nodeIds.slice(page * IMPACT_PAGE_SIZE, (page + 1) * IMPACT_PAGE_SIZE).map(id => <li key={id}>
+        <button type="button" aria-pressed={trace?.id === id} onClick={() => {
+          pendingFocus.current = true;
+          setTrace({id, page: 0});
+        }}>{name(id)}</button>
+      </li>)}
+    </ul>
+    <ImpactPager label="Trang bản ghi tác động" page={page} total={index.nodeIds.length}
+      onPage={p => { setListPage(p); setTrace(null); }} />
+    {trace && <section aria-label="Chi tiết đường đi tác động">
+      <h4 tabIndex={-1} ref={node => {
+        if (node && pendingFocus.current) { node.focus(); pendingFocus.current = false; }
+      }}>{name(trace.id)} · {path.length} quan hệ</h4>
+      <button type="button" onClick={() => select(trace.id)}>Mở chi tiết node</button>
+      <ol aria-label="Cạnh trên đường đi" start={pathPage * IMPACT_PAGE_SIZE + 1}>
+        {path.slice(pathPage * IMPACT_PAGE_SIZE, (pathPage + 1) * IMPACT_PAGE_SIZE).map(id => {
+          const edge = edges.get(id)!;
+          const from = name(edge.from), to = name(edge.to);
+          const reversed = graphEdgeContracts[edge.kind].impact === "reverse";
+          return <li key={id}>{reversed ? `${to} → ${from}` : `${from} → ${to}`} · {edge.kind}
+            {reversed && <p className={styles.hint}>Chiều quan hệ gốc: {from} → {to}</p>}
+          </li>;
+        })}
+      </ol>
+      <ImpactPager label="Trang đường đi tác động" page={pathPage} total={path.length}
+        onPage={p => setTrace({ id: trace.id, page: p })} />
+    </section>}
+  </>;
+}
 
 export function GraphIntelligenceStudio({ graph }: { readonly graph: GraphIntelligenceProjection }) {
   const t = (vi: string, _en: string) => vi;
@@ -24,11 +84,12 @@ export function GraphIntelligenceStudio({ graph }: { readonly graph: GraphIntell
   const [impactOnly, setImpactOnly] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const pendingNodeFocus = useRef(false);
   const uid = useId();
   const selected = graph.nodes.find(n => n.id === selectedId) ?? graph.nodes[0];
-  const impact = useMemo(() => selected ? traceGraphImpact(graph, selected.id,
-    relation === "all" ? graphRelations : [relation]) : [], [graph, selected, relation]);
-  const impacted = useMemo(() => new Set(impact.map(x => x.nodeId)), [impact]);
+  const impact = useMemo(() => selected ? indexGraphImpact(graph, selected.id,
+    relation === "all" ? graphRelations : [relation]) : null, [graph, selected, relation]);
+  const impacted = useMemo(() => new Set(impact?.nodeIds), [impact]);
   const matched = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
     return graph.nodes.filter(n => (domain === "all" || n.domain === domain) &&
@@ -50,7 +111,9 @@ export function GraphIntelligenceStudio({ graph }: { readonly graph: GraphIntell
   const related = selected ? graph.edges.filter(e => e.kind !== "scopes" && (e.from === selected.id || e.to === selected.id) &&
     (relation === "all" || e.relation === relation)) : [];
   const findings = graph.findings.filter(f => !selected || f.nodeIds.includes(selected.id));
-  const name = (id: string) => graph.nodes.find(n => n.id === id)?.label ?? id;
+  const names = useMemo(() => new Map(graph.nodes.map(n => [n.id, n.label])), [graph]);
+  const edges = useMemo(() => new Map(graph.edges.map(e => [e.id, e])), [graph]);
+  const name = (id: string) => names.get(id) ?? id;
   const select = (id: string) => { setSelectedId(id); };
   const resetFilters = () => {
     setQuery(""); setDomain("all"); setVerification("all"); setScope("overview");
@@ -154,7 +217,9 @@ export function GraphIntelligenceStudio({ graph }: { readonly graph: GraphIntell
       </nav> : null}
     </>}
     {selected ? <section id={uid + "-detail"} className={styles.detail} aria-label={t("Chi tiết node", "Selected node details")}>
-      <h3>{selected.label}</h3><p className={styles.hint}>{selected.recordId} · Service/contract: {selected.owner}</p>
+      <h3 tabIndex={-1} ref={node => {
+        if (node && pendingNodeFocus.current) { node.focus(); pendingNodeFocus.current = false; }
+      }}>{selected.label}</h3><p className={styles.hint}>{selected.recordId} · Service/contract: {selected.owner}</p>
       {selected.kind === "work-package" && <a href={"/projects/" + encodeURIComponent(graph.projectId) + "/roadmap#" + encodeURIComponent(workAnchor(selected.recordId))}>Mở WorkPackage</a>}
       {selected.kind === "quality-gate" && <a href={qualityGateHref(graph.projectId, selected.recordId)}>Mở Gate</a>}
       {["work-package","quality-gate","gate-evidence","release"].includes(selected.kind) && <a href={"#" + encodeURIComponent("evidence-node-" + selected.recordId)}>Mở hồ sơ nguồn</a>}
@@ -183,12 +248,13 @@ export function GraphIntelligenceStudio({ graph }: { readonly graph: GraphIntell
           <p><button type="button" onClick={() => select(e.from)}>{name(e.from)}</button> → <button type="button" onClick={() => select(e.to)}>{name(e.to)}</button></p>
           <p>{e.explanation}</p></li>)}</ul> : <p>{t("Không có quan hệ khớp bộ lọc.", "No relationships match this filter.")}</p>}
       </details>
-      <details><summary>{t("Tác động tiềm năng", "Potential impact")} ({impact.length})</summary>
-        <p>{t("Đường đi theo loại quan hệ đã chọn. Đây là phạm vi cần kiểm tra, không phải lỗi hoặc lịch thực thi.", "Paths follow the selected relationship types. They identify review scope, not defects or an execution schedule.")}</p>
-        <ul className={styles.list}>{impact.map(item => <li key={item.nodeId}>
-          <button type="button" onClick={() => select(item.nodeId)}>{name(item.nodeId)}</button>
-          <ol>{item.path.map(id => { const e = graph.edges.find(x => x.id === id)!; return <li key={id}>{name(e.from)} → {name(e.to)} · {e.kind}</li>; })}</ol>
-        </li>)}</ul>
+      <details><summary>{t("Tác động tiềm năng", "Potential impact")} ({impact?.nodeIds.length ?? 0})</summary>
+        <p>Đường đi bắt đầu từ bản ghi đang chọn và theo chiều tác động. Dùng danh sách để mở đường đi đến từng bản ghi cần kiểm tra.</p>
+        {impact && <ImpactResults key={JSON.stringify([graph.fingerprint, selected.id, relation, query, scope, domain, verification, impactOnly])}
+          index={impact} name={name} edges={edges} select={id => {
+            pendingNodeFocus.current = true;
+            select(id);
+          }} />}
       </details>
       <details open={findings.length > 0}><summary>{t("Phát hiện tại node", "Node findings")} ({findings.length})</summary>
         <ul className={styles.list}>{findings.map(f => <li key={f.id}><strong>{f.code} · {f.severity}</strong>

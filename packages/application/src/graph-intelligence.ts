@@ -113,6 +113,60 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
+function cyclicDependencyGroups(nodes: readonly IntelligenceNode[], edges: readonly IntelligenceEdge[]): string[][] {
+  const outgoing = new Map(nodes.map(({ id }) => [id, [] as string[]]));
+  const incoming = new Map(nodes.map(({ id }) => [id, [] as string[]]));
+  for (const { from, to, kind } of edges) {
+    if (kind !== "depends-on") continue;
+    // The projection has already validated both endpoints when adding the edge.
+    outgoing.get(from)!.push(to);
+    incoming.get(to)!.push(from);
+  }
+
+  // Iterative Kosaraju: record forward finish order, then walk reversed edges.
+  const seen = new Set<string>();
+  const finished: string[] = [];
+  for (const { id } of nodes) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const stack = [{ id, next: 0 }];
+    while (stack.length) {
+      const current = stack[stack.length - 1]!;
+      const neighbors = outgoing.get(current.id)!;
+      if (current.next === neighbors.length) {
+        finished.push(current.id);
+        stack.pop();
+        continue;
+      }
+      const next = neighbors[current.next++]!;
+      if (!seen.has(next)) {
+        seen.add(next);
+        stack.push({ id: next, next: 0 });
+      }
+    }
+  }
+
+  const assigned = new Set<string>();
+  const groups: string[][] = [];
+  for (const start of finished.reverse()) {
+    if (assigned.has(start)) continue;
+    const members: string[] = [];
+    const stack = [start];
+    assigned.add(start);
+    while (stack.length) {
+      const id = stack.pop()!;
+      members.push(id);
+      for (const next of incoming.get(id)!) {
+        if (assigned.has(next)) continue;
+        assigned.add(next);
+        stack.push(next);
+      }
+    }
+    if (members.length > 1 || outgoing.get(start)!.includes(start)) groups.push(members.sort());
+  }
+  return groups;
+}
+
 export function buildGraphIntelligence(input: GraphIntelligenceInput): GraphIntelligenceProjection {
   // Check inexpensive bounds BEFORE validation, cloning, hashing or graph traversal.
   const recordCount = input.workPackages.length + input.qualityGates.length + input.evidence.length +
@@ -293,23 +347,12 @@ export function buildGraphIntelligence(input: GraphIntelligenceInput): GraphInte
   for (const [domain, value] of [["security", input.security], ["data", input.dataPolicy]] as const) if (!value) finding("POLICY_UNAVAILABLE_" + domain.toUpperCase(), [mechanismId(domain)], domain,
     "No project-scoped " + domain + " model loaded.", "Inspect the existing domain workspace; never inherit another project's policy.");
 
-  // Cycles are conflicts for dependency edges only. Control/evidence feedback may be legitimate.
-  const dependencies = new Map(nodes.map(n => [n.id, [] as string[]]));
-  for (const e of edges) if (e.kind === "depends-on") dependencies.get(e.from)!.push(e.to);
-  const active = new Set<string>(), visited = new Set<string>();
-  function visit(id: string, trail: string[]) {
-    if (active.has(id)) {
-      const cycle = trail.slice(trail.indexOf(id));
-      finding("DEPENDENCY_CYCLE", cycle, "architecture", "Dependency cycle: " + cycle.map(x => byId.get(x)!.recordId).join(" → "),
-        "Repair the source dependency contract before scheduling affected work.", "error"); return;
-    }
-    if (visited.has(id)) return;
-    active.add(id);
-    for (const dep of dependencies.get(id)!) visit(dep, [...trail, id]);
-    active.delete(id); visited.add(id);
-  }
-  for (const n of nodes) visit(n.id, []);
   if (nodes.length > GRAPH_LIMITS.nodes || edges.length > GRAPH_LIMITS.edges) throw new TypeError("Graph capacity exceeded");
+  for (const members of cyclicDependencyGroups(nodes, edges)) {
+    finding("DEPENDENCY_CYCLE", members, "architecture",
+      "Cyclic dependency group: " + members.map(id => byId.get(id)!.recordId).join(", "),
+      "Inspect the group's dependency edges and repair the source dependency contract before scheduling affected work.", "error");
+  }
   nodes.sort((a, b) => a.id.localeCompare(b.id)); edges.sort((a, b) => a.id.localeCompare(b.id));
   findings.sort((a, b) => a.id.localeCompare(b.id));
   const identity = { projectId: input.projectId, policyVersion: CONSTITUTION_POLICY_VERSION,

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { buildGraphIntelligence, graphDomains, traceGraphImpact, GRAPH_LIMITS } from "../../packages/application/src/graph-intelligence";
+import { buildGraphIntelligence, graphDomains, indexGraphImpact, traceGraphImpact, GRAPH_LIMITS } from "../../packages/application/src/graph-intelligence";
 import type { WorkflowManifest } from "../../packages/application/src/prompt-workflow-core.mjs";
 import { graphFixture } from "../fixtures/graph-intelligence";
 
@@ -61,6 +62,40 @@ describe("Federated graph projection and independent constraints", () => {
     expect(cycle.recommendation).toContain("source dependency");
   });
 
+  it("reports a complete cyclic group with the same identity across blueprint orderings", () => {
+    const input = graphFixture();
+    const [a, b, c] = ["module:a", "module:b", "module:c"];
+    const dependencyEdges = [{ from: a, to: b }, { from: a, to: c }, { from: b, to: a }, { from: c, to: b }];
+    const first = buildGraphIntelligence({ ...input, blueprint: { ...input.blueprint,
+      requiredModules: [a, b, c], dependencyEdges } });
+    const permuted = buildGraphIntelligence({ ...input, blueprint: { ...input.blueprint,
+      requiredModules: [b, a, c], dependencyEdges: [...dependencyEdges].reverse() } });
+    const cycles = (graph: typeof first) => graph.findings.filter(f => f.code === "DEPENDENCY_CYCLE");
+    const members = [a, b, c].map(id => JSON.stringify(["requirement", id]));
+    const identity = createHash("sha256").update(JSON.stringify(["DEPENDENCY_CYCLE", members])).digest("hex");
+    expect(cycles(first)).toMatchObject([{ id: "sha256:" + identity, nodeIds: members, severity: "error" }]);
+    expect(cycles(permuted)).toEqual(cycles(first));
+    expect(byRecord(first, a).source.digest).not.toBe(byRecord(permuted, a).source.digest);
+    expect(first.fingerprint).not.toBe(permuted.fingerprint);
+    expect(first).toMatchObject({ canonicalMutationAllowed: false, qualityGateMutationAllowed: false,
+      releaseAuthority: false, agentDispatchAllowed: false });
+  });
+
+  it("keeps distinct cycles and self-dependencies separate from their acyclic neighbors", () => {
+    const input = graphFixture();
+    const [a, b, c, d, e] = ["module:a", "module:b", "module:c", "module:d", "module:e"];
+    const graph = buildGraphIntelligence({ ...input, blueprint: { ...input.blueprint,
+      requiredModules: [a, b, c, d, e], dependencyEdges: [
+        { from: a, to: b }, { from: b, to: a }, { from: b, to: c },
+        { from: c, to: c }, { from: c, to: d }, { from: e, to: a }
+      ] } });
+    expect(graph.findings.filter(f => f.code === "DEPENDENCY_CYCLE")
+      .map(f => f.nodeIds.map(id => graph.nodes.find(n => n.id === id)!.recordId)).sort()).toEqual([[a, b], [c]]);
+    const acyclic = buildGraphIntelligence({ ...input, blueprint: { ...input.blueprint,
+      requiredModules: [a, b, c], dependencyEdges: [{ from: a, to: b }, { from: a, to: c }, { from: c, to: b }] } });
+    expect(acyclic.findings.some(f => f.code === "DEPENDENCY_CYCLE")).toBe(false);
+  });
+
   it("detects completion, resolution, missing-gate and stale-release conflicts without mutating statuses", () => {
     const input = graphFixture();
     const g = buildGraphIntelligence({ ...input,
@@ -100,6 +135,20 @@ describe("Federated graph projection and independent constraints", () => {
     cycled.workPackages[0]!.dependencies = [cycled.workPackages[1]!.id];
     const cyclicGraph = buildGraphIntelligence(cycled);
     expect(traceGraphImpact(cyclicGraph, byRecord(cyclicGraph, "work:producer").id)).toHaveLength(1);
+  });
+
+  it("keeps paged impact paths in traversal order without exposing the predecessor index", () => {
+    const graph = buildGraphIntelligence(graphFixture());
+    const source = byRecord(graph, "evidence:graph").id;
+    const gate = byRecord(graph, "gate:graph").id;
+    const producer = byRecord(graph, "work:producer").id;
+    const expected = [["supported-by", gate, source], ["requires-gate", producer, gate]].map(edge => JSON.stringify(edge));
+    const index = indexGraphImpact(graph, source);
+    expect(index.nodeIds).toContain(producer);
+    expect(index.pathTo(producer)).toEqual(expected);
+    expect(index.pathTo(producer)).not.toBe(index.pathTo(producer));
+    expect(index.pathTo(source)).toEqual([]);
+    expect(traceGraphImpact(graph, source).find(impact => impact.nodeId === producer)?.path).toEqual(expected);
   });
 
   it("keeps workflow budgets and human gates as contracts, rejects forged manifest approval/execution", () => {

@@ -29,21 +29,38 @@ export interface GraphImpact {
   /** Shortest deterministic explanation path, preserving each edge's actual semantics. */
   readonly path: readonly string[];
 }
-export function traceGraphImpact(graph: GraphIntelligenceProjection, changedId: string,
-  relations: readonly GraphRelation[] = graphRelations): readonly GraphImpact[] {
-  if (!graph.nodes.some(x => x.id === changedId)) throw new TypeError("Unknown impact source");
+export function indexGraphImpact(graph: GraphIntelligenceProjection, changedId: string,
+  relations: readonly GraphRelation[] = graphRelations) {
   const outgoing = new Map(graph.nodes.map(n => [n.id, [] as { to: string; edge: string }[]]));
+  if (!outgoing.has(changedId)) throw new TypeError("Unknown impact source");
   for (const e of graph.edges) {
     const contract = graphEdgeContracts[e.kind];
     if (!relations.includes(e.relation) || contract.impact === "none") continue;
     const [from, to] = contract.impact === "forward" ? [e.from, e.to] : [e.to, e.from];
     outgoing.get(from)!.push({ to, edge: e.id });
   }
-  const paths = new Map<string, readonly string[]>([[changedId, []]]);
+  const previous = new Map<string, { from: string; edge: string } | null>([[changedId, null]]);
   const queue = [changedId];
-  for (let i = 0; i < queue.length; i++) for (const next of outgoing.get(queue[i]!)!) {
-    if (paths.has(next.to)) continue;
-    paths.set(next.to, [...paths.get(queue[i]!)!, next.edge]); queue.push(next.to);
+  for (let i = 0; i < queue.length; i++) {
+    const from = queue[i]!;
+    for (const next of outgoing.get(from)!) {
+      if (previous.has(next.to)) continue;
+      previous.set(next.to, { from, edge: next.edge }); queue.push(next.to);
+    }
   }
-  return queue.slice(1).map(nodeId => ({ nodeId, path: paths.get(nodeId)! }));
+  return {
+    nodeIds: queue.slice(1) as readonly string[],
+    pathTo(nodeId: string): readonly string[] {
+      const path: string[] = [];
+      let step = previous.get(nodeId);
+      while (step) { path.push(step.edge); step = previous.get(step.from); }
+      return path.reverse();
+    }
+  };
+}
+
+export function traceGraphImpact(graph: GraphIntelligenceProjection, changedId: string,
+  relations: readonly GraphRelation[] = graphRelations): readonly GraphImpact[] {
+  const index = indexGraphImpact(graph, changedId, relations);
+  return index.nodeIds.map(nodeId => ({ nodeId, path: index.pathTo(nodeId) }));
 }
