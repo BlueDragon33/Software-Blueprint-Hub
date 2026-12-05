@@ -1,9 +1,9 @@
 import type { ProjectProfile } from "@blueprint-os/contracts";
-import {
+import type {
   AuthorityService,
-  type AuthenticatedActor,
-  type ProjectProfileRepository,
-  type ProjectRole
+  AuthenticatedActor,
+  ProjectProfileRepository,
+  ProjectRole
 } from "@blueprint-os/core";
 
 export type ProjectRegistryAccess = "SYSTEM_OWNER" | ProjectRole;
@@ -24,6 +24,20 @@ export class ProjectRegistryApplicationService {
     private readonly profiles: ProjectProfileRepository,
     private readonly authority: AuthorityService
   ) {}
+
+  /** A positive marker requires reconciliation; absence does not prove a distinct project. */
+  async hasRepositoryMarker(
+    actor: AuthenticatedActor,
+    repository: string
+  ): Promise<boolean> {
+    await this.authority.requireConstitutionalAuthority(actor);
+    const expected = repository.trim().toLowerCase();
+    const profiles = await this.profiles.listProfiles();
+    return profiles.some((profile) => {
+      const marker = profile.extensions?.governedRepository;
+      return typeof marker === "string" && marker.trim().toLowerCase() === expected;
+    });
+  }
 
   async list(
     actor: AuthenticatedActor | null
