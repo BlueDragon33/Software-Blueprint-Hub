@@ -497,6 +497,9 @@ async function prepareAmIntake(
   const binding = amIntakeBinding(governed.repositories);
   await runtime.authority.require(actor, binding.projectId, "PROJECT_MUTATE");
   assertAmIntakeReconciliation(reconciliation?.reference, reconciliation?.confirmed);
+  if (await runtime.registry.hasRepositoryMarker(actor, binding.repository)) {
+    throw new Error("Existing AM state detected; reconcile before intake.");
+  }
   const [registry, existing, work, gates] = await Promise.all([
     runtime.registry.list(actor),
     runtime.profiles.read(actor, binding.projectId),
