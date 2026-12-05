@@ -89,7 +89,9 @@ elif [[ "$mode" == "--nav-r41-only" ]]; then
   browser_args=(--grep "NAV R41 exact Unicode")
   expected_tests=3
 fi
-if ! pnpm exec playwright test --config experiments/d1-publication/playwright.d1.config.mts --max-failures=1 "${browser_args[@]}"; then
+# Keep the last-run marker and failure traces beside the ephemeral browser report.
+# Do not leave them in the candidate checkout or reuse them across runs.
+if ! pnpm exec playwright test --config experiments/d1-publication/playwright.d1.config.mts --output "$persist/playwright-output" --max-failures=1 "${browser_args[@]}"; then
   # Do not dump raw requests, cookies, SQL or arbitrary server output.
   grep -Eo 'BLUEPRINT_CANONICAL_READ_FAILURE: [A-Z_]+|BLUEPRINT_WORKER_GATE: [A-Z_]+' "$persist/browser-worker.log" | sort | uniq -c || true
   exit 1

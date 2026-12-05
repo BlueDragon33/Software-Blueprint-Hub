@@ -79,6 +79,7 @@ export function ProjectBootstrapFactory({ governedAm = false }: { readonly gover
   const [reconciled, setReconciled] = useState(false);
   const [intakeFingerprint, setIntakeFingerprint] = useState("");
   const [intakeReview, setIntakeReview] = useState(false);
+  const [intakeReceivedHref, setIntakeReceivedHref] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -145,11 +146,25 @@ export function ProjectBootstrapFactory({ governedAm = false }: { readonly gover
         return;
       }
 
-      router.push(
-        "/projects/" + encodeURIComponent(result.value.profile.projectId)
-      );
+      const projectHref = "/projects/" + encodeURIComponent(result.value.profile.projectId);
+      if (governedAm) {
+        setIntakeReceivedHref(projectHref);
+        return;
+      }
+
+      router.push(projectHref);
       router.refresh();
     });
+  }
+
+  if (intakeReceivedHref) {
+    return (
+      <main className="bootstrap-shell">
+        <h1>Đã tiếp nhận Application Management</h1>
+        <p role="status">Hồ sơ đã được lưu và xác minh lại. Không cần xác nhận lần nữa.</p>
+        <a className="primary-button" href={intakeReceivedHref}>Mở hồ sơ Application Management</a>
+      </main>
+    );
   }
 
   return (
