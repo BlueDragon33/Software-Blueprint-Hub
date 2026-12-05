@@ -1406,3 +1406,97 @@ test("System Owner can open the canonical amendment workspace without automated 
     fullPage: true
   });
 });
+
+
+// R41 candidate-only acceptance on the existing isolated D1 fixture.
+// Synthetic composition events exercise the component's guards, not an OS IME.
+test("NAV R41 exact Unicode editing, composition guards and reload", async ({ page }) => {
+  await authenticateRegistryOwner(page);
+  await page.goto("/projects/project%3Ap6-registry-beta/prompt");
+  const regenerate = page.getByRole("button", { name: "Regenerate", exact: true });
+  const panel = page.getByRole("region", { name: "NAV-SUPPORT · Chuẩn bị lượt làm việc" });
+  await expect(panel).toBeVisible();
+  if (await page.getByText("Stale", { exact: true }).first().isVisible()) {
+    await regenerate.click();
+    await expect(page.getByText("Fresh", { exact: true }).first()).toBeVisible();
+  }
+  await expect(panel.getByRole("table", { name: "Bảng điều phối NAV-SUPPORT" })).toBeVisible();
+  const branch = panel.getByLabel("Nhánh công việc");
+  await branch.selectOption({ index: 1 });
+  for (const mode of ["1 lượt", "2 lượt", "Hoàn thiện đợi Publish"]) {
+    const button = panel.getByRole("button", { name: mode, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+  const requirements = panel.getByLabel("Yêu cầu riêng (không bắt buộc)", { exact: true });
+  const generate = panel.getByRole("button", { name: "Tạo prompt bàn giao", exact: true });
+  const preview = panel.getByLabel("Prompt xem trước (có thể sửa)", { exact: true });
+  const review = panel.getByRole("checkbox", { name: "Đã xem đúng prompt hiện tại" });
+  const copy = panel.getByRole("button", { name: "Sao chép để bàn giao" });
+  const raw = "  Tiếng Việt: tie\u0302\u0301ng\nРусский язык 😀\n  ";
+  await requirements.focus();
+  await requirements.dispatchEvent("compositionstart", { data: "" });
+  await requirements.fill(raw);
+  await expect(requirements).toHaveValue(raw);
+  await expect(generate).toBeDisabled();
+  await requirements.dispatchEvent("compositionend", { data: raw });
+  await expect(requirements).toHaveValue(raw);
+  await expect(generate).toBeEnabled();
+  await generate.click();
+  await expect(preview).toBeVisible();
+  expect(await preview.inputValue()).toContain("Yêu cầu riêng: " + raw);
+  await review.check();
+  await expect(copy).toBeEnabled();
+  await preview.focus();
+  await preview.dispatchEvent("compositionstart", { data: "" });
+  await expect(review).not.toBeChecked();
+  await expect(copy).toBeDisabled();
+  await expect(generate).toBeDisabled();
+  const edited = "  Việt Nam\nМосква\n字 😀  ";
+  await preview.fill(edited);
+  await preview.dispatchEvent("compositionend", { data: edited });
+  await expect(preview).toHaveValue(edited);
+  await expect(review).not.toBeChecked();
+  // Insert at an interior caret, not just at the end of the field.
+  await preview.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(2, 2));
+  await page.keyboard.insertText("ệ");
+  const inserted = edited.slice(0, 2) + "ệ" + edited.slice(2);
+  await expect(preview).toHaveValue(inserted);
+  expect(await preview.evaluate((node: HTMLTextAreaElement) => node.selectionStart)).toBe(3);
+  await preview.fill("");
+  await expect(preview).toBeVisible();
+  await expect(review).toBeDisabled();
+  await expect(copy).toBeDisabled();
+  await preview.fill(edited);
+  await review.check();
+  await expect(copy).toBeEnabled();
+  // Wait for the existing session-storage effect, then exercise actual reload.
+  await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).some(key => {
+    if (!key.startsWith("blueprint:nav-support:v1:")) return false;
+    try {
+      const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
+      return value?.generated === true && value?.reviewed === true && value?.text === "  Việt Nam\nМосква\n字 😀  ";
+    } catch { return false; }
+  }))).toBe(true);
+  await page.reload();
+  await expect(requirements).toHaveValue(raw);
+  await expect(preview).toHaveValue(edited);
+  await expect(review).toBeChecked();
+  await expect(copy).toBeEnabled();
+  // Deliberately empty generated draft remains editable across reload.
+  await preview.fill("");
+  await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).some(key => {
+    if (!key.startsWith("blueprint:nav-support:v1:")) return false;
+    try {
+      const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
+      return value?.generated === true && value?.reviewed === false && value?.text === "";
+    } catch { return false; }
+  }))).toBe(true);
+  await page.reload();
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveValue("");
+  await expect(copy).toBeDisabled();
+  await preview.fill("  Tiếp tục — Продолжить  ");
+  await expect(preview).toHaveValue("  Tiếp tục — Продолжить  ");
+  await expect(review).not.toBeChecked();
+});
