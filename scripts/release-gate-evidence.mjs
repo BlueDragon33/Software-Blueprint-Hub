@@ -1,6 +1,10 @@
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { execFileSync } from "node:child_process";
+import {
+  admittedOperatingPublication, assertOperatingFullGateManifest, constitutionPublicationPaths,
+  constitutionPublicationProfile, operatingPublicationReviewPath, replayOperatingPublication
+} from "../packages/application/src/constitution-publication-sources.ts";
 import { isNavFullGateJob, prepareNavFullGateEntries } from "./check-constitution-1.5-nav-coordination-candidate.mjs";
 import { combineReleaseVitestReports } from "./release-gate-vitest-reports.mjs";
 
@@ -95,7 +99,24 @@ const manifest = Object.freeze({
 // after every report passed. Nothing here records ratification or deploys a Worker.
 if (outputPath === "artifacts/release-gate-evidence.json" && isNavFullGateJob(process.env)) {
   const checkout = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  const successorEntries = prepareNavFullGateEntries(process.cwd(), manifest, process.env, checkout);
+  let successorEntries = prepareNavFullGateEntries(process.cwd(), manifest, process.env, checkout);
+  const admission = admittedOperatingPublication();
+  if (admission?.sourceRevision === checkout) {
+    const repository = "BlueDragon33/Software-Blueprint-Hub";
+    if (process.env.GITHUB_SHA !== checkout ||
+        process.env.GITHUB_WORKFLOW_REF !== repository + "/.github/workflows/release-gate.yml@refs/heads/main") {
+      throw new Error("Operating evidence requires the protected main workflow and exact checkout");
+    }
+    const context = { revision: checkout, runId: manifest.runId, runAttempt: manifest.runAttempt };
+    assertOperatingFullGateManifest(manifest, context);
+    const profile = constitutionPublicationProfile("1.5.0", checkout);
+    const originals = Object.fromEntries(await Promise.all(constitutionPublicationPaths.map(async path =>
+      [path, await readFile(path, "utf8")])));
+    const { descriptor, attestation } = replayOperatingPublication(
+      originals, await readFile(profile.patchPath, "utf8"), await jsonReport(operatingPublicationReviewPath), context
+    );
+    successorEntries = { [profile.descriptorPath]: descriptor, [profile.attestationPath]: attestation };
+  }
   if (successorEntries) {
     await mkdir(dirname(outputPath), { recursive: true });
     for (const [path, document] of Object.entries(successorEntries)) {

@@ -1,4 +1,5 @@
 import { NavSupportContinuation } from "./nav-support-continuation";
+import { createHash } from "node:crypto";
 import Link from "next/link";
 import { StatusChip } from "@blueprint-os/ui";
 import {
@@ -44,13 +45,13 @@ export default async function PromptPage({
     return <ProjectWorkspaceState state={workspace.state} />;
   }
 
-  const [historyPage, currentSourceRevision] = await Promise.all([
+  const [historyPage, { revision: currentSourceRevision, source }] = await Promise.all([
     workspace.runtime.prompts.historyPage(
       workspace.actor,
       workspace.projectId,
       historyPageNumber
     ),
-    workspace.runtime.prompts.currentSourceRevisionFromProfile(
+    workspace.runtime.prompts.inspectSourceFromProfile(
       workspace.actor,
       workspace.projectId,
       workspace.project
@@ -68,6 +69,7 @@ export default async function PromptPage({
   const latestIsStale = latest
     ? latest.sourceRevision !== currentSourceRevision
     : false;
+  const navStorageScope = createHash("sha256").update(JSON.stringify([workspace.actor.principalId, workspace.projectId])).digest("hex");
 
   return (
     <ProjectWorkspaceFrame
@@ -222,12 +224,17 @@ export default async function PromptPage({
 
       {workspace.projectId === "project:blueprint-os" && (
         <NavSupportContinuation
-          key={JSON.stringify([workspace.projectId,currentSourceRevision,latest?.id,latest?.contentHash,latestIsStale])}
+          key={JSON.stringify([navStorageScope, currentSourceRevision, latest?.id, latest?.contentHash, latestIsStale])}
           projectId={workspace.projectId}
           currentRevision={currentSourceRevision}
           snapshotId={latest?.id ?? null}
           snapshotHash={latest?.contentHash ?? null}
           snapshotFresh={Boolean(latest && !latestIsStale)}
+          storageScope={navStorageScope}
+          goals={source.profile.jobsToBeDone}
+          workPackages={source.workPackages}
+          qualityGates={source.qualityGates}
+          evidence={source.evidence}
         />
       )}
 

@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyConstitutionPublicationPatch,
+  assertOperatingFullGateManifest,
   attestConstitutionAuthoritySources,
   constitutionPublicationPaths,
   constitutionPublicationProfile,
-  constitutionSourceDigest
+  constitutionSourceDigest,
+  replayOperatingPublication
 } from "../../packages/application/src/constitution-publication-sources";
 
 const get = (path: string) => readFileSync(new URL("../../"+path, import.meta.url), "utf8");
@@ -16,6 +18,7 @@ const target = applyConstitutionPublicationPatch(base, patch);
 const contractPath = "control/universal-constitution.contract.json";
 const docPath = "docs/UNIVERSAL-CONSTITUTION.md";
 const sealed = (files: typeof base) => attestConstitutionAuthoritySources(files, review.verifiedBaselineRevision, "0");
+const context = { revision: "a".repeat(40), runId: "12378", runAttempt: "2" };
 
 describe("1.6 operating evidence candidate remains inactive", () => {
   it("replays exactly eight paths against the published 1.5 authority set", () => {
@@ -64,5 +67,40 @@ describe("1.6 operating evidence candidate remains inactive", () => {
     expect(() => applyConstitutionPublicationPatch({ ...base, [docPath]: "# drift\n" + base[docPath] }, patch)).toThrow();
     expect(() => applyConstitutionPublicationPatch(base, patch.replace(/docs\/UNIVERSAL-CONSTITUTION\.md/g, "docs/WRONG.md"))).toThrow();
     expect(() => constitutionPublicationProfile("1.5.0")).toThrow(/Unsupported/);
+    expect(() => constitutionPublicationProfile("1.5.0", context.revision)).toThrow(/admitted/);
+  });
+
+  it("reuses exact R39 source bytes and binds an in-memory replay to the run attempt", () => {
+    const replay = replayOperatingPublication(base, patch, review, context);
+    expect(replay.files).toEqual(target);
+    expect(replay.descriptor).toMatchObject({
+      sourceRevision: context.revision, ciRunId: context.runId, runAttempt: context.runAttempt,
+      authoritySetDigest: "sha256:deee1db0fe844245ed5a365b6449f817e1bb3def995beaff9ac6949bb8270ebe",
+      productionReleaseAuthority: false,
+    });
+  });
+
+  it("refuses historical-byte drift outside normative authority and changed patch or review authority", () => {
+    const historical = "control/constitution-ecosystem-snapshot.json";
+    expect(() => replayOperatingPublication({ ...base, [historical]: base[historical] + "\n" }, patch, review, context))
+      .toThrow(/eight reviewed sources/);
+    expect(() => replayOperatingPublication(base, patch, { ...review, productionReleaseAuthority: true }, context))
+      .toThrow(/review seal/);
+    const changed = patch.replace(/^index [a-f0-9]+\./m, "index 1111111.");
+    expect(() => replayOperatingPublication(base, changed, review, context)).toThrow(/source seal/);
+  });
+
+  it("requires the protected main workflow manifest and exact SHA, run, attempt and private checks", () => {
+    const manifest = {
+      ...context, repository: "BlueDragon33/Software-Blueprint-Hub", ref: "refs/heads/main",
+      eventName: "workflow_dispatch", productionDeploymentAuthorized: false,
+      passedChecks: ["private-app-bridge-eight-exact-tests"],
+    };
+    expect(() => assertOperatingFullGateManifest(manifest, context)).not.toThrow();
+    for (const change of [
+      { revision: "b".repeat(40) }, { runId: "42" }, { runAttempt: "1" },
+      { ref: "refs/pull/197/merge" }, { eventName: "push" }, { passedChecks: [] },
+      { repository: "another/repo" }, { productionDeploymentAuthorized: true },
+    ]) expect(() => assertOperatingFullGateManifest({ ...manifest, ...change }, context)).toThrow(/protected Full Gate/);
   });
 });

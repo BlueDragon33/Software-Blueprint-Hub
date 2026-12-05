@@ -2,6 +2,7 @@
 
 import type {
   ConstitutionAmendmentDraftInput,
+  ConstitutionAmendmentWorkspace,
   ConstitutionRatificationSubmission,
   ConstitutionStageEvidenceInput
 } from "@blueprint-os/application";
@@ -98,7 +99,12 @@ export async function recordConstitutionStageEvidenceAction(
     if (typeof input.source === "string" && input.source.trim().startsWith("trusted-full-gate:")) {
       throw new TypeError("Use the verified CI action to record trusted Full Gate evidence.");
     }
-    await getBlueprintServerRuntime().constitutionAuthority.recordStageEvidence(
+    const runtime = getBlueprintServerRuntime();
+    const workspace = await runtime.constitutionAuthority.read(actor, input.amendmentId);
+    if (workspace?.amendment.proposal.targetPolicyVersion === "1.6.0") {
+      throw new TypeError("Constitution 1.6 stages require the same admitted, verified Full Gate artifact.");
+    }
+    await runtime.constitutionAuthority.recordStageEvidence(
       actor,
       input,
       new Date().toISOString()
@@ -124,9 +130,31 @@ interface ReviewedStageCommand {
 export interface StageCiEvidence {
   readonly revision: string;
   readonly runId: string;
+  readonly runAttempt?: string;
+  readonly artifactId?: string;
   readonly artifactDigest: string;
   readonly authoritySetDigest: string;
   readonly patchDigest: string;
+}
+
+function stageSource(evidence: StageCiEvidence): string {
+  const run = `trusted-full-gate:${evidence.runId}`;
+  return evidence.runAttempt ? `${run}:${evidence.runAttempt}:${evidence.artifactId}` : run;
+}
+
+function findStageEvidence({ amendment, evidence }: ConstitutionAmendmentWorkspace, kind: "impact" | "migration") {
+  const ids = kind === "impact" ? amendment.impactEvidenceIds : amendment.migrationEvidenceIds;
+  return evidence.find(item => item.kind === kind && ids.includes(item.id));
+}
+
+function operatingImpactRun(
+  impact: ReturnType<typeof findStageEvidence>, revision: string,
+) {
+  const match = /^trusted-full-gate:([1-9]\d*):([1-9]\d*):([1-9]\d*)$/.exec(impact?.source ?? "");
+  if (!impact || !match || impact.revision !== revision || !/^sha256:[a-f0-9]{64}$/.test(impact.digest)) {
+    throw new TypeError("The exact admitted revision, run attempt and artifact must be recorded in Impact evidence.");
+  }
+  return { runId: match[1]!, runAttempt: match[2]!, artifactId: match[3]!, source: impact.source };
 }
 
 async function resolveStageCiEvidence(input: ReviewedStageCommand) {
@@ -141,26 +169,36 @@ async function resolveStageCiEvidence(input: ReviewedStageCommand) {
       (input.kind === "migration" && amendment.state === "impact-reviewed"))) {
     throw new TypeError("This amendment is not at the requested evidence stage.");
   }
-  const impact = input.kind === "migration" ? workspace.evidence.find(item =>
-    item.kind === "impact" && amendment.impactEvidenceIds.includes(item.id)) : null;
+  const impact = input.kind === "migration" ? findStageEvidence(workspace, "impact") : undefined;
   if (input.kind === "migration" && !impact) throw new TypeError("Recorded Impact evidence is required.");
   const publication = runtime.constitutionPublication;
-  const revision = impact?.revision ?? await publication.canonicalMainRevision();
-  const recordedRun = /^trusted-full-gate:(\d+)$/.exec(impact?.source ?? "")?.[1];
+  const operating = amendment.proposal.targetPolicyVersion === "1.6.0";
+  if (operating && amendment.proposal.basePolicyVersion !== "1.5.0") {
+    throw new TypeError("Constitution 1.6 requires the exact 1.5 predecessor.");
+  }
+  const revision = operating ? publication.operatingRevision(input.amendmentId) :
+    impact?.revision ?? await publication.canonicalMainRevision();
+  const bound = operating && impact ? operatingImpactRun(impact, revision) : null;
+  const recordedRun = bound?.runId ?? /^trusted-full-gate:(\d+)$/.exec(impact?.source ?? "")?.[1];
   const runId = recordedRun ?? await publication.findFullGateRun(revision);
   const proof = await publication.prepare(revision, runId);
   if (proof.attestation.policyVersion !== amendment.proposal.targetPolicyVersion ||
       proof.attestation.sourceRevision !== revision || proof.attestation.ciRunId !== runId) {
     throw new TypeError("The verified Full Gate does not match this amendment's proposed target.");
   }
-  if (impact?.source.startsWith("trusted-full-gate:") &&
-      (impact.source !== `trusted-full-gate:${runId}` || impact.digest !== proof.artifactDigest)) {
-    throw new TypeError("The Full Gate artifact no longer matches recorded Impact evidence.");
+  if (operating && (!/^[1-9]\d*$/.test(proof.runAttempt) || !/^[1-9]\d*$/.test(proof.artifactId) ||
+      (bound && (proof.runAttempt !== bound.runAttempt || proof.artifactId !== bound.artifactId)))) {
+    throw new TypeError("The verified Full Gate run attempt or artifact ID does not match the reviewed 1.6 evidence.");
   }
   const evidence: StageCiEvidence = {
     revision, runId, artifactDigest: proof.artifactDigest,
-    authoritySetDigest: proof.attestation.authoritySetDigest, patchDigest: proof.publicationPatchDigest
+    authoritySetDigest: proof.attestation.authoritySetDigest, patchDigest: proof.publicationPatchDigest,
+    ...(operating ? { runAttempt: proof.runAttempt, artifactId: proof.artifactId } : {}),
   };
+  if (impact?.source.startsWith("trusted-full-gate:") &&
+      (impact.source !== stageSource(evidence) || impact.digest !== proof.artifactDigest)) {
+    throw new TypeError("The Full Gate artifact no longer matches recorded Impact evidence.");
+  }
   return { actor, runtime, evidence };
 }
 
@@ -182,18 +220,32 @@ export async function recordConstitutionStageCiEvidenceAction(input: ReviewedSta
       throw new TypeError("A human review note is required; passing CI is not an impact or migration decision.");
     }
     const { actor, runtime, evidence } = await resolveStageCiEvidence(input);
-    const fields = ["revision", "runId", "artifactDigest", "authoritySetDigest", "patchDigest"] as const;
+    const fields = ["revision", "runId", "runAttempt", "artifactId", "artifactDigest", "authoritySetDigest", "patchDigest"] as const;
     if (!input.reviewed || !fields.every(field => evidence[field] === input.reviewed[field])) {
       throw new TypeError("The reviewed CI evidence changed. Load it again before recording.");
     }
     await runtime.constitutionAuthority.recordStageEvidence(actor, {
       amendmentId: input.amendmentId, expectedRecordVersion: input.expectedRecordVersion, kind: input.kind,
-      source: `trusted-full-gate:${evidence.runId}`, revision: evidence.revision,
+      source: stageSource(evidence), revision: evidence.revision,
       digest: input.kind === "impact" ? evidence.artifactDigest : evidence.authoritySetDigest,
       note: input.note
     }, new Date().toISOString());
     return { ok: true, message: "Evidence and human review recorded. No ratification or Production approval was granted." };
   } catch (error) { return failure(error); }
+}
+
+function requireOperatingStagePair(
+  workspace: ConstitutionAmendmentWorkspace,
+  runtime: ReturnType<typeof getBlueprintServerRuntime>,
+) {
+  const revision = runtime.constitutionPublication.operatingRevision(workspace.amendment.proposal.id);
+  const impact = findStageEvidence(workspace, "impact");
+  const migration = findStageEvidence(workspace, "migration");
+  const bound = operatingImpactRun(impact, revision);
+  if (!migration || migration.source !== bound.source || migration.revision !== revision) {
+    throw new TypeError("Migration must use the exact admitted Impact source and run attempt.");
+  }
+  return bound;
 }
 
 export async function openConstitutionRatificationAction(input: {
@@ -209,7 +261,10 @@ export async function openConstitutionRatificationAction(input: {
   }
 
   try {
-    await getBlueprintServerRuntime().constitutionAuthority.openRatification(
+    const runtime = getBlueprintServerRuntime();
+    const workspace = await runtime.constitutionAuthority.read(actor, input.amendmentId);
+    if (workspace?.amendment.proposal.targetPolicyVersion === "1.6.0") requireOperatingStagePair(workspace, runtime);
+    await runtime.constitutionAuthority.openRatification(
       actor,
       input.amendmentId,
       input.expectedRecordVersion,
@@ -238,7 +293,12 @@ export async function submitConstitutionRatificationAction(
   }
 
   try {
-    await getBlueprintServerRuntime().constitutionAuthority.ratify(
+    const runtime = getBlueprintServerRuntime();
+    if (input.decision === "approve") {
+      const workspace = await runtime.constitutionAuthority.read(actor, input.amendmentId);
+      if (workspace?.amendment.proposal.targetPolicyVersion === "1.6.0") requireOperatingStagePair(workspace, runtime);
+    }
+    await runtime.constitutionAuthority.ratify(
       actor,
       input,
       new Date().toISOString()
@@ -271,14 +331,14 @@ async function resolveReviewedPublication(input: ConstitutionPublicationCommand)
   if (workspace.amendment.state !== "ratified") {
     throw new TypeError("An authenticated Owner must ratify this amendment before publication.");
   }
-  const impact = workspace.evidence.find(item => item.kind === "impact" &&
-    workspace.amendment.impactEvidenceIds.includes(item.id));
-  const seal = workspace.evidence.find(item => item.kind === "migration" &&
-    workspace.amendment.migrationEvidenceIds.includes(item.id));
+  const impact = findStageEvidence(workspace, "impact");
+  const seal = findStageEvidence(workspace, "migration");
   if (!seal || impact?.revision !== seal.revision || !/^sha256:[a-f0-9]{64}$/.test(seal.digest)) {
     throw new TypeError("The amendment needs reviewed impact and migration evidence at the same exact revision.");
   }
-  const boundRun = /^trusted-full-gate:(\d+)$/.exec(impact.source)?.[1];
+  const operatingRun = workspace.amendment.proposal.targetPolicyVersion === "1.6.0" ?
+    requireOperatingStagePair(workspace, runtime) : null;
+  const boundRun = operatingRun?.runId ?? /^trusted-full-gate:(\d+)$/.exec(impact.source)?.[1];
   const ciRunId = boundRun ?? await runtime.constitutionPublication.findFullGateRun(seal.revision);
   const candidate = await runtime.constitutionAuthority.preparePublication(actor, {
     amendmentId: input.amendmentId,
@@ -287,6 +347,10 @@ async function resolveReviewedPublication(input: ConstitutionPublicationCommand)
   });
   if (boundRun && candidate.artifactDigest !== impact.digest) {
     throw new TypeError("The Full Gate artifact no longer matches recorded Impact evidence.");
+  }
+  if (operatingRun && (!("runAttempt" in candidate) || candidate.runAttempt !== operatingRun.runAttempt ||
+      !("artifactId" in candidate) || candidate.artifactId !== operatingRun.artifactId)) {
+    throw new TypeError("The Full Gate run attempt or artifact ID no longer matches recorded Impact evidence.");
   }
   return { actor, runtime, candidate };
 }

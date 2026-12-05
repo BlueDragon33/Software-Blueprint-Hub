@@ -1,6 +1,8 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
+import type { GateEvidence, QualityGate, WorkPackage } from "@blueprint-os/contracts";
 import { executionDirectionInstruction, type NavRoundMode } from "../../../../../../scripts/navigation-support-execution.candidate.mjs";
 
 const modes: readonly [NavRoundMode, string][] = [
@@ -15,112 +17,218 @@ const purposes = [
 ] as const;
 type Purpose = (typeof purposes)[number][0];
 
-const outlines = [
-  "L0: Chốt mục đích, phạm vi, người dùng, tiêu chí đạt và quyền.",
-  "L1: Tách việc độc lập; sinh khung tổng thể từ công việc và phụ thuộc hiện hữu.",
-  "L2: Giao, nhận, trả và đọc lại cùng hồ sơ qua kênh đã xác thực; không có thì ghi chưa xác minh.",
-  "L3: Làm và kiểm phần thay đổi; lưu đúng SHA, kết quả và bước tiếp theo.",
-  "L4: Trả bản dùng thử, kịch bản dùng thật và giới hạn. Không tự nghiệm thu.",
-  "L5: Chuẩn bị hồ sơ/quay lui nếu trong phạm vi; không tự merge, mở quyền hay Publish."
-];
+interface Draft {
+  mode: NavRoundMode;
+  purpose: Purpose;
+  requirements: string;
+  workPackageId: string;
+  text: string;
+  reviewed: boolean;
+}
 
-export function NavSupportContinuation({projectId, currentRevision, snapshotId, snapshotHash, snapshotFresh}: {
+const initialDraft: Draft = {
+  mode: "FINISH_PRODUCT", purpose: "IMPROVE", requirements: "", workPackageId: "", text: "", reviewed: false
+};
+const maxDraftLength = 40000;
+
+function restoreDraft(key: string, revisionBinding: string) {
+  const raw = sessionStorage.getItem(key);
+  if (!raw || raw.length > 6 * maxDraftLength) return null;
+  const saved = JSON.parse(raw);
+  if (!saved || !modes.some(([mode]) => mode === saved.mode) || !purposes.some(([purpose]) => purpose === saved.purpose) ||
+      typeof saved.requirements !== "string" || saved.requirements.length > 2000 ||
+      typeof saved.workPackageId !== "string" ||
+      typeof saved.text !== "string" || saved.text.length > maxDraftLength) return null;
+  const matches = saved.revisionBinding === revisionBinding;
+  return {
+    draft: {
+      mode: saved.mode as NavRoundMode, purpose: saved.purpose as Purpose,
+      requirements: saved.requirements, workPackageId: matches ? saved.workPackageId : "", text: matches ? saved.text : "",
+      reviewed: matches && saved.reviewed === true,
+    },
+    changed: !matches
+  };
+}
+
+export function NavSupportContinuation({
+  projectId, currentRevision, snapshotId, snapshotHash, snapshotFresh, storageScope,
+  goals, workPackages, qualityGates, evidence
+}: {
   readonly projectId: string;
   readonly currentRevision: string;
   readonly snapshotId: string | null;
   readonly snapshotHash: string | null;
   readonly snapshotFresh: boolean;
+  readonly storageScope: string;
+  readonly goals: readonly string[];
+  readonly workPackages: readonly WorkPackage[];
+  readonly qualityGates: readonly QualityGate[];
+  readonly evidence: readonly GateEvidence[];
 }) {
   const id = useId();
   const output = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
-  const [mode, setMode] = useState<NavRoundMode>("FINISH_PRODUCT");
-  const [purpose, setPurpose] = useState<Purpose>("IMPROVE");
-  const [requirements, setRequirements] = useState("");
-  const [draft, setDraft] = useState<{binding: string; text: string} | null>(null);
-  const [reviewed, setReviewed] = useState<{binding: string; text: string} | null>(null);
+  const [draft, setDraft] = useState(initialDraft);
+  const [restored, setRestored] = useState(false);
   const [feedback, setFeedback] = useState("");
   const validSource = Boolean(snapshotFresh && currentRevision && snapshotId && snapshotHash);
-  const binding = JSON.stringify([projectId, currentRevision, snapshotId, snapshotHash, validSource, mode, purpose, requirements]);
-  const currentDraft = draft?.binding === binding ? draft : null;
-  const text = currentDraft?.text ?? "";
-  const isReviewed = Boolean(validSource && text.trim() && reviewed?.binding === binding && reviewed.text === text);
+  const revisionBinding = JSON.stringify([currentRevision, snapshotId, snapshotHash, validSource]);
+  const storageKey = "blueprint:nav-support:v1:" + storageScope;
+  const workPackage = workPackages.find(item => item.id === draft.workPackageId);
+  const gates = qualityGates.filter(gate => workPackage?.qualityGateIds.includes(gate.id));
+  const canGenerate = restored && validSource && (workPackages.length === 0 || Boolean(workPackage));
+  const isReviewed = canGenerate && draft.reviewed && Boolean(draft.text.trim());
 
-  function invalidate() {
-    setDraft(null);
-    setReviewed(null);
+  useEffect(() => {
+    try {
+      const saved = restoreDraft(storageKey, revisionBinding);
+      if (saved) {
+        setDraft(saved.draft);
+        if (saved.changed) setFeedback("Nguồn đã thay đổi. Lần xác nhận trước đã hết hiệu lực.");
+      }
+    } catch { /* The panel remains editable when session storage is unavailable. */ }
+    setRestored(true);
+  }, [storageKey, revisionBinding]);
+
+  useEffect(() => {
+    // Restore before writing. The parent remounts this editor when the canonical source changes.
+    if (!restored) return;
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({ ...draft, revisionBinding }));
+    } catch { /* Clipboard review still works in this session. */ }
+  }, [restored, storageKey, revisionBinding, draft]);
+
+  function changeScope(patch: Partial<Pick<Draft, "mode" | "purpose" | "requirements" | "workPackageId">>) {
+    setDraft(current => ({ ...current, ...patch, text: "", reviewed: false }));
     setFeedback("");
   }
 
   function generate() {
-    if (!validSource || composing.current || requirements.length > 2000) return;
-    const goal = purposes.find(([value]) => value === purpose)?.[1];
+    if (!canGenerate || composing.current) return;
+    const goal = purposes.find(([value]) => value === draft.purpose)?.[1];
     const request = [
-      "NAV-SUPPORT · CHUẨN BỊ BÀN GIAO THỦ CÔNG (chưa gửi lệnh, không cấp quyền)",
+      "NAV-SUPPORT · BÀN GIAO THỦ CÔNG (chưa gửi lệnh)",
       "Dự án: " + projectId,
       "Nguồn quan sát: " + currentRevision,
       "Bản prompt nguồn: " + snapshotId + " · " + snapshotHash,
-      "Mục đích: " + goal,
-      "Chế độ: " + mode,
-      "Yêu cầu riêng: " + (requirements.trim() || "Dùng việc đủ quyền có ưu tiên cao trong hồ sơ hiện hữu."),
-      ...outlines,
-      executionDirectionInstruction(mode),
-      "Đọc lại nguồn và quyền trước bước có ghi. Tự làm tiếp việc đủ quyền; chỉ hỏi quyết định bắt buộc. Chừa 20% token trong cửa sổ 5 giờ, nếu không đo được ghi chưa đo.",
-      "Trả: đã làm | bằng chứng | đang chặn | bước tiếp theo. Không dùng bình luận hay dữ liệu thử làm biên nhận Hub thật."
+      "Mục đích: " + goal + " · Chế độ: " + draft.mode,
+      ...goals.map(item => "Mục tiêu dự án: " + item),
+      ...(workPackage ? [
+        "Hồ sơ: " + workPackage.id + " · recordVersion " + workPackage.meta.recordVersion + " · " + workPackage.status,
+        "Nhánh: " + workPackage.title,
+        "Phạm vi: " + workPackage.purpose,
+        ...workPackage.dependencies.map(dependency => "Phụ thuộc: " + dependency),
+        ...workPackage.acceptanceCriteria.map(criterion => "Tiêu chí đạt: " + criterion),
+        ...gates.map(gate => "Cổng hiện hữu: " + gate.id + " · " + gate.status),
+      ] : ["Hồ sơ công việc: chưa có WorkPackage tại nguồn này."]),
+      "Yêu cầu riêng: " + (draft.requirements.trim() || (workPackage
+        ? "Tiếp tục phần đủ quyền trong hồ sơ " + workPackage.id + " và đọc lại bằng chứng theo tiêu chí hiện hữu."
+        : "Dùng việc đủ quyền có ưu tiên cao trong hồ sơ hiện hữu.")),
+      "Người nhận, grant, admission và biên nhận thực thi: chưa xác minh. Đọc lại hồ sơ và quyền trước bước có ghi.",
+      executionDirectionInstruction(draft.mode),
+      "Trả đã làm, bằng chứng, điểm dừng và bước tiếp theo theo đúng hồ sơ. Chừa 20% token trong 5 giờ, nếu không đo được ghi UNMEASURED."
     ].join("\n");
-    setDraft({binding, text:request});
-    setReviewed(null);
+    if (request.length > maxDraftLength) {
+      setFeedback("Bản bàn giao vượt giới hạn lưu trong phiên. Mở hồ sơ gốc để xem đầy đủ phạm vi.");
+      return;
+    }
+    setDraft(current => ({ ...current, text: request, reviewed: false }));
     setFeedback("Đã tạo bản xem trước. Chưa gửi lệnh.");
   }
 
   async function copy() {
     if (!isReviewed) return;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(draft.text);
       setFeedback("Đã sao chép đúng bản đã xem. Chưa gửi lệnh.");
     } catch {
       output.current?.focus();
       output.current?.select();
-      setFeedback("Không sao chép tự động được. Đã chọn văn bản; dùng Ctrl+C để sao chép.");
+      setFeedback("Đã chọn văn bản. Dùng Ctrl+C để sao chép.");
     }
   }
 
+  const evidenceGraphHref = "/projects/" + encodeURIComponent(projectId) + "/evidence-graph";
   return (
     <section className="workspace-section" aria-labelledby={id + "-title"}>
       <h3 id={id + "-title"}>NAV-SUPPORT · Chuẩn bị lượt làm việc</h3>
-      <p>Chế độ bàn giao thủ công. Bảng này chuẩn bị và sao chép prompt, không gửi lệnh hay chạy tác vụ.</p>
-      <fieldset>
+
+      <div>
+        <h4>Mục tiêu dự án</h4>
+        <ul>{goals.map(goal => <li key={goal}>{goal}</li>)}</ul>
+        {workPackages.length ? (
+          <label htmlFor={id + "-branch"}>Nhánh công việc{" "}
+            <select id={id + "-branch"} value={draft.workPackageId} style={{ maxWidth: "100%" }}
+              disabled={!restored} onChange={event => changeScope({ workPackageId: event.target.value })}>
+              <option value="">Chọn WorkPackage</option>
+              {workPackages.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+            </select>
+          </label>
+        ) : <p>Chưa có WorkPackage trong hồ sơ dự án.</p>}
+        {workPackage && (
+          <article className="workspace-work-card" style={{ overflowWrap: "anywhere" }}>
+            <h4>{workPackage.title}</h4>
+            <p>{workPackage.purpose}</p>
+            <p><code>{workPackage.id}</code> · Phiên bản {workPackage.meta.recordVersion} · {workPackage.status}</p>
+            <p>Người nhận và ACK của lượt thực thi chưa được xác minh.</p>
+            <h5>Tiêu chí đạt</h5>
+            <ul>{workPackage.acceptanceCriteria.map((criterion, index) => <li key={index}>{criterion}</li>)}</ul>
+            {workPackage.dependencies.length > 0 && <p>Phụ thuộc {workPackage.dependencies.join(", ")}</p>}
+            {gates.length > 0 && (
+              <details className="canonical-disclosure">
+                <summary>Các bước kiểm chứng và kết quả</summary>
+                <ul>
+                  {gates.map(gate => (
+                    <li key={gate.id}>
+                      <strong>{gate.name}</strong> · {gate.status}
+                      <ul>{gate.requirements.map((requirement, index) => <li key={index}>{requirement}</li>)}</ul>
+                      {evidence.filter(item => item.gateId === gate.id && gate.evidenceIds.includes(item.id)).map(item =>
+                        <p key={item.id}>{item.kind} · {item.source} · <code>{item.revision}</code></p>)}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            <Link href={evidenceGraphHref}>Mở đồ thị bằng chứng</Link>
+          </article>
+        )}
+      </div>
+
+      <fieldset disabled={!restored}>
         <legend>Chọn mục đích và số lượt</legend>
         <label htmlFor={id + "-purpose"}>Mục đích</label>{" "}
-        <select id={id + "-purpose"} value={purpose} onChange={event => {
+        <select id={id + "-purpose"} value={draft.purpose} onChange={event => {
           const value = purposes.find(([key]) => key === event.target.value)?.[0];
-          if (value) { setPurpose(value); invalidate(); }
+          if (value) changeScope({ purpose: value });
         }}>
           {purposes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <div className="prompt-workspace-tools" role="group" aria-label="Chế độ thực thi">
-          {modes.map(([value, label]) => <button key={value} type="button" className={value === mode ? "primary-button" : "secondary-button"} aria-pressed={value === mode} onClick={() => {
-            if (value !== mode) { setMode(value); invalidate(); }
-          }}>{label}</button>)}
+          {modes.map(([value, label]) => <button key={value} type="button" className={value === draft.mode ? "primary-button" : "secondary-button"}
+            aria-pressed={value === draft.mode} onClick={() => { if (value !== draft.mode) changeScope({ mode: value }); }}>{label}</button>)}
         </div>
       </fieldset>
       <p><label htmlFor={id + "-requirements"}>Yêu cầu riêng (không bắt buộc)</label></p>
-      <textarea id={id + "-requirements"} rows={2} maxLength={2000} value={requirements}
+      <textarea id={id + "-requirements"} rows={2} maxLength={2000} value={draft.requirements} disabled={!restored}
         style={{width:"100%",boxSizing:"border-box"}}
-        onCompositionStart={() => { composing.current = true; invalidate(); }}
+        onCompositionStart={() => { composing.current = true; changeScope({}); }}
         onCompositionEnd={() => { composing.current = false; }}
-        onChange={event => { setRequirements(event.target.value); invalidate(); }} />
-      {!validSource && <p role="status">Nguồn chưa có hoặc đã đổi. Tạo lại bản Prompt Projection hiện hữu trước khi bàn giao.</p>}
-      <p><button type="button" className="secondary-button" disabled={!validSource} onClick={generate}>Tạo prompt bàn giao</button></p>
-      {draft && draft.binding !== binding && <p role="status">Nguồn đã thay đổi. Lần xác nhận trước không còn hiệu lực.</p>}
-      {currentDraft && <>
+        onChange={event => changeScope({ requirements: event.target.value })} />
+      {!validSource && <p role="status">Nguồn đã đổi hoặc chưa có. Tạo lại Prompt Projection trước khi bàn giao.</p>}
+      <p><button type="button" className="secondary-button" disabled={!canGenerate} onClick={generate}>Tạo prompt bàn giao</button></p>
+      {draft.text && <>
         <label htmlFor={id + "-draft"}>Prompt xem trước (có thể sửa)</label>
-        <textarea id={id + "-draft"} ref={output} rows={8} value={text} style={{width:"100%",boxSizing:"border-box"}} onChange={event => {
-          setDraft({binding, text:event.target.value}); setReviewed(null); setFeedback("");
-        }} />
-        <p><label><input type="checkbox" checked={isReviewed} disabled={!text.trim()}
-          onChange={event => setReviewed(event.target.checked ? {binding,text} : null)} />{" "}
-          Đã xem đúng prompt hiện tại</label></p>
+        <textarea id={id + "-draft"} ref={output} rows={8} value={draft.text} maxLength={maxDraftLength}
+          style={{width:"100%",boxSizing:"border-box"}} onChange={event => {
+            const text = event.target.value;
+            setDraft(current => ({ ...current, text, reviewed: false }));
+            setFeedback("");
+          }} />
+        <p><label><input type="checkbox" checked={isReviewed} disabled={!validSource || !draft.text.trim()}
+          onChange={event => {
+            const reviewed = event.target.checked;
+            setDraft(current => ({ ...current, reviewed }));
+          }} />{" "}Đã xem đúng prompt hiện tại</label></p>
         <button type="button" className="secondary-button" disabled={!isReviewed} onClick={() => void copy()}>Sao chép để bàn giao</button>
       </>}
       <p role="status">{feedback}</p>

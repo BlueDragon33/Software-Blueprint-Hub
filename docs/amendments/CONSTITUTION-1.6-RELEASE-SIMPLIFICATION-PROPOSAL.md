@@ -62,11 +62,13 @@ The inactive operating-evidence patch adds three rules while preserving R1–R38
 
 The [review seal](../../control/candidates/constitution-1.6-operating-evidence-review.json)
 binds the [eight-path patch](CONSTITUTION-1.6-OPERATING-EVIDENCE-PUBLICATION.candidate.patch)
-to the verified 1.5 authority set. These are review bytes, not a Release Gate
-artifact. The existing active manifests, publication profile, release workflows,
-Production route, and historical adoption records are unchanged. A future
-admission must bind an identified independent review and its exact source before
-the protected CI path can emit 1.6 publication evidence.
+to the verified 1.5 authority set. The shared producer and reader replay the
+eight source files against the updated R39 seal. Their 1.6 paths require the
+protected main Full Gate and an admitted source binding for the canonical
+amendment. That binding is currently absent. Impact records the exact SHA,
+run, attempt, artifact ID and digest. Migration uses the same artifact and
+records the successor authority seal. The release workflow and 1.5 authority
+files keep their existing bytes.
 
 For early acceptance, replay the patch:
 `pnpm exec vitest run tests/application/constitution-1.6-review.test.ts`.
@@ -92,6 +94,12 @@ Host acceptance remains open: exercise all three choices across multiple substan
 
 ### Hub fallback surface (candidate only)
 
-The existing BP-00 Prompt Workspace now offers an interactive **manual** handoff panel: select purpose and round mode, explicitly generate an editable six-stage outline, review the exact text, then copy. Creating, editing and copying this draft do not issue a task, send a chat message or grant authority. The source must have a current Prompt Projection; snapshot ID/hash, source revision, mode, purpose and requirements bind the draft, and changing the scope or text clears review. Clipboard failure falls back to selecting the text. Keep the existing canonical WorkPackage board and do not install or imitate native ChatGPT widgets.
+The existing BP-00 Prompt Workspace prepares a **manual** handoff from the
+same canonical read used to calculate the Prompt Projection revision. Select
+a WorkPackage to see its record version, dependencies, criteria and recorded
+gate results. Review and copy the editable handoff. The current tab restores
+the draft against the same account, snapshot and source revision. A different
+source, changed scope or edited text requires a fresh review. With no verified
+recipient or ACK, the panel offers the manual handoff only.
 
 Author verification used isolated Chromium at 1280 and 390 CSS pixels with the actual React component and a synthetic source snapshot: keyboard selection for all three modes; distinct output; L0–L5 outline; exact review and invalidation on text, purpose and revision changes; fallback selection; stale source blocked; no non-GET traffic. Scoped TypeScript and the 64-test NAV contract suite passed. This is not a full authenticated Worker run, phone test, actual business ACK or proof a ChatGPT interaction card survives consecutive turns.

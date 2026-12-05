@@ -9,8 +9,27 @@ export const constitutionPublicationPaths = Object.freeze([
 ]);
 export const constitutionPublicationPatchPath = "docs/amendments/CONSTITUTION-1.3-PUBLICATION.patch";
 
+export const operatingPublicationReviewPath = "control/candidates/constitution-1.6-operating-evidence-review.json";
+const operatingPublicationProfile = Object.freeze({
+  targetVersion: "1.6.0",
+  patchPath: "docs/amendments/CONSTITUTION-1.6-OPERATING-EVIDENCE-PUBLICATION.candidate.patch",
+  descriptorPath: "artifacts/constitution-1.6-candidate.json",
+  attestationPath: "artifacts/constitution-1.6-authority-set.json",
+  pins: Object.freeze({
+    predecessor: "sha256:b09665e7dce0b0ea2986955e9f3795fc72ed4cc67ac05d23c51f1d9b8ba66873",
+    target: "sha256:deee1db0fe844245ed5a365b6449f817e1bb3def995beaff9ac6949bb8270ebe",
+    patch: "sha256:bd5e32372ade446d50575477b218778ac7ff2366ea3b6d77a7acec4b64e5d066",
+  }),
+});
+
+export function admittedOperatingPublication(): Readonly<{ amendmentId: string; sourceRevision: string }> | null {
+  // The protected source-admission decision must bind the canonical amendment and exact revision.
+  // The review seal and caller input cannot supply that decision.
+  return null;
+}
+
 // Fixed, reviewed transitions only. No caller-controlled paths or inferred arbitrary semver.
-export function constitutionPublicationProfile(baseVersion: string) {
+export function constitutionPublicationProfile(baseVersion: string, sourceRevision?: string) {
   if (baseVersion === "1.2.0") return Object.freeze({ targetVersion: "1.3.0", patchPath: constitutionPublicationPatchPath, descriptorPath: "artifacts/constitution-1.3-candidate.json", attestationPath: "artifacts/constitution-1.3-authority-set.json" });
   if (baseVersion === "1.3.0") return Object.freeze({ targetVersion: "1.4.0", patchPath: "docs/amendments/CONSTITUTION-1.4-NAV-SUPPORT-PUBLICATION.patch", descriptorPath: "artifacts/constitution-1.4-candidate.json", attestationPath: "artifacts/constitution-1.4-authority-set.json" });
   if (baseVersion === "1.4.0") return Object.freeze({
@@ -24,6 +43,13 @@ export function constitutionPublicationProfile(baseVersion: string) {
       patch: "sha256:23f68653dd2830e2421cac86a687f5e9896a94832ef31cc757529f1e7a65842d",
     }),
   });
+  if (baseVersion === "1.5.0") {
+    const admission = admittedOperatingPublication();
+    if (admission && sourceRevision === admission.sourceRevision && /^[a-f0-9]{40}$/.test(sourceRevision)) {
+      return operatingPublicationProfile;
+    }
+    throw new TypeError("Unsupported Constitution publication transition until the exact 1.6 source is admitted");
+  }
   throw new TypeError("Unsupported Constitution publication transition");
 }
 
@@ -147,4 +173,68 @@ export function attestConstitutionAuthoritySources(files: ConstitutionSourceFile
   ].sort((a, b) => a.id.localeCompare(b.id));
   return Object.freeze({ schemaVersion: "1.0.0", source: "trusted-ci-attestation", policyId, policyVersion,
     sourceRevision, ciRunId, components, authoritySetDigest: constitutionSourceDigest(JSON.stringify(stable({ policyId, policyVersion, components }))), productionReleaseAuthority: false });
+}
+
+const operatingRuleIds = ["R39", "R40", "R41"];
+const releaseRepository = "BlueDragon33/Software-Blueprint-Hub";
+const operatingAuthorityFilesDigest = (files: ConstitutionSourceFiles) => constitutionSourceDigest(
+  JSON.stringify(constitutionPublicationPaths.map(path => [path, constitutionSourceDigest(source(files, path))]))
+);
+export interface OperatingEvidenceContext {
+  readonly revision: string;
+  readonly runId: string;
+  readonly runAttempt: string;
+}
+
+export function assertOperatingFullGateManifest(manifest: Record<string, unknown> | undefined, context: OperatingEvidenceContext) {
+  if (!/^[a-f0-9]{40}$/.test(context.revision) || !/^[1-9][0-9]*$/.test(context.runId) || !/^[1-9][0-9]*$/.test(context.runAttempt) ||
+      manifest?.repository !== releaseRepository || manifest.ref !== "refs/heads/main" || manifest.eventName !== "workflow_dispatch" ||
+      manifest.revision !== context.revision || manifest.runId !== context.runId || manifest.runAttempt !== context.runAttempt ||
+      manifest.productionDeploymentAuthorized !== false || !Array.isArray(manifest.passedChecks) ||
+      !manifest.passedChecks.includes("private-app-bridge-eight-exact-tests")) {
+    throw new TypeError("Operating evidence requires the exact protected Full Gate revision, run, attempt and private checks");
+  }
+}
+
+// Pure review replay. The producer and reader each enforce admission and provider context.
+export function replayOperatingPublication(
+  originals: ConstitutionSourceFiles, patch: string, review: Record<string, unknown>,
+  { revision, runId, runAttempt }: OperatingEvidenceContext,
+) {
+  const profile = operatingPublicationProfile;
+  if (!/^[a-f0-9]{40}$/.test(revision) || !/^[1-9][0-9]*$/.test(runId) || !/^[1-9][0-9]*$/.test(runAttempt) ||
+      review?.status !== "REVIEW_ONLY_NOT_ADMITTED" || review.basePolicyVersion !== "1.5.0" ||
+      review.candidatePolicyVersion !== profile.targetVersion ||
+      review.verifiedBaselineRevision !== "6898ec66688452a68213c8be092dcaa130557018" ||
+      review.baselineAuthoritySetDigest !== profile.pins.predecessor || review.candidateAuthoritySetDigest !== profile.pins.target ||
+      review.patchPath !== profile.patchPath || review.patchDigest !== profile.pins.patch ||
+      JSON.stringify(review.exactReplayPaths) !== JSON.stringify(constitutionPublicationPaths) ||
+      JSON.stringify(review.candidateRuleIds) !== JSON.stringify(operatingRuleIds) || review.preservedRuleCount !== 38 ||
+      review.ratification !== "NOT_ASSERTED" || review.publication !== "NOT_ASSERTED" || review.productionReleaseAuthority !== false) {
+    throw new TypeError("Operating evidence review seal mismatch");
+  }
+  const baseline = attestConstitutionAuthoritySources(originals, revision, runId);
+  const files = applyConstitutionPublicationPatch(originals, patch);
+  const attestation = attestConstitutionAuthoritySources(files, revision, runId);
+  assertConstitutionPublicationProfilePins(profile, patch, baseline.authoritySetDigest, attestation.authoritySetDigest);
+  if (operatingAuthorityFilesDigest(originals) !== "sha256:e148f7e0ec0a47a97a2905cfbdc6779de3722feb3ab8d64a3f07d6bbd259bebc" ||
+      operatingAuthorityFilesDigest(files) !== "sha256:3416170acac644ffb4953fa590b85cc38e3e128ed723149ef9ca4957821a4482") {
+    throw new TypeError("Operating evidence authority files differ from the eight reviewed sources");
+  }
+  const contract = "control/universal-constitution.contract.json";
+  const oldRules = JSON.parse(originals[contract]!).executionRules;
+  const rules = JSON.parse(files[contract]!).executionRules;
+  if (baseline.policyVersion !== "1.5.0" || attestation.policyVersion !== profile.targetVersion ||
+      oldRules?.length !== 38 || rules?.length !== 41 || JSON.stringify(rules.slice(0, 38)) !== JSON.stringify(oldRules) ||
+      JSON.stringify(rules.slice(38).map((rule: { id: string }) => rule.id)) !== JSON.stringify(operatingRuleIds)) {
+    throw new TypeError("Operating evidence rule scope mismatch");
+  }
+  const descriptor = Object.freeze({
+    status: "INACTIVE_CANDIDATE_VERIFIED", activePolicyVersion: baseline.policyVersion,
+    candidatePolicyVersion: attestation.policyVersion, ruleCount: rules.length,
+    sourceRevision: revision, ciRunId: runId, runAttempt, authoritySetDigest: attestation.authoritySetDigest,
+    publicationPatchDigest: profile.pins.patch, ratification: "NOT_ASSERTED",
+    publication: "NOT_ASSERTED", productionReleaseAuthority: false,
+  });
+  return { files, attestation, descriptor };
 }

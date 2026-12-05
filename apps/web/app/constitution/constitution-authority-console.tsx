@@ -380,6 +380,8 @@ export function ConstitutionAuthorityConsole({
                         <details>
                           <summary>Exact revision and seals</summary>
                           <p>Source <code>{stageProof.revision}</code></p>
+                          {stageProof.runAttempt ? <p>Run attempt <code>{stageProof.runAttempt}</code></p> : null}
+                          {stageProof.artifactId ? <p>Artifact ID <code>{stageProof.artifactId}</code></p> : null}
                           <p>Artifact <code>{stageProof.artifactDigest}</code></p>
                           <p>Authority set <code>{stageProof.authoritySetDigest}</code></p>
                           <p>Publication patch <code>{stageProof.patchDigest}</code></p>
@@ -388,7 +390,7 @@ export function ConstitutionAuthorityConsole({
                         <button className="secondary-button" type="submit" disabled={pending}>Record reviewed evidence</button>
                       </form>
                     ) : null}
-                    <details>
+                    {amendment.proposal.targetPolicyVersion !== "1.6.0" ? <details>
                       <summary>Record independent or historical evidence manually</summary>
                       <form
                         className="constitution-command-form constitution-inline-command"
@@ -449,7 +451,7 @@ export function ConstitutionAuthorityConsole({
                           Record evidence and advance
                         </button>
                       </form>
-                    </details>
+                    </details> : null}
                   </section>
                 ) : null}
 
