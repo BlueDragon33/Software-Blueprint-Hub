@@ -23,14 +23,19 @@ describe("M06 existing WorkPackage D1 receipt delta (no live identity or transpo
       const assignment:VerifiedCourseworkEnvelope["assignment"]={projectId:"project:application-management",profileId:"profile:application-management",repository:"BlueDragon33/Application-Management",domain:"coursework",workId:work.id,sourceRevision:"d".repeat(40),assignmentRevision:1,senderPrincipalId:f.admin.principalId,recipientPrincipalId:recipient.id,recipientGrantId:"grant:fixture",assignmentId:"assignment:fixture"};
       const envelope=(stage:VerifiedCourseworkEnvelope["receipt"]["stage"],n:number,prior:string|null,actorPrincipalId:string):VerifiedCourseworkEnvelope=>({assignment,receipt:{stage,receiptId:"receipt:r"+n,priorReceiptId:prior,actorPrincipalId,proofRef:"fixture:"+n,proofDigest:"sha256:"+"a".repeat(64)},...(stage==="returned"?{recoveryOutcome:{status:"FAIL",returnReceiptId:"receipt:r"+n,evidenceId:"evidence:fixture",evidenceDigest:"sha256:"+"b".repeat(64)}}:{})});
       const fixtures=[envelope("dispatched",1,null,f.admin.principalId),envelope("received",2,"receipt:r1",recipient.id),envelope("returned",3,"receipt:r2",recipient.id)];
-      const storage=new CourseworkWorkPackageStore(repo,f.authority,{readVerifiedReceipt:async(_actor,ref)=>fixtures.find(x=>x.receipt.proofRef===ref)??null});
+      const storage=new CourseworkWorkPackageStore(repo,f.authority,{
+        readVerifiedReceipt:async(_actor,ref)=>fixtures.find(x=>x.receipt.proofRef===ref)??null,
+        readAuthorizedContext:async()=>assignment,
+        resolveAuthorizedRecipient:async()=>({projectId,domain:"coursework",principalId:recipient.id,grantId:"grant:fixture"}),
+        verifyRecoveryOutcome:async()=>{throw Error("FAIL must not reach evidence verifier");}
+      });
       expect(await storage.read(f.admin,work.id)).toBeNull();
       const first=await storage.append(f.admin,{workId:work.id,expectedRecordVersion:1,receiptRef:"fixture:1"},now);
       expect(first.meta.recordVersion).toBe(2);
       await expect(storage.append(f.admin,{workId:work.id,expectedRecordVersion:1,receiptRef:"fixture:1"},now)).rejects.toThrow("COURSEWORK_RECORD_CHANGED");
       const repeated=await storage.append(f.admin,{workId:work.id,expectedRecordVersion:2,receiptRef:"fixture:1"},now);
       expect(repeated.meta.recordVersion).toBe(2);
-      await expect(service.updateWorkPackage(f.admin,{...first,meta:{...first.meta,recordVersion:3}},2)).rejects.toThrow("dedicated verified receipt");
+      await expect(service.updateWorkPackage(f.admin,{...first,courseworkHandoff:{...first.courseworkHandoff!,receipts:[]},meta:{...first.meta,recordVersion:3}},2)).rejects.toThrow("dedicated verified receipt");
       const legacyEdit=await service.updateWorkPackage(f.admin,{...work,title:"Legacy edit",meta:{...meta,recordVersion:3}},2);
       expect(legacyEdit.courseworkHandoff).toEqual(first.courseworkHandoff);
       await expect(storage.append(f.admin,{workId:work.id,expectedRecordVersion:3,receiptRef:"fixture:2"},now)).rejects.toThrow("COURSEWORK_RECEIPT_INVALID");
@@ -41,6 +46,7 @@ describe("M06 existing WorkPackage D1 receipt delta (no live identity or transpo
       const saved=await storage.read(f.admin,work.id);
       expect(saved?.receipts.map(r=>r.stage)).toEqual(["dispatched","received","returned"]);
       expect(saved?.recoveryOutcome?.status).toBe("FAIL");
+      expect(await storage.inspectStart(f.admin,{workId:work.id,sourceRevision:assignment.sourceRevision,expectedRecordVersion:assignment.assignmentRevision})).toMatchObject({chainVerified:true,recoveryVerified:false,startEligible:false,reason:"RECOVERY_NOT_PASS"});
       expect(await repo.listWorkPackagesByProject(projectId)).toHaveLength(1);
       expect((await repo.findWorkPackageById(work.id))?.title).toBe("Legacy edit");
     } finally {await f.dispose();}
