@@ -1,6 +1,10 @@
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { execFileSync } from "node:child_process";
+import {
+  assertOperatingFullGateManifest, constitutionPublicationProfile, replayOperatingPublication
+} from "../packages/application/src/constitution-publication-sources.ts";
+import { readProtectedOperatingSource } from "./constitution-operating-source.mjs";
 import { isNavFullGateJob, prepareNavFullGateEntries } from "./check-constitution-1.5-nav-coordination-candidate.mjs";
 import { combineReleaseVitestReports } from "./release-gate-vitest-reports.mjs";
 
@@ -51,6 +55,12 @@ for (const result of Object.values(testResults)) {
   if (!Number.isInteger(result.passed) || result.passed <= 0 || result.failed !== 0 || result.skipped !== 0 || (result.flaky ?? 0) !== 0) throw new Error("Release Gate reports failures/skips or missing test evidence");
 }
 
+const operating = process.env.RELEASE_GATE_OPERATING_EVIDENCE === "true"
+  ? await readProtectedOperatingSource() : null;
+if (operating && (outputPath !== "artifacts/release-gate-evidence.json" || !isNavFullGateJob(process.env) ||
+    operating.digest !== process.env.BLUEPRINT_OPERATING_SOURCE_DIGEST)) {
+  throw new Error("Operating source admission changed after the protected preflight");
+}
 const manifest = Object.freeze({
   schemaVersion: "1.0.0",
   kind: "blueprint-os-release-gate-evidence",
@@ -63,6 +73,7 @@ const manifest = Object.freeze({
   ref: process.env.GITHUB_REF?.trim() || null,
   generatedAt: new Date().toISOString(),
   productionDeploymentAuthorized: false,
+  ...(operating ? { operatingSourceAdmissionDigest: operating.digest } : {}),
   testResults,
   passedChecks: Object.freeze([
     "prisma-generate",
@@ -95,7 +106,18 @@ const manifest = Object.freeze({
 // after every report passed. Nothing here records ratification or deploys a Worker.
 if (outputPath === "artifacts/release-gate-evidence.json" && isNavFullGateJob(process.env)) {
   const checkout = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  const successorEntries = prepareNavFullGateEntries(process.cwd(), manifest, process.env, checkout);
+  let successorEntries = prepareNavFullGateEntries(process.cwd(), manifest, process.env, checkout);
+  if (operating) {
+    const context = { revision: checkout, runId: manifest.runId, runAttempt: manifest.runAttempt };
+    assertOperatingFullGateManifest(manifest, context);
+    const profile = constitutionPublicationProfile("1.5.0", checkout, operating.source);
+    const { descriptor, attestation } = replayOperatingPublication(
+      operating.originals, operating.patch, JSON.parse(operating.descriptor), context
+    );
+    successorEntries = { [profile.descriptorPath]: {
+      ...descriptor, amendmentId: operating.source.amendmentId, sourceAdmissionDigest: operating.digest
+    }, [profile.attestationPath]: attestation };
+  }
   if (successorEntries) {
     await mkdir(dirname(outputPath), { recursive: true });
     for (const [path, document] of Object.entries(successorEntries)) {

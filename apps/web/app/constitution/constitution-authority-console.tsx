@@ -4,18 +4,25 @@ import type {
   CanonicalConstitutionAmendmentRecord,
   ConstitutionEvidenceRecord,
   ConstitutionEvidenceKind,
-  ConstitutionRatificationDecisionKind
+  ConstitutionRatificationDecisionKind,
+  OperatingConstitutionSource
 } from "@blueprint-os/application";
+import { CONSTITUTION_POLICY_VERSION, operatingPublicationAmendmentId } from "@blueprint-os/application";
 import { StatusChip } from "@blueprint-os/ui";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 
 import {
+  admitOperatingConstitutionSourceAction,
   createConstitutionAmendmentAction,
+  loadOperatingConstitutionSourceAction,
   prepareConstitutionPublicationAction,
   publishActivatedConstitutionAction,
   openConstitutionRatificationAction,
   recordConstitutionStageEvidenceAction,
+  loadConstitutionStageCiEvidenceAction,
+  recordConstitutionStageCiEvidenceAction,
+  type StageCiEvidence,
   submitConstitutionRatificationAction
 } from "./actions";
 
@@ -62,6 +69,9 @@ export function ConstitutionAuthorityConsole({
   const router = useRouter();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [reviewedSource, setReviewedSource] = useState<{
+    key: string; source: OperatingConstitutionSource; digest: string;
+  } | null>(null);
 
   function run(task: () => Promise<{ ok: boolean; message: string }>) {
     setFeedback(null);
@@ -119,6 +129,24 @@ export function ConstitutionAuthorityConsole({
     });
   }
 
+  const [stageProofs, setStageProofs] = useState<Record<string, StageCiEvidence>>({});
+  const [stageMessages, setStageMessages] = useState<Record<string, string>>({});
+  function loadStageEvidence(amendment: CanonicalConstitutionAmendmentRecord, kind: "impact" | "migration") {
+    const key = `${amendment.proposal.id}:${amendment.recordVersion}:${kind}`;
+    startTransition(async () => {
+      const result = await loadConstitutionStageCiEvidenceAction({
+        amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion, kind
+      });
+      setStageMessages(previous => ({ ...previous, [key]: result.message }));
+      setStageProofs(previous => {
+        const updated = { ...previous };
+        if (result.ok && result.evidence) updated[key] = result.evidence;
+        else delete updated[key];
+        return updated;
+      });
+    });
+  }
+
   function openRatification(amendment: CanonicalConstitutionAmendmentRecord) {
     run(() =>
       openConstitutionRatificationAction({
@@ -145,14 +173,31 @@ export function ConstitutionAuthorityConsole({
     );
   }
 
-  function publication(form: HTMLFormElement, amendment: CanonicalConstitutionAmendmentRecord, activate: boolean) {
-    const data = new FormData(form);
-    const input = { amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion,
-      ciRunId: String(data.get("ciRunId") ?? ""), note: String(data.get("note") ?? "") };
-    run(async () => {
-      if (activate) return publishActivatedConstitutionAction(input);
-      const result = await prepareConstitutionPublicationAction(input);
-      return { ...result, message: result.seal ? `${result.message} ${result.seal}` : result.message };
+  const [proofs, setProofs] = useState<Record<string, {
+    readonly runId: string; readonly sourceRevision: string; readonly seal: string;
+  }>>({});
+  const [publicationMessages, setPublicationMessages] = useState<Record<string, string>>({});
+  function publication(amendment: CanonicalConstitutionAmendmentRecord, activate: boolean) {
+    const key = `${amendment.proposal.id}:${amendment.recordVersion}`;
+    const input = { amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion };
+    startTransition(async () => {
+      if (activate) {
+        const result = await publishActivatedConstitutionAction(input);
+        setPublicationMessages(previous => ({ ...previous, [key]: result.message }));
+        if (result.ok) {
+          setFeedback(result.message);
+          router.refresh();
+        }
+      } else {
+        const result = await prepareConstitutionPublicationAction(input);
+        setPublicationMessages(previous => ({ ...previous, [key]: result.message }));
+        setProofs(previous => {
+          const updated = { ...previous };
+          if (result.ok && result.proof) updated[key] = result.proof;
+          else delete updated[key];
+          return updated;
+        });
+      }
     });
   }
 
@@ -275,6 +320,13 @@ export function ConstitutionAuthorityConsole({
                   ? ("migration" as const)
                   : null;
 
+            const stageKey = `${amendment.proposal.id}:${amendment.recordVersion}:${evidenceKind}`;
+            const stageProof = stageProofs[stageKey];
+            const publicationKey = `${amendment.proposal.id}:${amendment.recordVersion}`;
+            const proof = proofs[publicationKey];
+            const onTargetRuntime = CONSTITUTION_POLICY_VERSION === amendment.proposal.targetPolicyVersion;
+            const operatingSourceDraft = amendment.proposal.id === operatingPublicationAmendmentId && amendment.state === "draft";
+            const sourcePreview = reviewedSource?.key === publicationKey ? reviewedSource : null;
             return (
               <article
                 className="constitution-amendment-card"
@@ -314,66 +366,134 @@ export function ConstitutionAuthorityConsole({
                   </div>
                 </dl>
 
+                {operatingSourceDraft ? (
+                  <section className="constitution-inline-command" aria-label="Operating source admission">
+                    <h4>Reviewed source</h4>
+                    {amendment.operatingSourceAdmission ? (
+                      <p>Admitted revision <code>{amendment.operatingSourceAdmission.sourceRevision}</code></p>
+                    ) : <p>Awaiting an exact source with independent review and authorized integration.</p>}
+                    <button className="secondary-button" type="button" disabled={pending} onClick={() => {
+                      setReviewedSource(null);
+                      run(async () => {
+                        const result = await loadOperatingConstitutionSourceAction({
+                          amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion
+                        });
+                        if (result.ok && result.source && result.digest) setReviewedSource({
+                          key: publicationKey, source: result.source, digest: result.digest
+                        });
+                        return result;
+                      });
+                    }}>Load reviewed source</button>
+                    {sourcePreview ? <div>
+                      <p>Reviewed commit <code>{sourcePreview.source.reviewedRevision}</code></p>
+                      <p>Integrated commit <code>{sourcePreview.source.sourceRevision}</code></p>
+                      <p>Authority set <code>{sourcePreview.source.authoritySetDigest}</code></p>
+                      <p>Publication patch <code>{sourcePreview.source.patchDigest}</code></p>
+                      <button className="secondary-button" type="button" disabled={pending} onClick={() => run(() =>
+                        admitOperatingConstitutionSourceAction({
+                          amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion,
+                          reviewedDigest: sourcePreview.digest
+                        }))}>Admit reviewed source</button>
+                    </div> : null}
+                  </section>
+                ) : null}
+
                 {evidenceKind ? (
-                  <form
-                    className="constitution-command-form constitution-inline-command"
-                    onSubmit={(event) =>
-                      recordEvidence(event, amendment, evidenceKind)
-                    }
-                  >
-                    <h4>
-                      Record{" "}
-                      {evidenceKind === "impact"
-                        ? "Impact Analysis"
-                        : "Migration Plan"}{" "}
-                      evidence
-                    </h4>
-                    <div className="constitution-form-grid">
-                      <label>
-                        Evidence source
-                        <input
-                          name="source"
-                          placeholder="github-actions:run / document / review"
-                          required
+                  <section className="constitution-inline-command" aria-label="Stage evidence">
+                    <h4>{evidenceKind === "impact" ? "Impact Analysis" : "Migration Plan"}</h4>
+                    <p>{evidenceKind === "impact"
+                      ? "Load verified CI for the current canonical candidate. Review the impact separately."
+                      : "Reuse CI from the recorded Impact evidence. Review the migration plan separately."}</p>
+                    <button className="secondary-button" type="button" disabled={pending ||
+                      (amendment.proposal.targetPolicyVersion === "1.6.0" && !amendment.operatingSourceAdmission)}
+                      onClick={() => loadStageEvidence(amendment, evidenceKind)}>Load verified CI evidence</button>
+                    <p role="status">{stageMessages[stageKey]}</p>
+                    {stageProof ? (
+                      <form className="constitution-command-form" onSubmit={(event) => {
+                        event.preventDefault();
+                        const note = String(new FormData(event.currentTarget).get("note") ?? "");
+                        run(() => recordConstitutionStageCiEvidenceAction({
+                          amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion,
+                          kind: evidenceKind, reviewed: stageProof, note
+                        }));
+                      }}>
+                        <p><a href={`https://github.com/BlueDragon33/Software-Blueprint-Hub/actions/runs/${stageProof.runId}`}>Verified Full Gate {stageProof.runId}</a></p>
+                        <details>
+                          <summary>Exact revision and seals</summary>
+                          <p>Source <code>{stageProof.revision}</code></p>
+                          {stageProof.runAttempt ? <p>Run attempt <code>{stageProof.runAttempt}</code></p> : null}
+                          {stageProof.artifactId ? <p>Artifact ID <code>{stageProof.artifactId}</code></p> : null}
+                          <p>Artifact <code>{stageProof.artifactDigest}</code></p>
+                          <p>Authority set <code>{stageProof.authoritySetDigest}</code></p>
+                          <p>Publication patch <code>{stageProof.patchDigest}</code></p>
+                        </details>
+                        <label>Human review note<textarea name="note" rows={2} required disabled={pending} /></label>
+                        <button className="secondary-button" type="submit" disabled={pending}>Record reviewed evidence</button>
+                      </form>
+                    ) : null}
+                    {amendment.proposal.targetPolicyVersion !== "1.6.0" ? <details>
+                      <summary>Record independent or historical evidence manually</summary>
+                      <form
+                        className="constitution-command-form constitution-inline-command"
+                        onSubmit={(event) =>
+                          recordEvidence(event, amendment, evidenceKind)
+                        }
+                      >
+                        <h4>
+                          Record{" "}
+                          {evidenceKind === "impact"
+                            ? "Impact Analysis"
+                            : "Migration Plan"}{" "}
+                          evidence
+                        </h4>
+                        <div className="constitution-form-grid">
+                          <label>
+                            Evidence source
+                            <input
+                              name="source"
+                              placeholder="github-actions:run / document / review"
+                              required
+                              disabled={pending}
+                            />
+                          </label>
+                          <label>
+                            Exact revision
+                            <input
+                              name="revision"
+                              placeholder="commit SHA / source revision"
+                              required
+                              disabled={pending}
+                            />
+                          </label>
+                        </div>
+                        <label>
+                          Evidence digest
+                          <input
+                            name="digest"
+                            placeholder="sha256:..."
+                            required
+                            disabled={pending}
+                          />
+                        </label>
+                        <label>
+                          Evidence note
+                          <textarea
+                            name="note"
+                            rows={2}
+                            required
+                            disabled={pending}
+                          />
+                        </label>
+                        <button
+                          className="secondary-button"
+                          type="submit"
                           disabled={pending}
-                        />
-                      </label>
-                      <label>
-                        Exact revision
-                        <input
-                          name="revision"
-                          placeholder="commit SHA / source revision"
-                          required
-                          disabled={pending}
-                        />
-                      </label>
-                    </div>
-                    <label>
-                      Evidence digest
-                      <input
-                        name="digest"
-                        placeholder="sha256:..."
-                        required
-                        disabled={pending}
-                      />
-                    </label>
-                    <label>
-                      Evidence note
-                      <textarea
-                        name="note"
-                        rows={2}
-                        required
-                        disabled={pending}
-                      />
-                    </label>
-                    <button
-                      className="secondary-button"
-                      type="submit"
-                      disabled={pending}
-                    >
-                      Record evidence and advance
-                    </button>
-                  </form>
+                        >
+                          Record evidence and advance
+                        </button>
+                      </form>
+                    </details> : null}
+                  </section>
                 ) : null}
 
                 {amendment.state === "migration-ready" ? (
@@ -448,16 +568,29 @@ export function ConstitutionAuthorityConsole({
                 ) : null}
 
                 {amendment.state === "ratified" ? (
-                  <form className="constitution-command-form constitution-ratification-form" onSubmit={(event) => event.preventDefault()}>
-                    <h4>Publish the ratified Constitution</h4>
-                    <p>Verify the approved candidate and Full Gate before applying its sealed patch. Publication is recorded only when the canonical repository and this deployed runtime match all approved bytes. Production authority remains separate.</p>
-                    <label>Full Release Gate run ID<input name="ciRunId" inputMode="numeric" required disabled={pending} /></label>
-                    <label>Publication evidence note<textarea name="note" required rows={2} disabled={pending} /></label>
+                  <section className="constitution-command-form constitution-ratification-form" aria-label="Constitution activation">
+                    <h4>Activate the ratified Constitution</h4>
+                    <ol>
+                      <li>Owner ratification: recorded.</li>
+                      <li>Full Gate: {proof ? "verified against the reviewed revision." : "check the exact GitHub evidence below."}</li>
+                      <li>{onTargetRuntime
+                        ? "Target version detected here. Recording activation still verifies the exact deployed revision and canonical bytes."
+                        : "Target version is not running here. Use the existing release process with separate Production approval."}</li>
+                    </ol>
+                    <p role="status">{publicationMessages[publicationKey]}</p>
+                    {proof ? (
+                      <details>
+                        <summary>Verified CI evidence</summary>
+                        <p><a href={`https://github.com/BlueDragon33/Software-Blueprint-Hub/actions/runs/${proof.runId}`}>Full Gate {proof.runId}</a></p>
+                        <p><code>{proof.sourceRevision}</code></p>
+                        <p><code>{proof.seal}</code></p>
+                      </details>
+                    ) : null}
                     <div className="constitution-decision-actions">
-                      <button className="secondary-button" type="button" disabled={pending} onClick={(event) => { if (event.currentTarget.form) publication(event.currentTarget.form, amendment, false); }}>Verify publication candidate</button>
-                      <button className="primary-button" type="button" disabled={pending} onClick={(event) => { if (event.currentTarget.form) publication(event.currentTarget.form, amendment, true); }}>Record verified activation</button>
+                      <button className="secondary-button" type="button" disabled={pending} onClick={() => publication(amendment, false)}>Verify publication candidate</button>
+                      <button className="primary-button" type="button" disabled={pending || !proof || !onTargetRuntime} onClick={() => publication(amendment, true)}>Record verified activation</button>
                     </div>
-                  </form>
+                  </section>
                 ) : null}
 
                 {amendment.state === "published" ? (

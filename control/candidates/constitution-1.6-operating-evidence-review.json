@@ -1,0 +1,29 @@
+{
+  "status": "REVIEW_ONLY_NOT_ADMITTED",
+  "basePolicyVersion": "1.5.0",
+  "candidatePolicyVersion": "1.6.0",
+  "verifiedBaselineRevision": "6898ec66688452a68213c8be092dcaa130557018",
+  "baselineAuthoritySetDigest": "sha256:b09665e7dce0b0ea2986955e9f3795fc72ed4cc67ac05d23c51f1d9b8ba66873",
+  "candidateAuthoritySetDigest": "sha256:4f500a8f4422a91aac9a8dc6149ca6dc1508fcff72f967a1712ff10ffb4bd15e",
+  "patchPath": "docs/amendments/CONSTITUTION-1.6-OPERATING-EVIDENCE-PUBLICATION.candidate.patch",
+  "patchDigest": "sha256:885481470ad9c00c136b4e23ff0bd6e8db982e3b78d95f4f224ae81652f1ba8f",
+  "exactReplayPaths": [
+    "docs/UNIVERSAL-CONSTITUTION.md",
+    "control/universal-constitution.contract.json",
+    "packages/application/src/foundation-templates.ts",
+    "packages/application/src/constitution-authority.ts",
+    "control/universal-constitution-version.json",
+    ".blueprint/constitution-adoption.json",
+    "control/constitution-ecosystem-snapshot.json",
+    "control/constitution-compliance-snapshot.json"
+  ],
+  "candidateRuleIds": [
+    "R39",
+    "R40",
+    "R41"
+  ],
+  "preservedRuleCount": 38,
+  "ratification": "NOT_ASSERTED",
+  "publication": "NOT_ASSERTED",
+  "productionReleaseAuthority": false
+}

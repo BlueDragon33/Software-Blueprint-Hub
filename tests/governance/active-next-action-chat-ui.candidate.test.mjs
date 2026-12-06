@@ -1,3 +1,4 @@
+import { amIntakeBinding, amIntakeRegistrySnapshot, assertAmIntakeReconciliation, assertAmIntakeEmpty, assertAmIntakeConfirmation } from "../../apps/web/src/server/am-profile-intake.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -101,3 +102,203 @@ test("each selected execution direction has a distinct explicit stop instruction
 import {combineReleaseVitestReports} from "../../scripts/release-gate-vitest-reports.mjs";
 const makeVitestReport=(name,statuses)=>({numTotalTests:statuses.length,numPassedTests:statuses.filter(s=>s==="passed").length,numFailedTests:statuses.filter(s=>s==="failed").length,numPendingTests:statuses.filter(s=>s==="pending").length,numTodoTests:0,testResults:[{name,assertionResults:statuses.map(status=>({status}))}]});
 test("protected manual gate combines disjoint actual Vitest results without masking skips",()=>{const pub=makeVitestReport("/repo/tests/unit/ordinary.test.ts",["passed","pending"]);const bridge=makeVitestReport("/repo/tests/application/prompt-workflow-live-private-bridge.test.ts",Array(8).fill("passed"));assert.deepEqual(combineReleaseVitestReports(pub,bridge),{passed:9,failed:0,skipped:1});assert.throws(()=>combineReleaseVitestReports(bridge,bridge),/already present/);assert.throws(()=>combineReleaseVitestReports(pub,makeVitestReport(bridge.testResults[0].name,Array(7).fill("passed"))),/eight private/);assert.throws(()=>combineReleaseVitestReports(pub,makeVitestReport("/repo/tests/unit/unrelated.test.ts",Array(8).fill("passed"))),/eight private/);assert.throws(()=>combineReleaseVitestReports(pub,makeVitestReport(bridge.testResults[0].name,[...Array(7).fill("passed"),"pending"])),/eight private/);assert.throws(()=>combineReleaseVitestReports({...pub,numPassedTests:2},bridge),/Inconsistent/);assert.throws(()=>combineReleaseVitestReports(pub),/Unpartitioned gate requires/);assert.deepEqual(combineReleaseVitestReports(bridge),{passed:8,failed:0,skipped:0});});
+
+const roundStep=(id,packageId,options={})=>step(id,{packageId,...options});
+const round=(steps,options={})=>decideContinuation({mode:"TWO_ROUNDS",sourceVerified:true,scopeAuthorized:true,revision:"exact-source",runId:"current-run",steps,...options});
+const proof=(packageId,id,options={})=>({packageId,runId:"current-run",revision:"exact-source",outcomeRevision:"verified-outcome-"+id,checkpointRef:"canonical:checkpoint:"+id,changedStepIds:[id],...options});
+
+test("R37 rounds: three reviewed prompt choices preserve their own continuation instructions",()=>{
+  for(const mode of ["ONE_ROUND","TWO_ROUNDS","FINISH_PRODUCT"]){
+    const context={...ctx,mode};
+    const draft=executionDirectionInstruction(mode);
+    const reviewed=promptReviewTransition(promptReviewTransition(initialPromptReview(),{type:"GENERATE",context,draft}),{type:"REVIEW"});
+    assert.equal(canSendReviewedPrompt(reviewed,context),true);
+    assert.equal(canSendReviewedPrompt(reviewed,{...context,mode:mode==="ONE_ROUND"?"TWO_ROUNDS":"ONE_ROUND"}),false);
+  }
+  assert.equal(new Set(["ONE_ROUND","TWO_ROUNDS","FINISH_PRODUCT"].map(executionDirectionInstruction)).size,3);
+});
+
+test("R37 rounds: complete plan is generated from existing scope; blocked P0 does not stall independent P1",()=>{
+  const result=round([roundStep("later","b",{dependsOn:["gate"]}),roundStep("gate","a",{state:"HUMAN_REQUIRED"}),roundStep("independent","c",{priority:"P1"})]);
+  assert.ok(result.plan.findIndex(s=>s.id==="gate")<result.plan.findIndex(s=>s.id==="later"));
+  assert.equal(result.stepId,"independent");
+  assert.deepEqual(result.progress,{completed:0,target:2});
+});
+
+test("R37 rounds: 1/1 stops only after distinct checkpoint readback; existing done states do not count",()=>{
+  const steps=[roundStep("a","wp1",{state:"VERIFIED_DONE"}),roundStep("b","wp2")];
+  const input={mode:"ONE_ROUND"};
+  assert.equal(round(steps,input).stepId,"b");
+  assert.equal(round(steps,{...input,activePackage:"wp1"}).action,"CHECKPOINT_REQUIRED");
+  assert.equal(round(steps,{...input,proofs:[proof("wp1","a")]}).action,"ROUND_LIMIT_REACHED");
+  assert.equal(round(steps,{...input,proofs:[proof("wp1","a",{changedStepIds:[]})]}).reason,"UNVERIFIED_COMPLETION");
+});
+
+test("R37 rounds: 2/2 reselects after first checkpoint and rejects replay, stale source or nonmaterial completion",()=>{
+  const done=state=>roundStep("a","wp1",{state});
+  const first=proof("wp1","a"),second=proof("wp2","b");
+  const a=done("VERIFIED_DONE"), b=roundStep("b","wp2",{state:"VERIFIED_DONE"});
+  const atOne=round([a,roundStep("b","wp2")],{proofs:[first]});
+  assert.equal(atOne.stepId,"b");
+  assert.deepEqual(atOne.progress,{completed:1,target:2});
+  const atTwo=round([a,b],{proofs:[first,second]});
+  assert.equal(atTwo.action,"ROUND_LIMIT_REACHED");
+  assert.deepEqual(atTwo.progress,{completed:2,target:2});
+  for(const bad of [[first,first],[first,{...second,revision:"stale"}],[first,{...second,runId:"old"}],
+                    [first,{...second,checkpointRef:first.checkpointRef}],[first,{...second,changedStepIds:["a"]}]]){
+    assert.equal(round([a,b],{proofs:bad}).reason,"UNVERIFIED_COMPLETION");
+  }
+  assert.equal(round([done("READY"),b],{proofs:[first]}).reason,"UNVERIFIED_COMPLETION");
+});
+
+test("R37 rounds: a partial cycle saves without counting or interrupting independent work",()=>{
+  const result=round([roundStep("a","wp1",{state:"CAPABILITY_BLOCKED"}),roundStep("b","wp2")],{activePackage:"wp1"});
+  assert.equal(result.action,"RESELECT_SCOPE");
+  assert.equal(result.stepId,"b");
+  assert.equal(result.progress.completed,0);
+});
+
+test("R37 rounds: only named protected decisions can ask; independent work goes first",()=>{
+  const decision={owner:"Owner",reference:"canonical:decision:17",question:"Approve exact release scope?"};
+  const gate=roundStep("approve","wp1",{state:"HUMAN_REQUIRED",decision});
+  assert.equal(round([gate,roundStep("repair","wp2",{priority:"P1"})]).stepId,"repair");
+  assert.equal(round([{...gate,decision:undefined}]).action,"BLOCKED");
+  assert.deepEqual(round([gate]).decision,decision);
+  assert.equal(round([{...gate,authorized:false}]).action,"BLOCKED");
+});
+
+test("R37 rounds: recover boundedly; preserve the five-hour token reserve and reject cycles",()=>{
+  const retry=roundStep("retry","wp1",{state:"RECOVERABLE",distinctRemedies:2});
+  assert.equal(round([retry]).action,"RETRY_STEP");
+  assert.equal(round([{...retry,distinctRemedies:3}]).action,"BLOCKED");
+  assert.equal(round([roundStep("work","wp1")],{tokenWindowUsed:0.8}).action,"SAVE_AND_STOP");
+  assert.equal(round([roundStep("work","wp1")],{tokenWindowUsed:null}).action,"RUN_STEP");
+  assert.equal(round([roundStep("a","wp1",{dependsOn:["b"]}),roundStep("b","wp2",{dependsOn:["a"]})]).reason,"INVALID_DEPENDENCY");
+});
+
+test("R37 rounds: Finish Product is never Publish and needs verified release evidence",()=>{
+  const steps=[roundStep("a","wp1",{state:"VERIFIED_DONE"})];
+  const release={revision:"release-candidate",journeyRef:"test",gatesRef:"review",artifactRef:"artifact",rollbackRef:"rollback",publishDecisionRef:"decision",publishAuthorizationPending:true};
+  assert.equal(round(steps,{mode:"FINISH_PRODUCT"}).action,"BLOCKED");
+  assert.equal(round(steps,{mode:"FINISH_PRODUCT",releaseRevision:"release-candidate",release:{...release,revision:"wrong"}}).action,"BLOCKED");
+  assert.equal(round(steps,{mode:"FINISH_PRODUCT",releaseRevision:"release-candidate",release:{...release,artifactRef:""}}).action,"BLOCKED");
+  assert.equal(round([], {mode:"FINISH_PRODUCT",releaseRevision:"release-candidate",release}).action,"BLOCKED");
+  assert.equal(round(steps,{mode:"FINISH_PRODUCT",releaseRevision:"release-candidate",release}).action,"READY_FOR_PUBLISH");
+});
+
+import {restoreNavHandoffDraft} from "../../scripts/navigation-support-execution.candidate.mjs";
+test("NAV empty generated draft remains editable and unreviewed after reload",()=>{
+  const record={mode:"FINISH_PRODUCT",purpose:"IMPROVE",requirements:"",workPackageId:"wp:one",generated:true,text:"",reviewed:true,revisionBinding:"rev1"};
+  const restored=restoreNavHandoffDraft(JSON.stringify(record),"rev1");
+  assert.equal(restored.draft.generated,true);
+  assert.equal(restored.draft.text,"");
+  assert.equal(restored.draft.reviewed,false);
+  const component=readFileSync(new URL("../../apps/web/app/projects/[projectId]/prompt/nav-support-continuation.tsx",import.meta.url),"utf8");
+  assert.ok(component.includes("{draft.generated && <>"));
+  assert.ok(component.includes("...current, text, reviewed: false"));
+  assert.ok(component.includes("disabled={!canGenerate || !draft.text.trim()}"));
+  assert.ok(component.includes("if (!isReviewed || composing.current !== null) return;"));
+});
+test("NAV restored drafts preserve source invalidation and legacy records",()=>{
+  const record={mode:"TWO_ROUNDS",purpose:"FIX",requirements:"keep",workPackageId:"wp:one",text:"Vietnamese nội dung",reviewed:true,revisionBinding:"rev1"};
+  const same=restoreNavHandoffDraft(JSON.stringify(record),"rev1");
+  assert.equal(same.draft.generated,true);
+  assert.equal(same.draft.reviewed,true);
+  const changed=restoreNavHandoffDraft(JSON.stringify({...record,generated:true}),"rev2");
+  assert.equal(changed.changed,true);
+  assert.equal(changed.draft.generated,false);
+  assert.equal(changed.draft.reviewed,false);
+  assert.equal(changed.draft.workPackageId,"");
+  assert.equal(changed.draft.requirements,"keep");
+  assert.equal(restoreNavHandoffDraft(JSON.stringify({...record,text:""}),"rev1").draft.generated,false);
+  assert.equal(restoreNavHandoffDraft(JSON.stringify({...record,generated:true,text:"  "}),"rev1").draft.reviewed,false);
+  assert.equal(restoreNavHandoffDraft(JSON.stringify({...record,generated:"true"}),"rev1"),null);
+  assert.equal(restoreNavHandoffDraft("{","rev1"),null);
+});
+
+import {resolveNavRequirements} from "../../scripts/navigation-support-execution.candidate.mjs";
+test("NAV requirements keep exact multilingual raw input, blank uses guidance",()=>{
+  for(const raw of ["  Tiếng Việt\nРусский язык  ","  tiếng Việt 😀\r\n","字 中文  ","\tа́бв\n"]){
+    assert.equal(resolveNavRequirements(raw,"guidance"),raw);
+    const saved={mode:"FINISH_PRODUCT",purpose:"IMPROVE",requirements:raw,workPackageId:"wp:one",generated:true,text:raw,reviewed:false,revisionBinding:"rev1"};
+    const restored=restoreNavHandoffDraft(JSON.stringify(saved),"rev1");
+    assert.equal(restored.draft.requirements,raw);
+    assert.equal(restored.draft.text,raw);
+  }
+  for(const raw of [""," ","\t\n"]) assert.equal(resolveNavRequirements(raw,"guidance"),"guidance");
+});
+test("NAV both editors have composition guards and a canonical coordination table",()=>{
+  const component=readFileSync(new URL("../../apps/web/app/projects/[projectId]/prompt/nav-support-continuation.tsx",import.meta.url),"utf8");
+  for(const field of ["requirements","draft"]){
+    assert.ok(component.includes('beginComposition("'+field+'")'));
+    assert.ok(component.includes('endComposition("'+field+'", event.currentTarget.value)'));
+  }
+  assert.ok(component.includes('composingField === null && validSource'));
+  assert.ok(component.includes('if (!canGenerate || composing.current !== null) return;'));
+  assert.ok(component.includes('if (!isReviewed || composing.current !== null) return;'));
+  assert.ok(component.includes('resolveNavRequirements(draft.requirements, suggestedRequirement)'));
+  assert.ok(component.includes('placeholder={suggestedRequirement}'));
+  assert.ok(component.includes('<table aria-label="Bảng điều phối NAV-SUPPORT"'));
+  for(const label of ["1 lượt","2 lượt","Hoàn thiện đợi Publish","Đã làm","Đang ở đâu","Tiếp theo"]) assert.ok(component.includes(label));
+});
+
+
+test("Graph and NAV share the same source-bound Prompt page without inferring ACK",()=>{
+  const page=readFileSync(new URL("../../apps/web/app/projects/[projectId]/prompt/page.tsx",import.meta.url),"utf8");
+  assert.ok(page.includes("inspectSourceFromProfile("));
+  assert.ok(page.includes("rows: projectRoadmap(workspace.projectId, source.workPackages)"));
+  assert.ok(page.includes("workPackages={source.workPackages}"));
+  assert.ok(page.includes("qualityGates={source.qualityGates}"));
+  assert.ok(page.includes("Next Action canonical work queue"));
+  assert.ok(page.includes("Người nhận, ACK và quyền thực thi không được xác minh"));
+  assert.ok(page.includes("<NavSupportContinuation"));
+  const browser=readFileSync(new URL("../../experiments/d1-publication/browser/app-shell.pw.ts",import.meta.url),"utf8");
+  assert.ok(browser.includes('page.goto("/projects/project%3Ablueprint-os/prompt")'));
+  assert.ok(browser.includes("Graph Intelligence Studio"));
+  const runner=readFileSync(new URL("../../experiments/d1-publication/smoke-worker-local.sh",import.meta.url),"utf8");
+  assert.ok(runner.includes('--nav-r41-only'));
+  assert.ok(runner.includes('--grep-invert "NAV R41 exact Unicode"'));
+});
+
+
+test("AM intake accepts only the unique registered B4 repository identity",()=>{
+  const row={repository:"BlueDragon33/Application-Management",projectId:"project:application-management",blueprintLevel:"B4",branch:"main"};
+  const binding=amIntakeBinding([row]);
+  assert.equal(binding.profileId,"profile:application-management");
+  assert.throws(()=>amIntakeBinding([]));
+  assert.throws(()=>amIntakeBinding([row,row]));
+  assert.throws(()=>amIntakeBinding([{...row,blueprintLevel:"B2"}]));
+});
+test("AM intake blocks exact IDs and possible aliases, with stable unrelated registry snapshot",()=>{
+  const binding=amIntakeBinding([{repository:"BlueDragon33/Application-Management",projectId:"project:application-management",blueprintLevel:"B4",branch:"main"}]);
+  const unrelated={projectId:"project:other",profileId:"profile:other",name:"Other",recordVersion:1,updatedAt:"2026-12-05"};
+  assert.equal(amIntakeRegistrySnapshot([unrelated],binding),amIntakeRegistrySnapshot([{...unrelated}],binding));
+  assert.throws(()=>amIntakeRegistrySnapshot([{...unrelated,projectId:binding.projectId}],binding));
+  assert.throws(()=>amIntakeRegistrySnapshot([{...unrelated,profileId:binding.profileId}],binding));
+  assert.throws(()=>amIntakeRegistrySnapshot([{...unrelated,name:"Application_Management"}],binding));
+});
+test("AM intake requires reconciliation and rejects existing related state",()=>{
+  assert.throws(()=>assertAmIntakeReconciliation("receipt-123",false));
+  assert.throws(()=>assertAmIntakeReconciliation("",true));
+  assert.doesNotThrow(()=>assertAmIntakeReconciliation("receipt-123",true));
+  assert.doesNotThrow(()=>assertAmIntakeEmpty(null,[],[]));
+  assert.throws(()=>assertAmIntakeEmpty({},[],[]));
+  assert.throws(()=>assertAmIntakeEmpty(null,[{}],[]));
+  assert.throws(()=>assertAmIntakeEmpty(null,[],[{}]));
+});
+test("AM intake confirmation binds exact reviewed identity and preview",()=>{
+  assert.doesNotThrow(()=>assertAmIntakeConfirmation("fresh","fresh","project:application-management"));
+  assert.throws(()=>assertAmIntakeConfirmation("old","fresh","project:application-management"));
+  assert.throws(()=>assertAmIntakeConfirmation("fresh","fresh","project:other"));
+});
+test("AM intake uses existing server authority, exact pair creation and readback",()=>{
+  const actions=readFileSync(new URL("../../apps/web/app/actions.ts",import.meta.url),"utf8");
+  const part=actions.slice(actions.indexOf("async function prepareAmIntake"),actions.indexOf("export async function createCanonicalWorkAction"));
+  assert.ok(part.includes("requireConstitutionalAuthority(actor)"));
+  assert.ok(part.includes('require(actor, binding.projectId, "PROJECT_MUTATE")'));
+  assert.ok(part.includes("assertAmIntakeConfirmation(expectedFingerprint, prepared.fingerprint, reviewedIdentity)"));
+  assert.ok(part.includes("prepared.runtime.profiles.create(actor, profile)"));
+  assert.ok(part.includes("prepared.runtime.profiles.read(actor, profile.projectId)"));
+  assert.ok(!part.includes("newCanonicalIds("));
+  assert.ok(!part.includes("createWorkPackage("));
+});

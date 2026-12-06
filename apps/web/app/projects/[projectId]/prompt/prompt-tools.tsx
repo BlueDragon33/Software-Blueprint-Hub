@@ -5,11 +5,12 @@ import { ActionGroup } from "@blueprint-os/ui";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { regeneratePromptAction } from "./actions";
+import { regeneratePromptAction, readCurrentPromptForHandoffAction } from "./actions";
 
 interface PromptToolsProps {
   readonly projectId: string;
   readonly projection: PromptProjection | null;
+  readonly currentSourceRevision: string;
 }
 
 function exportFilename(projection: PromptProjection): string {
@@ -21,25 +22,43 @@ function exportFilename(projection: PromptProjection): string {
 
 export function PromptTools({
   projectId,
-  projection
+  projection,
+  currentSourceRevision
 }: PromptToolsProps) {
   const router = useRouter();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [handoffPending, setHandoffPending] = useState(false);
+  const stale = !!projection && projection.sourceRevision !== currentSourceRevision;
+  const busy = pending || handoffPending;
 
-  async function copyPrompt(): Promise<void> {
-    if (!projection) return;
-    try {
-      await navigator.clipboard.writeText(projection.content);
-      setFeedback("Prompt copied to clipboard.");
-    } catch {
-      setFeedback("Clipboard access was unavailable. Use Export instead.");
-    }
+  async function currentHandoff(): Promise<string | null> {
+    if (!projection || stale) return null;
+    const result = await readCurrentPromptForHandoffAction({projectId,projectionId:projection.id,sourceRevision:projection.sourceRevision,contentHash:projection.contentHash});
+    if (!result.ok) { setFeedback(result.message); router.refresh(); return null; }
+    return result.content;
   }
 
-  function exportPrompt(): void {
-    if (!projection) return;
-    const blob = new Blob([projection.content], {
+  async function copyPrompt(): Promise<void> {
+    if (!projection || stale || busy) return;
+    setHandoffPending(true);
+    try {
+      const content = await currentHandoff();
+      if (content === null) return;
+      await navigator.clipboard.writeText(content);
+      setFeedback("Prompt copied to clipboard.");
+    } catch {
+      setFeedback("Clipboard or source verification unavailable. Refresh and try again.");
+    } finally { setHandoffPending(false); }
+  }
+
+  async function exportPrompt(): Promise<void> {
+    if (!projection || stale || busy) return;
+    setHandoffPending(true);
+    try {
+    const content = await currentHandoff();
+    if (content === null) return;
+    const blob = new Blob([content], {
       type: "text/markdown;charset=utf-8"
     });
     const url = URL.createObjectURL(blob);
@@ -49,6 +68,8 @@ export function PromptTools({
     anchor.click();
     URL.revokeObjectURL(url);
     setFeedback("Prompt exported as Markdown.");
+    } catch { setFeedback("Export or source verification unavailable."); }
+    finally { setHandoffPending(false); }
   }
 
   function regenerate(): void {
@@ -70,7 +91,7 @@ export function PromptTools({
         type="button"
         className="primary-button"
         onClick={regenerate}
-        disabled={pending}
+        disabled={busy}
       >
         {pending ? "Regenerating…" : projection ? "Regenerate" : "Generate prompt"}
       </button>
@@ -78,7 +99,7 @@ export function PromptTools({
         type="button"
         className="secondary-button"
         onClick={copyPrompt}
-        disabled={!projection || pending}
+        disabled={!projection || stale || busy}
       >
         Copy
       </button>
@@ -86,10 +107,11 @@ export function PromptTools({
         type="button"
         className="secondary-button"
         onClick={exportPrompt}
-        disabled={!projection || pending}
+        disabled={!projection || stale || busy}
       >
         Export .md
       </button>
+      {stale ? <span role="status">Source changed. Regenerate before copying or exporting.</span> : null}
       {feedback ? (
         <span className="prompt-tool-feedback" role="status">{feedback}</span>
       ) : null}

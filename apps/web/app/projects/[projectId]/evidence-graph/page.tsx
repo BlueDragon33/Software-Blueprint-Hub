@@ -1,5 +1,6 @@
 import {
-  buildQualityEvidenceGraph,
+  buildQualityEvidenceGraph, buildGraphIntelligence,
+  blueprintOsThreatModelV1, blueprintOsDataLifecyclePolicyV1,
   type QualityEvidenceGraphNode
 } from "@blueprint-os/application";
 
@@ -8,6 +9,11 @@ import {
   ProjectWorkspaceState
 } from "../_components/project-workspace";
 import { loadProjectWorkspace } from "../../../../src/server/project-workspace";
+import { classifyCanonicalReadFailure } from "../../../../src/server/runtime-state";
+
+import { evidenceNodeAnchor } from "./evidence-neural-view";
+import { GraphIntelligenceStudio } from "./graph-intelligence-studio";
+import { registeredWorkflowManifests } from "../../../../src/server/prompt-workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +42,7 @@ export default async function EvidenceGraphPage({
     return <ProjectWorkspaceState state={workspace.state} />;
   }
 
-  const [workPackages, gateModels, releases] = await Promise.all([
+  const read = await Promise.all([
     workspace.runtime.workQuality.listWorkPackages(
       workspace.actor,
       workspace.projectId
@@ -49,15 +55,26 @@ export default async function EvidenceGraphPage({
       workspace.actor,
       workspace.projectId
     )
-  ]);
-
-  const graph = buildQualityEvidenceGraph({
-    projectId: workspace.projectId,
-    workPackages,
-    qualityGates: gateModels.map((item) => item.gate),
-    evidence: gateModels.flatMap((item) => item.evidence),
-    releases
-  });
+  ]).then(([workPackages, gateModels, releases]) => ({
+    state: "ready" as const,
+    graph: buildQualityEvidenceGraph({
+      projectId: workspace.projectId,
+      workPackages,
+      qualityGates: gateModels.map((item) => item.gate),
+      evidence: gateModels.flatMap((item) => item.evidence),
+      releases
+    }),
+    studio: buildGraphIntelligence({
+      projectId: workspace.projectId, profile: workspace.project.profile, blueprint: workspace.project.blueprint,
+      workPackages, qualityGates: gateModels.map(item=>item.gate), evidence: gateModels.flatMap(item=>item.evidence), releases,
+      workflows: registeredWorkflowManifests(workspace.projectId),
+      sourceCodeRevision: null,
+      security: workspace.projectId === "project:blueprint-os" ? blueprintOsThreatModelV1 : null,
+      dataPolicy: workspace.projectId === "project:blueprint-os" ? blueprintOsDataLifecyclePolicyV1 : null
+    })
+  })).catch(error => ({ state: classifyCanonicalReadFailure(error) }));
+  if (read.state !== "ready") return <ProjectWorkspaceState state={read.state} />;
+  const { graph, studio } = read;
 
   return (
     <ProjectWorkspaceFrame
@@ -99,6 +116,8 @@ export default async function EvidenceGraphPage({
         </article>
       </section>
 
+      <GraphIntelligenceStudio graph={studio} />
+
       <section className="evidence-graph-boundary">
         <strong>Authority boundary</strong>
         <p>{graph.boundaryNote}</p>
@@ -114,7 +133,7 @@ export default async function EvidenceGraphPage({
 
         <div className="evidence-graph-nodes">
           {graph.nodes.map((node) => (
-            <article className={nodeClass(node.kind)} key={node.id}>
+            <article className={nodeClass(node.kind)} key={node.id} id={evidenceNodeAnchor(node.id)} tabIndex={-1}>
               <div className="evidence-graph-node-heading">
                 <span>{kindLabel[node.kind]}</span>
                 {node.status ? (
