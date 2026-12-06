@@ -31,12 +31,13 @@ it("resumes one reviewed 1.6 amendment on real isolated D1 without granting Prod
     const revision = "a".repeat(40), runId = "314159265";
     const attestation = attestConstitutionAuthoritySources(files, revision, runId);
     const candidate = { attestation, files, patch, publicationPatchDigest: constitutionSourceDigest(patch),
-      artifactDigest: "sha256:"+"b".repeat(64) };
+      artifactDigest: "sha256:"+"b".repeat(64), runAttempt: "1", artifactId: "314159266" };
 
     // Isolated provider fixture. No official GitHub run or authenticated human decision is asserted.
     let verifiedRuntime = false;
     const provider = {
       id: "local-fixture:not-a-live-gate",
+      operatingRevision: vi.fn(() => revision),
       canonicalMainRevision: vi.fn(async () => revision),
       findFullGateRun: vi.fn(async () => runId),
       prepare: vi.fn(async (rev: string, run: string) => {
@@ -64,7 +65,7 @@ it("resumes one reviewed 1.6 amendment on real isolated D1 without granting Prod
 
     seams.actor.mockResolvedValue(owner);
     const preview = await loadConstitutionStageCiEvidenceAction(impact);
-    expect(preview).toMatchObject({ ok: true, evidence: { runId, revision } });
+    expect(preview, preview.message).toMatchObject({ ok: true, evidence: { runId, revision, runAttempt: "1", artifactId: "314159266" } });
     expect(await repo.listEvidence(id)).toHaveLength(0);
     const command = { ...impact, reviewed: preview.evidence!, note: "Local test reviewed Impact." };
     expect(await recordConstitutionStageCiEvidenceAction(command)).toMatchObject({ ok: true });
@@ -74,6 +75,22 @@ it("resumes one reviewed 1.6 amendment on real isolated D1 without granting Prod
     // Reopen the amendment after the active branch changed. Migration resumes the recorded exact run.
     provider.canonicalMainRevision.mockResolvedValue("c".repeat(40));
     const migration = { amendmentId: id, expectedRecordVersion: 2, kind: "migration" as const };
+    // Production is not contacted. Ensure mismatched provider evidence cannot advance Migration.
+    const rejectedEvidence = [
+      { label: "retry changed", proof: { ...candidate, runAttempt: "2" }, message: /run attempt or artifact ID/i },
+      { label: "artifact changed", proof: { ...candidate, artifactId: "314159267" }, message: /run attempt or artifact ID/i },
+      { label: "artifact bytes changed", proof: { ...candidate, artifactDigest: "sha256:" + "d".repeat(64) }, message: /no longer matches recorded Impact/i },
+    ];
+    for (const { label, proof, message } of rejectedEvidence) {
+      provider.prepare.mockResolvedValueOnce(proof);
+      expect(await loadConstitutionStageCiEvidenceAction(migration), label).toMatchObject({ ok: false, message: expect.stringMatching(message) });
+      provider.prepare.mockResolvedValueOnce(proof);
+      expect(await recordConstitutionStageCiEvidenceAction({
+        ...migration, reviewed: preview.evidence!, note: "Fixture-only mismatched proof."
+      }), label).toMatchObject({ ok: false, message: expect.stringMatching(message) });
+      expect(await repo.findAmendmentById(id)).toMatchObject({ state: "impact-reviewed", recordVersion: 2 });
+      expect(await repo.listEvidence(id)).toHaveLength(1);
+    }
     const resumed = await loadConstitutionStageCiEvidenceAction(migration);
     expect(resumed).toMatchObject({ ok: true, evidence: preview.evidence });
     expect(await recordConstitutionStageCiEvidenceAction({
