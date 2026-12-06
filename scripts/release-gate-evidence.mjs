@@ -2,9 +2,9 @@ import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import {
-  admittedOperatingPublication, assertOperatingFullGateManifest, constitutionPublicationPaths,
-  constitutionPublicationProfile, operatingPublicationReviewPath, replayOperatingPublication
+  assertOperatingFullGateManifest, constitutionPublicationProfile, replayOperatingPublication
 } from "../packages/application/src/constitution-publication-sources.ts";
+import { readProtectedOperatingSource } from "./constitution-operating-source.mjs";
 import { isNavFullGateJob, prepareNavFullGateEntries } from "./check-constitution-1.5-nav-coordination-candidate.mjs";
 import { combineReleaseVitestReports } from "./release-gate-vitest-reports.mjs";
 
@@ -55,6 +55,12 @@ for (const result of Object.values(testResults)) {
   if (!Number.isInteger(result.passed) || result.passed <= 0 || result.failed !== 0 || result.skipped !== 0 || (result.flaky ?? 0) !== 0) throw new Error("Release Gate reports failures/skips or missing test evidence");
 }
 
+const operating = process.env.RELEASE_GATE_OPERATING_EVIDENCE === "true"
+  ? await readProtectedOperatingSource() : null;
+if (operating && (outputPath !== "artifacts/release-gate-evidence.json" || !isNavFullGateJob(process.env) ||
+    operating.digest !== process.env.BLUEPRINT_OPERATING_SOURCE_DIGEST)) {
+  throw new Error("Operating source admission changed after the protected preflight");
+}
 const manifest = Object.freeze({
   schemaVersion: "1.0.0",
   kind: "blueprint-os-release-gate-evidence",
@@ -67,6 +73,7 @@ const manifest = Object.freeze({
   ref: process.env.GITHUB_REF?.trim() || null,
   generatedAt: new Date().toISOString(),
   productionDeploymentAuthorized: false,
+  ...(operating ? { operatingSourceAdmissionDigest: operating.digest } : {}),
   testResults,
   passedChecks: Object.freeze([
     "prisma-generate",
@@ -100,22 +107,16 @@ const manifest = Object.freeze({
 if (outputPath === "artifacts/release-gate-evidence.json" && isNavFullGateJob(process.env)) {
   const checkout = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   let successorEntries = prepareNavFullGateEntries(process.cwd(), manifest, process.env, checkout);
-  const admission = admittedOperatingPublication();
-  if (admission?.sourceRevision === checkout) {
-    const repository = "BlueDragon33/Software-Blueprint-Hub";
-    if (process.env.GITHUB_SHA !== checkout ||
-        process.env.GITHUB_WORKFLOW_REF !== repository + "/.github/workflows/release-gate.yml@refs/heads/main") {
-      throw new Error("Operating evidence requires the protected main workflow and exact checkout");
-    }
+  if (operating) {
     const context = { revision: checkout, runId: manifest.runId, runAttempt: manifest.runAttempt };
     assertOperatingFullGateManifest(manifest, context);
-    const profile = constitutionPublicationProfile("1.5.0", checkout);
-    const originals = Object.fromEntries(await Promise.all(constitutionPublicationPaths.map(async path =>
-      [path, await readFile(path, "utf8")])));
+    const profile = constitutionPublicationProfile("1.5.0", checkout, operating.source);
     const { descriptor, attestation } = replayOperatingPublication(
-      originals, await readFile(profile.patchPath, "utf8"), await jsonReport(operatingPublicationReviewPath), context
+      operating.originals, operating.patch, JSON.parse(operating.descriptor), context
     );
-    successorEntries = { [profile.descriptorPath]: descriptor, [profile.attestationPath]: attestation };
+    successorEntries = { [profile.descriptorPath]: {
+      ...descriptor, amendmentId: operating.source.amendmentId, sourceAdmissionDigest: operating.digest
+    }, [profile.attestationPath]: attestation };
   }
   if (successorEntries) {
     await mkdir(dirname(outputPath), { recursive: true });

@@ -1,6 +1,7 @@
 import {
-  admittedOperatingPublication, applyConstitutionPublicationPatch, assertConstitutionPublicationProfilePins,
-  assertOperatingFullGateManifest, attestConstitutionAuthoritySources, operatingPublicationReviewPath, replayOperatingPublication,
+  applyConstitutionPublicationPatch, assertConstitutionPublicationProfilePins, operatingPublicationAmendmentId,
+  assertOperatingFullGateManifest, attestConstitutionAuthoritySources, operatingPublicationPatchPath,
+  operatingPublicationReviewPath, operatingPublicationSourceDigest, replayOperatingPublication, verifyOperatingReviewSeal,
   constitutionPublicationPaths, constitutionPublicationProfile, constitutionSourceDigest,
   validateConstitutionAuthoritySetAttestation,
   type ConstitutionPublicationAttestationVerifier, type ConstitutionPublicationCandidate,
@@ -8,6 +9,7 @@ import {
 } from "@blueprint-os/application";
 import { readConstitutionArtifactZip } from "./constitution-artifact";
 import type { ConstitutionAuthoritySetAttestation } from "@blueprint-os/core";
+import { OperatingConstitutionSourceService, type OperatingSourceAuthority } from "./constitution-operating-source";
 
 const repository = "BlueDragon33/Software-Blueprint-Hub";
 const githubUserAgent = "Software-Blueprint-Hub/constitution-publication";
@@ -28,14 +30,26 @@ interface ProviderArtifact { id: number; created_at: string; name: string; expir
 /** Read-only official GitHub provenance and actual repo/runtime activation; no caller URLs or credentials. */
 export class GitHubConstitutionPublicationVerifier implements ConstitutionPublicationAttestationVerifier {
   readonly id = "github:canonical-constitution-publication-readback:v1";
+  readonly operatingSource?: OperatingConstitutionSourceService;
   private readonly http: typeof fetch;
-  constructor(private readonly options: { http?: typeof fetch; runtimeRevision?: string; runtimePolicyVersion: string; token?: string; tokenProvider?: () => Promise<string | null> }) {
+  constructor(private readonly options: { http?: typeof fetch; runtimeRevision?: string; runtimePolicyVersion: string; token?: string; tokenProvider?: () => Promise<string | null>; operatingAuthority?: OperatingSourceAuthority }) {
     // Native Workers fetch requires the global receiver, not the verifier instance.
     this.http = options.http ?? ((input, init) => globalThis.fetch(input, init));
+    if (options.operatingAuthority) {
+      this.operatingSource = new OperatingConstitutionSourceService(options.operatingAuthority, {
+        api: <T>(path: string) => this.api<T>(path, "admission"),
+        main: () => this.canonicalMainRevision(),
+        seal: async revision => {
+          const [originals, patch, descriptor] = await Promise.all([this.files(revision),
+            this.raw(revision, operatingPublicationPatchPath), this.raw(revision, operatingPublicationReviewPath)]);
+          return verifyOperatingReviewSeal(originals, patch, descriptor, revision);
+        }
+      });
+    }
   }
   // Workers supports manual, not error. Only successful responses pass the existing status guards;
   // the sole accepted redirect is the explicitly validated artifact download below.
-  private async request(url: string, stage: "run" | "runs" | "jobs" | "artifacts" | "main"): Promise<Response> {
+  private async request(url: string, stage: "run" | "runs" | "jobs" | "artifacts" | "main" | "admission"): Promise<Response> {
     const token = this.options.token ?? await this.options.tokenProvider?.();
     const response = await this.http(url, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000),
       headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": githubUserAgent,
@@ -48,7 +62,7 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
     }
     return response;
   }
-  private async api<T>(path: string, stage: "run" | "runs" | "jobs" | "artifacts" | "main"): Promise<T> {
+  private async api<T>(path: string, stage: "run" | "runs" | "jobs" | "artifacts" | "main" | "admission"): Promise<T> {
     return (await this.request(`https://api.github.com/repos/${repository}/${path}`, stage)).json() as Promise<T>;
   }
   private async raw(revision: string, path: string): Promise<string> {
@@ -100,12 +114,12 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
     const gate = jobs.find(job => job.name === "release-gate" && job.run_id === run.id && job.head_sha === run.head_sha);
     const manifestStep = run.path.endsWith("ci.yml") ? "Generate exact Release Gate evidence manifest" : "Generate Release Gate evidence manifest";
     return Boolean(gate && gate.status === "completed" && gate.conclusion === "success" &&
-      [...requiredSteps, manifestStep, ...(operating ? privateGateSteps : [])]
+      [...requiredSteps, manifestStep, ...(operating ? ["Verify admitted operating source", ...privateGateSteps] : [])]
         .every(name => gate.steps.some(step => step.name === name && step.status === "completed" && step.conclusion === "success")) &&
       gate.steps.every(step => step.status === "completed" && step.conclusion === "success"));
   }
-  operatingRevision(amendmentId: string): string {
-    const admission = admittedOperatingPublication();
+  async operatingRevision(amendmentId: string): Promise<string> {
+    const admission = amendmentId === operatingPublicationAmendmentId ? await this.operatingSource?.read() : null;
     if (!admission || admission.amendmentId !== amendmentId || !/^[a-f0-9]{40}$/.test(admission.sourceRevision)) {
       throw new TypeError("The exact 1.6 source has not been admitted for this amendment.");
     }
@@ -127,7 +141,7 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
     const candidates = runs.filter(run => this.exactSuccessfulRun(run, revision));
     if (candidates.length > 6) throw new TypeError("Too many candidate Full Gate runs for this revision. Reconcile CI before proceeding.");
     const matches = [];
-    const operating = admittedOperatingPublication()?.sourceRevision === revision;
+    const operating = Boolean(await this.operatingSource?.read(revision));
     for (const run of candidates) {
       if (await this.hasCompleteGate(run, operating)) matches.push(run);
     }
@@ -144,7 +158,8 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
     if (String(run.id) !== runId || !this.exactSuccessfulRun(run, revision)) throw new TypeError("Full Gate provenance mismatch");
     const originals = await this.files(revision);
     const expectedBaseline = attestConstitutionAuthoritySources(originals, revision, runId);
-    const profile = constitutionPublicationProfile(expectedBaseline.policyVersion, revision);
+    const admission = expectedBaseline.policyVersion === "1.5.0" ? await this.operatingSource?.read(revision) : null;
+    const profile = constitutionPublicationProfile(expectedBaseline.policyVersion, revision, admission);
     const operating = profile.targetVersion === "1.6.0";
     const runAttempt = String(run.run_attempt);
     const context = { revision, runId, runAttempt };
@@ -163,9 +178,12 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
     }
     const artifact = artifacts.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
     if (!artifact) throw new TypeError("Full Gate artifact missing/expired");
-    const replay = operating ? replayOperatingPublication(
-      originals, patch, JSON.parse(await this.raw(revision, operatingPublicationReviewPath)), context
-    ) : null;
+    const reviewDescriptor = operating ? await this.raw(revision, operatingPublicationReviewPath) : null;
+    if (admission && (!reviewDescriptor ||
+        constitutionSourceDigest(reviewDescriptor) !== admission.reviewDescriptorDigest)) {
+      throw new TypeError("Review descriptor does not match the admitted source");
+    }
+    const replay = reviewDescriptor ? replayOperatingPublication(originals, patch, JSON.parse(reviewDescriptor), context) : null;
     const files = replay?.files ?? applyConstitutionPublicationPatch(originals, patch);
     const attestation = validateConstitutionAuthoritySetAttestation(replay?.attestation ?? attestConstitutionAuthoritySources(files, revision, runId));
     if (attestation.policyVersion !== profile.targetVersion) throw new TypeError("Publication transition target mismatch");
@@ -185,8 +203,14 @@ export class GitHubConstitutionPublicationVerifier implements ConstitutionPublic
         descriptor?.publication !== "NOT_ASSERTED" || descriptor?.productionReleaseAuthority !== false ||
         manifest?.repository !== repository || manifest?.revision !== revision || manifest?.runId !== runId ||
         manifest?.runAttempt !== runAttempt || manifest?.productionDeploymentAuthorized !== false) throw new TypeError("Artifact seal/revision/attempt mismatch");
-    if (replay) {
+    if (replay && admission) {
       assertOperatingFullGateManifest(manifest, context);
+      const admissionDigest = operatingPublicationSourceDigest(admission);
+      if (descriptor.amendmentId !== admission.amendmentId || descriptor.sourceAdmissionDigest !== admissionDigest ||
+          manifest.operatingSourceAdmissionDigest !== admissionDigest ||
+          await this.operatingSource?.read(revision).then(current => !current || operatingPublicationSourceDigest(current) !== admissionDigest)) {
+        throw new TypeError("Full Gate artifact does not bind the same canonical source admission");
+      }
       if (!Object.entries(replay.descriptor).every(([key, value]) => descriptor[key] === value)) {
         throw new TypeError("Operating evidence descriptor differs from the exact reviewed source and run attempt");
       }

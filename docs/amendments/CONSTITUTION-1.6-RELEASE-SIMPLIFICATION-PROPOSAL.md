@@ -63,12 +63,23 @@ The inactive operating-evidence patch adds three rules while preserving R1–R38
 The [review seal](../../control/candidates/constitution-1.6-operating-evidence-review.json)
 binds the [eight-path patch](CONSTITUTION-1.6-OPERATING-EVIDENCE-PUBLICATION.candidate.patch)
 to the verified 1.5 authority set. The shared producer and reader replay the
-eight source files against the updated R39/R41 seal. Their 1.6 paths require the
-protected main Full Gate and an admitted source binding for the canonical
-amendment. That binding is currently absent. Impact records the exact SHA,
-run, attempt, artifact ID and digest. Migration uses the same artifact and
-records the successor authority seal. The release workflow and 1.5 authority
-files keep their existing bytes.
+eight source files against the updated R39/R41 seal. The existing canonical
+amendment receives the source as an amendment revision while it is still a
+draft. Constitution Center derives the revision from PR #197 and main. It
+requires an exact commit approval by an independent GitHub human mapped to an
+existing Hub reviewer, an identical integrated source tree and the sealed
+eight-file replay. The authenticated System Owner sees those values and
+confirms that exact source on the same record.
+
+The existing Release Gate on `main` in the `Preview` environment has an
+operating-evidence option. It reads the admitted source from the canonical
+Cloudflare Worker before QA and checks the same receipt again before writing
+the artifact. The existing Worker and protected Preview environment need the
+same `CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN` secret for that read-only
+request. The manifest binds the admission digest and the descriptor binds
+the amendment. Impact records the exact SHA, run, attempt, artifact ID and
+digest. Migration uses the same artifact and records the successor authority
+seal. The existing protected environment and 1.5 authority files are preserved.
 
 For early acceptance, replay the patch:
 `pnpm exec vitest run tests/application/constitution-1.6-review.test.ts`.

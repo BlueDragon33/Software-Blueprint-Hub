@@ -4,15 +4,18 @@ import type {
   CanonicalConstitutionAmendmentRecord,
   ConstitutionEvidenceRecord,
   ConstitutionEvidenceKind,
-  ConstitutionRatificationDecisionKind
+  ConstitutionRatificationDecisionKind,
+  OperatingConstitutionSource
 } from "@blueprint-os/application";
-import { CONSTITUTION_POLICY_VERSION } from "@blueprint-os/application";
+import { CONSTITUTION_POLICY_VERSION, operatingPublicationAmendmentId } from "@blueprint-os/application";
 import { StatusChip } from "@blueprint-os/ui";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
 
 import {
+  admitOperatingConstitutionSourceAction,
   createConstitutionAmendmentAction,
+  loadOperatingConstitutionSourceAction,
   prepareConstitutionPublicationAction,
   publishActivatedConstitutionAction,
   openConstitutionRatificationAction,
@@ -66,6 +69,9 @@ export function ConstitutionAuthorityConsole({
   const router = useRouter();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [reviewedSource, setReviewedSource] = useState<{
+    key: string; source: OperatingConstitutionSource; digest: string;
+  } | null>(null);
 
   function run(task: () => Promise<{ ok: boolean; message: string }>) {
     setFeedback(null);
@@ -319,6 +325,8 @@ export function ConstitutionAuthorityConsole({
             const publicationKey = `${amendment.proposal.id}:${amendment.recordVersion}`;
             const proof = proofs[publicationKey];
             const onTargetRuntime = CONSTITUTION_POLICY_VERSION === amendment.proposal.targetPolicyVersion;
+            const operatingSourceDraft = amendment.proposal.id === operatingPublicationAmendmentId && amendment.state === "draft";
+            const sourcePreview = reviewedSource?.key === publicationKey ? reviewedSource : null;
             return (
               <article
                 className="constitution-amendment-card"
@@ -358,13 +366,46 @@ export function ConstitutionAuthorityConsole({
                   </div>
                 </dl>
 
+                {operatingSourceDraft ? (
+                  <section className="constitution-inline-command" aria-label="Operating source admission">
+                    <h4>Reviewed source</h4>
+                    {amendment.operatingSourceAdmission ? (
+                      <p>Admitted revision <code>{amendment.operatingSourceAdmission.sourceRevision}</code></p>
+                    ) : <p>Awaiting an exact source with independent review and authorized integration.</p>}
+                    <button className="secondary-button" type="button" disabled={pending} onClick={() => {
+                      setReviewedSource(null);
+                      run(async () => {
+                        const result = await loadOperatingConstitutionSourceAction({
+                          amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion
+                        });
+                        if (result.ok && result.source && result.digest) setReviewedSource({
+                          key: publicationKey, source: result.source, digest: result.digest
+                        });
+                        return result;
+                      });
+                    }}>Load reviewed source</button>
+                    {sourcePreview ? <div>
+                      <p>Reviewed commit <code>{sourcePreview.source.reviewedRevision}</code></p>
+                      <p>Integrated commit <code>{sourcePreview.source.sourceRevision}</code></p>
+                      <p>Authority set <code>{sourcePreview.source.authoritySetDigest}</code></p>
+                      <p>Publication patch <code>{sourcePreview.source.patchDigest}</code></p>
+                      <button className="secondary-button" type="button" disabled={pending} onClick={() => run(() =>
+                        admitOperatingConstitutionSourceAction({
+                          amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion,
+                          reviewedDigest: sourcePreview.digest
+                        }))}>Admit reviewed source</button>
+                    </div> : null}
+                  </section>
+                ) : null}
+
                 {evidenceKind ? (
                   <section className="constitution-inline-command" aria-label="Stage evidence">
                     <h4>{evidenceKind === "impact" ? "Impact Analysis" : "Migration Plan"}</h4>
                     <p>{evidenceKind === "impact"
                       ? "Load verified CI for the current canonical candidate. Review the impact separately."
                       : "Reuse CI from the recorded Impact evidence. Review the migration plan separately."}</p>
-                    <button className="secondary-button" type="button" disabled={pending}
+                    <button className="secondary-button" type="button" disabled={pending ||
+                      (amendment.proposal.targetPolicyVersion === "1.6.0" && !amendment.operatingSourceAdmission)}
                       onClick={() => loadStageEvidence(amendment, evidenceKind)}>Load verified CI evidence</button>
                     <p role="status">{stageMessages[stageKey]}</p>
                     {stageProof ? (

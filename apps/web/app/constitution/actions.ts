@@ -4,8 +4,10 @@ import type {
   ConstitutionAmendmentDraftInput,
   ConstitutionAmendmentWorkspace,
   ConstitutionRatificationSubmission,
-  ConstitutionStageEvidenceInput
+  ConstitutionStageEvidenceInput,
+  OperatingConstitutionSource
 } from "@blueprint-os/application";
+import { operatingPublicationSourceDigest } from "@blueprint-os/application";
 import { revalidatePath } from "next/cache";
 
 import { resolveWebActor } from "../../src/auth/server-actor";
@@ -55,6 +57,36 @@ function failure(error: unknown): ConstitutionCommandResult {
 async function actorOrFailure() {
   const actor = await resolveWebActor();
   return actor;
+}
+
+interface OperatingSourceCommand {
+  readonly amendmentId: string;
+  readonly expectedRecordVersion: number;
+}
+
+export async function loadOperatingConstitutionSourceAction(input: OperatingSourceCommand): Promise<
+  ConstitutionCommandResult & { readonly source?: OperatingConstitutionSource; readonly digest?: string }
+> {
+  try {
+    const actor = await resolveWebActor();
+    const service = getBlueprintServerRuntime().constitutionPublication.operatingSource;
+    if (!service) throw new TypeError("Canonical operating source admission is unavailable");
+    const source = await service.preview(actor, input.amendmentId, input.expectedRecordVersion);
+    return { ok: true, message: "Reviewed GitHub source and seals verified.", source, digest: operatingPublicationSourceDigest(source) };
+  } catch (error) { return failure(error); }
+}
+
+export async function admitOperatingConstitutionSourceAction(input: OperatingSourceCommand & {
+  readonly reviewedDigest: string;
+}): Promise<ConstitutionCommandResult> {
+  try {
+    const actor = await resolveWebActor();
+    const service = getBlueprintServerRuntime().constitutionPublication.operatingSource;
+    if (!service) throw new TypeError("Canonical operating source admission is unavailable");
+    await service.admit(actor, input.amendmentId, input.expectedRecordVersion, input.reviewedDigest);
+    revalidatePath("/constitution");
+    return { ok: true, message: "Source admitted on this draft. Impact still requires the protected Full Gate." };
+  } catch (error) { return failure(error); }
 }
 
 export async function createConstitutionAmendmentAction(
@@ -176,7 +208,7 @@ async function resolveStageCiEvidence(input: ReviewedStageCommand) {
   if (operating && amendment.proposal.basePolicyVersion !== "1.5.0") {
     throw new TypeError("Constitution 1.6 requires the exact 1.5 predecessor.");
   }
-  const revision = operating ? publication.operatingRevision(input.amendmentId) :
+  const revision = operating ? await publication.operatingRevision(input.amendmentId) :
     impact?.revision ?? await publication.canonicalMainRevision();
   const bound = operating && impact ? operatingImpactRun(impact, revision) : null;
   const recordedRun = bound?.runId ?? /^trusted-full-gate:(\d+)$/.exec(impact?.source ?? "")?.[1];
@@ -234,11 +266,11 @@ export async function recordConstitutionStageCiEvidenceAction(input: ReviewedSta
   } catch (error) { return failure(error); }
 }
 
-function requireOperatingStagePair(
+async function requireOperatingStagePair(
   workspace: ConstitutionAmendmentWorkspace,
   runtime: ReturnType<typeof getBlueprintServerRuntime>,
 ) {
-  const revision = runtime.constitutionPublication.operatingRevision(workspace.amendment.proposal.id);
+  const revision = await runtime.constitutionPublication.operatingRevision(workspace.amendment.proposal.id);
   const impact = findStageEvidence(workspace, "impact");
   const migration = findStageEvidence(workspace, "migration");
   const bound = operatingImpactRun(impact, revision);
@@ -263,7 +295,7 @@ export async function openConstitutionRatificationAction(input: {
   try {
     const runtime = getBlueprintServerRuntime();
     const workspace = await runtime.constitutionAuthority.read(actor, input.amendmentId);
-    if (workspace?.amendment.proposal.targetPolicyVersion === "1.6.0") requireOperatingStagePair(workspace, runtime);
+    if (workspace?.amendment.proposal.targetPolicyVersion === "1.6.0") await requireOperatingStagePair(workspace, runtime);
     await runtime.constitutionAuthority.openRatification(
       actor,
       input.amendmentId,
@@ -296,7 +328,7 @@ export async function submitConstitutionRatificationAction(
     const runtime = getBlueprintServerRuntime();
     if (input.decision === "approve") {
       const workspace = await runtime.constitutionAuthority.read(actor, input.amendmentId);
-      if (workspace?.amendment.proposal.targetPolicyVersion === "1.6.0") requireOperatingStagePair(workspace, runtime);
+      if (workspace?.amendment.proposal.targetPolicyVersion === "1.6.0") await requireOperatingStagePair(workspace, runtime);
     }
     await runtime.constitutionAuthority.ratify(
       actor,
@@ -337,7 +369,7 @@ async function resolveReviewedPublication(input: ConstitutionPublicationCommand)
     throw new TypeError("The amendment needs reviewed impact and migration evidence at the same exact revision.");
   }
   const operatingRun = workspace.amendment.proposal.targetPolicyVersion === "1.6.0" ?
-    requireOperatingStagePair(workspace, runtime) : null;
+    await requireOperatingStagePair(workspace, runtime) : null;
   const boundRun = operatingRun?.runId ?? /^trusted-full-gate:(\d+)$/.exec(impact.source)?.[1];
   const ciRunId = boundRun ?? await runtime.constitutionPublication.findFullGateRun(seal.revision);
   const candidate = await runtime.constitutionAuthority.preparePublication(actor, {

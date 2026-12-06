@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
   applyConstitutionPublicationPatch,
@@ -7,8 +8,13 @@ import {
   constitutionPublicationPaths,
   constitutionPublicationProfile,
   constitutionSourceDigest,
-  replayOperatingPublication
+  operatingPublicationAmendmentId,
+  operatingPublicationReviewPath,
+  operatingPublicationSourceDigest,
+  replayOperatingPublication,
+  verifyOperatingReviewSeal
 } from "../../packages/application/src/constitution-publication-sources";
+import { readProtectedOperatingSource } from "../../scripts/constitution-operating-source.mjs";
 
 const get = (path: string) => readFileSync(new URL("../../"+path, import.meta.url), "utf8");
 const review = JSON.parse(get("control/candidates/constitution-1.6-operating-evidence-review.json"));
@@ -107,5 +113,37 @@ describe("1.6 operating evidence candidate remains inactive", () => {
       { ref: "refs/pull/197/merge" }, { eventName: "push" }, { passedChecks: [] },
       { repository: "another/repo" }, { productionDeploymentAuthorized: true },
     ]) expect(() => assertOperatingFullGateManifest({ ...manifest, ...change }, context)).toThrow(/protected Full Gate/);
+  });
+
+  it("uses the same authenticated amendment receipt in the protected producer and rejects unrelated checkouts", async () => {
+    const revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const sourceTree = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).trim();
+    const repository = "BlueDragon33/Software-Blueprint-Hub";
+    const env = {
+      RELEASE_GATE_OPERATING_EVIDENCE: "true", GITHUB_REPOSITORY: repository,
+      GITHUB_ACTIONS: "true", GITHUB_JOB: "release-gate", GITHUB_REF: "refs/heads/main",
+      GITHUB_SHA: revision, RELEASE_GATE_REVISION: revision, GITHUB_EVENT_NAME: "workflow_dispatch",
+      GITHUB_WORKFLOW_REF: repository + "/.github/workflows/release-gate.yml@refs/heads/main",
+      CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN: "fixture_" + "t".repeat(32)
+    };
+    const seal = verifyOperatingReviewSeal(base, patch, get(operatingPublicationReviewPath), revision);
+    const source = { amendmentId: operatingPublicationAmendmentId, recordVersion: 2,
+      sourceRevision: revision, reviewedRevision: "a".repeat(40), sourceTree, reviewId: 55, ...seal };
+    const digest = operatingPublicationSourceDigest(source);
+    const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      expect(String(input)).toBe("https://software-blueprint-hub.boiech-ai.workers.dev/api/constitution/operating-admission?revision=" + revision);
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer " + env.CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN);
+      return Response.json({ source, digest });
+    };
+    expect(await readProtectedOperatingSource(env, fetch)).toMatchObject({ source, digest });
+    await expect(readProtectedOperatingSource({ ...env, GITHUB_REF: "refs/heads/draft" }, fetch)).rejects.toThrow(/protected main/);
+    await expect(readProtectedOperatingSource(env, async () => new Response(null, { status: 404 }))).rejects.toThrow(/unavailable/);
+    const wrongTree = { ...source, sourceTree: "d".repeat(40) };
+    await expect(readProtectedOperatingSource(env, async () => Response.json({
+      source: wrongTree, digest: operatingPublicationSourceDigest(wrongTree)
+    }))).rejects.toThrow(/admitted tree/);
+    await expect(readProtectedOperatingSource(env, async () => Response.json({
+      source: { ...source, amendmentId: "amendment:other" }, digest
+    }))).rejects.toThrow(/canonical amendment/);
   });
 });

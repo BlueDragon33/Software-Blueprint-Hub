@@ -4,10 +4,17 @@ import {
   applyConstitutionPublicationPatch,
   attestConstitutionAuthoritySources,
   constitutionPublicationPaths,
-  constitutionSourceDigest
+  constitutionSourceDigest,
+  operatingPublicationAmendmentId,
+  operatingPublicationPatchPath,
+  operatingPublicationReviewPath,
+  operatingPublicationSourceDigest,
+  operatingReviewSeal,
+  verifyOperatingReviewSeal
 } from "../../../packages/application/src/constitution-publication-sources";
 import { ConstitutionAuthorityApplicationService } from "../../../packages/application/src/constitution-authority";
-import { createD1ConstitutionAuthorityRepository } from "../../../packages/persistence/src/d1";
+import { createD1ConstitutionAuthorityRepository, D1ProjectProfileRepository } from "../../../packages/persistence/src/d1";
+import { OperatingConstitutionSourceService } from "../../../packages/runtime/src/constitution-operating-source";
 import {
   loadConstitutionStageCiEvidenceAction,
   prepareConstitutionPublicationAction,
@@ -19,6 +26,95 @@ import { newD1Fixture } from "../d1-fixture";
 const seams = vi.hoisted(() => ({ actor: vi.fn(), runtime: vi.fn() }));
 vi.mock("../../../apps/web/src/auth/server-actor", () => ({ resolveWebActor: seams.actor }));
 vi.mock("../../../apps/web/src/server/runtime", () => ({ getBlueprintServerRuntime: seams.runtime }));
+
+it("admits only the independently reviewed integrated tree on the existing isolated D1 draft", async () => {
+  const local = await newD1Fixture("publishedContinuity");
+  try {
+    const repo = createD1ConstitutionAuthorityRepository(local.binding);
+    const id = operatingPublicationAmendmentId;
+    const projectId = "project:blueprint-os";
+    const now = "2026-12-06T12:01:00.000Z";
+    await new D1ProjectProfileRepository(local.domain).createProjectWithProfile({
+      projectId, id: "profile:blueprint-os", name: "Isolated Hub",
+      projectType: "web-application", blueprintLevel: "B4", primaryUsers: ["fixture"], jobsToBeDone: ["Review"],
+      dataSensitivity: "internal", persistence: "server", authentication: "required",
+      authorization: "role-based", deploymentTarget: "managed-web", expectedLifetime: "long-lived",
+      meta: { schemaVersion: "1.0.0", recordVersion: 1, createdAt: now, updatedAt: now }
+    });
+    await repo.createAmendment({
+      proposal: { id, basePolicyVersion: "1.5.0", targetPolicyVersion: "1.6.0", title: "Test amendment",
+        problem: "Slow intake", rationale: "Verify exact review", affectedPillarIds: ["long-term-durability"],
+        affectedRequirementIds: [], compatibilityRisk: "medium", migrationRequired: false, proposedAt: now },
+      state: "draft", recordVersion: 1, createdAt: now, updatedAt: now, proposedByActorId: local.admin.principalId,
+      impactEvidenceIds: [], migrationEvidenceIds: [], propagationEvidenceIds: [], verificationEvidenceIds: [],
+      ratificationDecisionId: null, publicationEvidenceId: null, productionReleaseAuthority: false
+    });
+    const subject = 205;
+    const reviewer = await local.authority.resolveIdentity({ provider: "github", providerSubject: String(subject) });
+    const candidateCommit = "a".repeat(40), mainCommit = "b".repeat(40), tree = "c".repeat(40);
+    const pull = { number: 197, user: { id: 11, type: "User" }, merged: true, state: "closed",
+      merged_at: now, merge_commit_sha: mainCommit,
+      head: { sha: candidateCommit, repo: { full_name: "BlueDragon33/Software-Blueprint-Hub" } },
+      base: { ref: "main", repo: { full_name: "BlueDragon33/Software-Blueprint-Hub" } } };
+    const approval = { id: 55, user: { id: subject, type: "User" }, state: "APPROVED",
+      commit_id: candidateCommit, submitted_at: "2026-12-06T12:00:00.000Z", body: operatingReviewSeal(id) };
+    let currentReview = approval;
+    let integratedTree = tree;
+    const get = (path: string) => readFileSync(new URL("../../../" + path, import.meta.url), "utf8");
+    const originals = Object.fromEntries(constitutionPublicationPaths.map(path => [path, get(path)]));
+    const service = new OperatingConstitutionSourceService({
+      amendments: repo, authority: local.authority,
+      findGitHubPrincipal: async login => login === String(subject) ? reviewer.id : null
+    }, {
+      main: async () => mainCommit,
+      seal: async revision => verifyOperatingReviewSeal(originals, get(operatingPublicationPatchPath),
+        get(operatingPublicationReviewPath), revision),
+      api: async <T>(path: string) => {
+        const responses: Record<string, unknown> = {
+          "pulls/197": pull,
+          ["git/commits/" + candidateCommit]: { sha: candidateCommit, tree: { sha: tree } },
+          ["git/commits/" + mainCommit]: { sha: mainCommit, tree: { sha: integratedTree } },
+          "pulls/197/commits?per_page=100": [{ sha: candidateCommit, author: pull.user, committer: pull.user }],
+          "pulls/197/reviews?per_page=100": [currentReview]
+        };
+        if (!(path in responses)) throw Error("Unexpected fixture request");
+        return responses[path] as T;
+      }
+    });
+    expect(await service.read()).toBeNull();
+    await expect(service.preview(null, id, 1)).rejects.toThrow(/System Owner/);
+    await expect(service.preview(local.admin, id, 1)).rejects.toThrow(/qualified independent/);
+    await local.authority.grantProjectRole(local.admin, { projectId, principalId: reviewer.id, role: "REVIEWER" });
+    currentReview = { ...approval, commit_id: "d".repeat(40) };
+    await expect(service.preview(local.admin, id, 1)).rejects.toThrow(/qualified independent/);
+    currentReview = approval;
+    integratedTree = "d".repeat(40);
+    await expect(service.preview(local.admin, id, 1)).rejects.toThrow(/differs/);
+    integratedTree = tree;
+    const selected = await service.preview(local.admin, id, 1);
+    expect(selected).toMatchObject({ amendmentId: id, reviewedRevision: candidateCommit, sourceRevision: mainCommit, recordVersion: 2 });
+    await expect(service.admit(local.admin, id, 1, "wrong-digest")).rejects.toThrow(/changed/);
+    const concurrent = await Promise.allSettled([
+      service.admit(local.admin, id, 1, operatingPublicationSourceDigest(selected)),
+      service.admit(local.admin, id, 1, operatingPublicationSourceDigest(selected))
+    ]);
+    expect(concurrent.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    await expect(service.admit(local.admin, id, 1, operatingPublicationSourceDigest(selected))).rejects.toThrow(/expected record version/);
+    expect(await repo.findAmendmentById(id)).toMatchObject({
+      state: "draft", recordVersion: 2, productionReleaseAuthority: false, operatingSourceAdmission: selected
+    });
+    expect(await repo.listEvidence(id)).toEqual([]);
+    expect(await service.read(candidateCommit)).toBeNull();
+    expect(await service.read(mainCommit)).toEqual(selected);
+    currentReview = { ...approval, state: "DISMISSED" };
+    expect(await service.read(mainCommit)).toBeNull();
+    currentReview = approval;
+    const amendment = await repo.findAmendmentById(id);
+    expect(amendment?.operatingSourceAdmission).toMatchObject({ reviewerPrincipalId: reviewer.id });
+    await local.authority.grantProjectRole(local.admin, { projectId, principalId: reviewer.id, role: "VIEWER" });
+    expect(await service.read(mainCommit)).toBeNull();
+  } finally { await local.dispose(); }
+});
 
 it("resumes one reviewed 1.6 amendment on real isolated D1 without granting Production authority", async () => {
   const local = await newD1Fixture("publishedContinuity");
