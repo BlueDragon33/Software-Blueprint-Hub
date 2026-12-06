@@ -50,4 +50,42 @@ async function inspectCourseworkCandidate(port,actor,command){
   // Verified readback only: never launch work, grant permissions, or mark a gate PASS.
   return Object.freeze({chainVerified:true,workId:binding.workId,sourceRevision:binding.sourceRevision,assignmentId:assignment.assignmentId,receiptIds:Object.freeze([...ids])});
 }
-export {prepareCourseworkBinding,assignCourseworkCandidate,inspectCourseworkCandidate};
+async function inspectCourseworkStartCandidate(port,actor,command){
+  const locked=(reason,chainVerified=false)=>Object.freeze({chainVerified,recoveryVerified:false,startEligible:false,reason});
+  let chain;
+  try {chain=await inspectCourseworkCandidate(port,actor,command);}
+  catch {return locked("CHAIN_UNVERIFIED");}
+  if(chain.chainVerified!==true)return locked("CHAIN_UNVERIFIED");
+  const expected=Object.freeze({
+    projectId:PROJECT,profileId:PROFILE,repository:REPO,domain:DOMAIN,
+    workId:chain.workId,assignmentId:chain.assignmentId,sourceRevision:chain.sourceRevision,
+    assignmentRevision:command.expectedRecordVersion,returnReceiptId:chain.receiptIds[2]
+  });
+  const matches=(value)=>!!value&&Object.keys(expected).every(key=>value[key]===expected[key]);
+  try {
+    // Adapter must retrieve the unique authoritative outcome for this exact return receipt,
+    // verify the actual recovery artifact and outcome on the server, not trust a status string.
+    const result=await port.readRecoveryOutcome(expected);
+    if(!result)return locked("RECOVERY_OUTCOME_MISSING",true);
+    if(!matches(result))return locked("RECOVERY_BINDING_MISMATCH",true);
+    if(result.status!=="PASS")return locked("RECOVERY_NOT_PASS",true);
+    if(!validId(result.evidenceId)||typeof result.evidenceDigest!=="string"||
+       !/^sha256:[a-f0-9]{64}$/.test(result.evidenceDigest))return locked("RECOVERY_EVIDENCE_MISSING",true);
+    const verified=await port.verifyRecoveryOutcome(Object.freeze({...expected,evidenceId:result.evidenceId,evidenceDigest:result.evidenceDigest,status:"PASS"}));
+    if(!matches(verified)||verified.status!=="PASS"||verified.evidenceId!==result.evidenceId||
+       verified.evidenceDigest!==result.evidenceDigest||verified.verified!==true)return locked("RECOVERY_EVIDENCE_UNVERIFIED",true);
+    // Re-read chain and authoritative outcome to reject observed drift during evidence verification.
+    const current=await inspectCourseworkCandidate(port,actor,command);
+    if(current.chainVerified!==true||current.workId!==chain.workId||current.sourceRevision!==chain.sourceRevision||
+       current.assignmentId!==chain.assignmentId||current.receiptIds.length!==3||
+       !current.receiptIds.every((id,i)=>id===chain.receiptIds[i]))return locked("CHAIN_CHANGED");
+    const latest=await port.readRecoveryOutcome(expected);
+    if(!matches(latest)||latest.status!=="PASS"||latest.evidenceId!==result.evidenceId||
+       latest.evidenceDigest!==result.evidenceDigest)return locked("RECOVERY_OUTCOME_CHANGED",true);
+    // Read-model eligibility, never execution authority. Actual Start mutation must recheck
+    // canonical outcome/receipts/authority atomically at the existing trusted command boundary.
+    return Object.freeze({chainVerified:true,recoveryVerified:true,startEligible:true,reason:"RECOVERY_PASS_VERIFIED",...expected,evidenceId:result.evidenceId,evidenceDigest:result.evidenceDigest});
+  } catch {return locked("SERVER_VERIFICATION_UNAVAILABLE",true);}
+}
+
+export {prepareCourseworkBinding,assignCourseworkCandidate,inspectCourseworkCandidate,inspectCourseworkStartCandidate};
