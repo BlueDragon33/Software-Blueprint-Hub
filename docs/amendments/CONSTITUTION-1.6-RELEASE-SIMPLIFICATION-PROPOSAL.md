@@ -76,8 +76,14 @@ operating-evidence option. It reads the admitted source from the canonical
 Cloudflare Worker before QA and checks the same receipt again before writing
 the artifact. The existing Worker and protected Preview environment need the
 same `CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN` secret for that read-only
-request. The manifest binds the admission digest and the descriptor binds
-the amendment. Impact records the exact SHA, run, attempt, artifact ID and
+request. If Cloudflare Access protects the pinned endpoint, put its existing,
+approved Service Auth credentials in the protected Preview environment as
+`CONSTITUTION_SOURCE_ACCESS_CLIENT_ID` and `CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET`.
+Supply both or neither. Both admission reads use the same credentials; the
+Worker bearer is still required. A redirect, authentication denial, or login
+page stops the workflow without printing credentials or following the redirect.
+Verify access with the exact admitted revision before calling the gate ready.
+The manifest binds the admission digest and the descriptor binds the amendment. Impact records the exact SHA, run, attempt, artifact ID and
 digest. Migration uses the same artifact and records the successor authority
 seal. The existing protected environment and 1.5 authority files are preserved.
 

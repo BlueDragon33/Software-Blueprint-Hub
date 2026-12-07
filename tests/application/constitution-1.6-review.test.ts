@@ -138,6 +138,44 @@ describe("1.6 operating evidence candidate remains inactive", () => {
     expect(await readProtectedOperatingSource(env, fetch)).toMatchObject({ source, digest });
     await expect(readProtectedOperatingSource({ ...env, GITHUB_REF: "refs/heads/draft" }, fetch)).rejects.toThrow(/protected main/);
     await expect(readProtectedOperatingSource(env, async () => new Response(null, { status: 404 }))).rejects.toThrow(/unavailable/);
+    const access = {
+      CONSTITUTION_SOURCE_ACCESS_CLIENT_ID: "i".repeat(32) + ".access",
+      CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET: "fixture_" + "s".repeat(48)
+    };
+    expect(await readProtectedOperatingSource({ ...env, ...access }, async (url: string, init: RequestInit) => {
+      const headers = new Headers(init.headers);
+      expect(headers.get("CF-Access-Client-Id")).toBe(access.CONSTITUTION_SOURCE_ACCESS_CLIENT_ID);
+      expect(headers.get("CF-Access-Client-Secret")).toBe(access.CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET);
+      expect(init.method).toBe("GET");
+      expect(init.redirect).toBe("manual");
+      return fetch(url, init);
+    })).toMatchObject({ source, digest });
+    const unexpected = async () => { throw new Error("must not send"); };
+    for (const invalid of [
+      { CONSTITUTION_SOURCE_ACCESS_CLIENT_ID: access.CONSTITUTION_SOURCE_ACCESS_CLIENT_ID },
+      { CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET: access.CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET },
+      { ...access, CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET: access.CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET + "\nwrong" }
+    ]) await expect(readProtectedOperatingSource({ ...env, ...invalid }, unexpected)).rejects.toThrow(/complete service-token pair/);
+    await expect(readProtectedOperatingSource({ ...env, ...access, CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN: "" }, unexpected))
+      .rejects.toThrow(/admission reader is unconfigured/);
+    let attempts = 0;
+    await expect(readProtectedOperatingSource({ ...env, ...access }, async () => {
+      attempts++;
+      return Response.redirect("https://login.example.invalid/");
+    })).rejects.toThrow(/redirected/);
+    expect(attempts).toBe(1);
+    for (const status of [401,403]) {
+      await expect(readProtectedOperatingSource(env, async () => new Response(null, {status}))).rejects.toThrow(/authentication denied/);
+    }
+    await expect(readProtectedOperatingSource(env, async () => new Response("<html>login</html>", {
+      headers: {"content-type": "text/html"}
+    }))).rejects.toThrow(/non-JSON/);
+    await expect(readProtectedOperatingSource(env, async () => new Response("not json", {
+      headers: {"content-type": "application/json"}
+    }))).rejects.toThrow(/invalid JSON/);
+    await expect(readProtectedOperatingSource({ ...env, ...access }, async () => {
+      throw new Error(access.CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET);
+    })).rejects.toThrow(/^Canonical source admission request failed before a response$/);
     const wrongTree = { ...source, sourceTree: "d".repeat(40) };
     await expect(readProtectedOperatingSource(env, async () => Response.json({
       source: wrongTree, digest: operatingPublicationSourceDigest(wrongTree)

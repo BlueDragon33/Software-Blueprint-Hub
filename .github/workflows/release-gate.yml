@@ -78,6 +78,8 @@ jobs:
       - name: Verify admitted operating source
         env:
           CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN || '' }}
+          CONSTITUTION_SOURCE_ACCESS_CLIENT_ID: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ACCESS_CLIENT_ID || '' }}
+          CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET || '' }}
         run: node scripts/constitution-operating-source.mjs
 
       - name: Install dependencies
@@ -234,6 +236,8 @@ jobs:
         env:
           RELEASE_GATE_PRIVATE_BRIDGE_REPORT: artifacts/vitest-private-bridge-results.json
           CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN || '' }}
+          CONSTITUTION_SOURCE_ACCESS_CLIENT_ID: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ACCESS_CLIENT_ID || '' }}
+          CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET || '' }}
         run: node scripts/release-gate-evidence.mjs artifacts/release-gate-evidence.json
 
       - name: Upload Human UX and operational evidence
