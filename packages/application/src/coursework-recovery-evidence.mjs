@@ -1,7 +1,7 @@
 import {createHash} from "node:crypto";
 
 const bindingKeys = ["projectId","profileId","repository","domain","workId","assignmentId","sourceRevision","assignmentRevision","returnReceiptId","evidenceId"];
-const reportKeys = ["kind","binding","beforeExport","afterImport","afterReload"];
+const reportKeys = ["kind","binding","beforeExport","targetBeforeImport","afterImport","afterReload"];
 const digest = value => typeof value === "string" && /^sha256:[a-f0-9]{64}$/.test(value);
 const id = value => typeof value === "string" && /^[a-z][a-z0-9-]*:[A-Za-z0-9._:-]+$/.test(value) && value.length <= 160;
 const exact = (object, keys) => object && typeof object === "object" && !Array.isArray(object) &&
@@ -28,6 +28,10 @@ export function verifyCourseworkRecoveryEvidence(bytes, expected) {
   const states = [report.beforeExport,report.afterImport,report.afterReload];
   if (!states.every(s => exact(s,["count","digest"]) && Number.isSafeInteger(s.count) && s.count > 0 && digest(s.digest))) return null;
   const [before] = states;
+  const target = report.targetBeforeImport;
+  // Without a different pre-import target, matching readbacks cannot prove that import did anything.
+  if (!exact(target,["count","digest"]) || !Number.isSafeInteger(target.count) ||
+    target.count < 0 || !digest(target.digest) || target.digest === before.digest) return null;
   if (!states.every(s => s.count === before.count && s.digest === before.digest)) return null;
   return Object.freeze({...b,status:"PASS",evidenceDigest:expected.evidenceDigest,verified:true});
 }

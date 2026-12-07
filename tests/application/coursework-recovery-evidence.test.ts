@@ -48,7 +48,7 @@ function report() {
     workId:assignment.workId,assignmentId:assignment.assignmentId,sourceRevision:assignment.sourceRevision,assignmentRevision:1,
     returnReceiptId:"receipt:r2",evidenceId:"evidence:r2"};
   const snapshot = {count:3,digest:"sha256:"+"b".repeat(64)};
-  return {kind:"coursework-recovery-digest.v1",binding,beforeExport:{...snapshot},afterImport:{...snapshot},afterReload:{...snapshot}};
+  return {kind:"coursework-recovery-digest.v1",binding,beforeExport:{...snapshot},targetBeforeImport:{count:0,digest:"sha256:"+"c".repeat(64)},afterImport:{...snapshot},afterReload:{...snapshot}};
 }
 const locked = {chainVerified:true,recoveryVerified:false,startEligible:false,reason:"RECOVERY_EVIDENCE_UNVERIFIED"};
 
@@ -57,6 +57,10 @@ describe("M06 WorkPackage checks bytes returned by the trusted Coursework reader
     const f=fixture();
     expect(await f.inspect()).toMatchObject({chainVerified:true,recoveryVerified:true,startEligible:true,reason:"RECOVERY_PASS_VERIFIED"});
     expect(f.reads).toBe(1);
+  });
+  it("accepts a known different, nonempty target before import",async()=>{
+    const f=fixture(r=>{r.targetBeforeImport.count=2;});
+    expect(await f.inspect()).toMatchObject({startEligible:true});
   });
   it("rejects unavailable or altered bytes",async()=>{
     const f=fixture();
@@ -68,6 +72,9 @@ describe("M06 WorkPackage checks bytes returned by the trusted Coursework reader
   it.each([
     ["wrong source",(r: ReturnType<typeof report>)=>{r.binding.sourceRevision="e".repeat(40);}],
     ["wrong return",(r: ReturnType<typeof report>)=>{r.binding.returnReceiptId="receipt:wrong";}],
+    ["missing pre-import target",(r: ReturnType<typeof report>)=>{Reflect.deleteProperty(r,"targetBeforeImport");}],
+    ["already matching target",(r: ReturnType<typeof report>)=>{r.targetBeforeImport={...r.beforeExport};}],
+    ["invalid pre-import count",(r: ReturnType<typeof report>)=>{r.targetBeforeImport.count=-1;}],
     ["missing reload",(r: ReturnType<typeof report>)=>{Reflect.deleteProperty(r,"afterReload");}],
     ["reload drift",(r: ReturnType<typeof report>)=>{r.afterReload.digest="sha256:"+"c".repeat(64);}],
     ["different import count",(r: ReturnType<typeof report>)=>{r.afterImport.count=2;}],
