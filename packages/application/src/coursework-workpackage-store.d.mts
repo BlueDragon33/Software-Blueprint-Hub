@@ -21,9 +21,24 @@ export interface CourseworkProofReader {
 }
 export function nextCourseworkHandoff(work: WorkPackage, envelope: VerifiedCourseworkEnvelope, actorId: string):
   {changed: boolean; handoff: CourseworkHandoff};
+export type ScopedCourseworkWrite = Readonly<CourseworkHandoff["assignment"] & {
+  stage: CourseworkHandoff["receipts"][number]["stage"];
+  actorPrincipalId: string;
+  receiptId: string;
+  expectedRecordVersion: number;
+}>;
+/** Trusted server adapter. Verify the actual service identity, current scoped grant
+ * and adopted workflow. Never default to the general project mutation role. */
+export interface CourseworkRecipientLane {
+  requireCurrent(scope: ScopedCourseworkWrite): Promise<boolean>;
+  /** Atomically require the same live grant and the exact WorkPackage version.
+   * Return true only if the write was committed; do not implement as check-then-write. */
+  commitIfCurrent(scope: ScopedCourseworkWrite, next: WorkPackage): Promise<boolean>;
+}
 export class CourseworkWorkPackageStore {
-  constructor(repository: WorkQualityRepository, authority: AuthorityService, proofReader: CourseworkProofReader);
+  constructor(repository: WorkQualityRepository, authority: AuthorityService, proofReader: CourseworkProofReader, recipientLane?: CourseworkRecipientLane);
   append(actor: AuthenticatedActor | null, command: {workId: string; expectedRecordVersion: number; receiptRef: string}, now: string): Promise<WorkPackage>;
+  appendRecipientReceipt(actor: AuthenticatedActor | null, command: {workId: string; expectedRecordVersion: number; receiptRef: string}, now: string): Promise<WorkPackage>;
   read(actor: AuthenticatedActor | null, workId: string): Promise<CourseworkHandoff | null>;
   inspectStart(actor: AuthenticatedActor | null, command: {workId: string; sourceRevision: string; expectedRecordVersion: number}):
     Promise<{chainVerified: boolean; recoveryVerified: boolean; startEligible: boolean; reason: string}>;

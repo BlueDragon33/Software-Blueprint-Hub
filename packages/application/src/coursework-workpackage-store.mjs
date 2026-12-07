@@ -64,21 +64,43 @@ export function nextCourseworkHandoff(work, envelope, actorId) {
 }
 
 export class CourseworkWorkPackageStore {
-  constructor(repository,authority,proofReader) {
+  constructor(repository,authority,proofReader,recipientLane) {
     this.repository=repository;this.authority=authority;this.proofReader=proofReader;
+    this.recipientLane=recipientLane;
   }
   async append(actor,command,now) {
+    return this.#append(actor,command,now,"project");
+  }
+  async appendRecipientReceipt(actor,command,now) {
+    need(this.recipientLane?.requireCurrent && this.recipientLane?.commitIfCurrent,"COURSEWORK_RECIPIENT_LANE_UNAVAILABLE");
+    return this.#append(actor,command,now,"recipient");
+  }
+  async #append(actor,command,now,lane) {
     need(actor && id(actor.principalId) && id(command?.workId) &&
       Number.isSafeInteger(command.expectedRecordVersion) && command.expectedRecordVersion>=1 &&
       typeof command.receiptRef==="string" && command.receiptRef.trim() && command.receiptRef.length<=500 &&
       typeof now==="string" && Number.isFinite(Date.parse(now)),"COURSEWORK_COMMAND_INVALID");
-    await this.authority.require(actor,PROJECT,"PROJECT_MUTATE");
-    const work=await this.repository.findWorkPackageById(command.workId);
-    need(work?.projectId===PROJECT && work.meta.recordVersion===command.expectedRecordVersion,"COURSEWORK_RECORD_CHANGED");
+    if(lane==="project")await this.authority.require(actor,PROJECT,"PROJECT_MUTATE");
     // Authenticated source only; input contains no assignment, recipient, outcome or PASS flag.
     const envelope=await this.proofReader?.readVerifiedReceipt(actor,command.receiptRef,command.workId);
     need(envelope?.receipt?.proofRef===command.receiptRef,"COURSEWORK_PROOF_UNVERIFIED");
+    need(envelope?.assignment && envelope.assignment.workId===command.workId,"COURSEWORK_PROOF_UNVERIFIED");
+    const stage=envelope.receipt.stage;
+    need(stages.includes(stage) && envelope.receipt.actorPrincipalId===actor.principalId &&
+      actor.principalId===(stage==="dispatched"?envelope.assignment.senderPrincipalId:envelope.assignment.recipientPrincipalId),
+      "COURSEWORK_RECEIPT_INVALID");
+    // A configured scoped signer cannot use this endpoint to dispatch or the
+    // normal endpoint to submit a recipient receipt.
+    if(this.recipientLane)need(lane==="recipient"?stage!=="dispatched":stage==="dispatched","COURSEWORK_WRONG_COMMAND_FOR_STAGE");
+    const scope=Object.freeze({
+      ...copy(envelope.assignment,keys),stage,actorPrincipalId:actor.principalId,
+      receiptId:envelope.receipt.receiptId,expectedRecordVersion:command.expectedRecordVersion
+    });
+    if(this.recipientLane)need(await this.recipientLane.requireCurrent(scope)===true,"COURSEWORK_RECIPIENT_GRANT_INACTIVE");
+    const work=await this.repository.findWorkPackageById(command.workId);
+    need(work?.projectId===PROJECT && work.meta.recordVersion===command.expectedRecordVersion,"COURSEWORK_RECORD_CHANGED");
     const change=nextCourseworkHandoff(work,envelope,actor.principalId);
+    if(change.changed)need(!["completed","archived"].includes(work.status),"COURSEWORK_WORK_CLOSED");
     if(change.changed && envelope.recoveryOutcome?.status==="PASS"){
       // A protected receipt may contain a PASS assertion, but only verified artifact bytes
       // can justify persisting a PASS. Otherwise a bad terminal receipt poisons this chain.
@@ -93,11 +115,15 @@ export class CourseworkWorkPackageStore {
     // Actual Hub project authority is checked again for both participants. The proof reader must
     // separately establish the domain-specific recipient grant, source and receipt provenance.
     await this.authority.require({principalId:envelope.assignment.senderPrincipalId},PROJECT,"PROJECT_MUTATE");
-    await this.authority.require({principalId:envelope.assignment.recipientPrincipalId},PROJECT,"PROJECT_MUTATE");
+    if(!this.recipientLane)await this.authority.require({principalId:envelope.assignment.recipientPrincipalId},PROJECT,"PROJECT_MUTATE");
     if(!change.changed)return work;
     const next={...work,courseworkHandoff:change.handoff,meta:{...work.meta,recordVersion:work.meta.recordVersion+1,updatedAt:now}};
     // Existing repository validates the contract and writes document + recordVersion in one CAS.
-    await this.repository.updateWorkPackage(next,command.expectedRecordVersion);
+    if(this.recipientLane){
+      // A revoked grant must not race the WorkPackage CAS. This port must do
+      // both checks in the same canonical write, not check then call update.
+      need(await this.recipientLane.commitIfCurrent(scope,next)===true,"COURSEWORK_SCOPED_WRITE_NOT_COMMITTED");
+    }else await this.repository.updateWorkPackage(next,command.expectedRecordVersion);
     const observed=await this.repository.findWorkPackageById(work.id);
     need(observed?.projectId===PROJECT && observed.meta.recordVersion===next.meta.recordVersion &&
       equal(observed.courseworkHandoff,next.courseworkHandoff),"COURSEWORK_READBACK_CHANGED");
@@ -127,7 +153,7 @@ export class CourseworkWorkPackageStore {
       resolveAuthorizedRecipient:async(c)=>{
         const recipient=await reader.resolveAuthorizedRecipient(actor,c);
         if(!recipient)return null;
-        await this.authority.require({principalId:recipient.principalId},PROJECT,"PROJECT_MUTATE");
+        if(!this.recipientLane)await this.authority.require({principalId:recipient.principalId},PROJECT,"PROJECT_MUTATE");
         return recipient;
       },
       readAssignment:async(requested)=>{
@@ -144,6 +170,9 @@ export class CourseworkWorkPackageStore {
         // never impersonate a sender or recipient by constructing an authenticated session.
         const e=await reader.readVerifiedReceipt(actor,r.proofRef,workId);
         if(!same(e?.assignment,r,keys)||!same(e?.receipt,r,receiptKeys))return false;
+        if(this.recipientLane && await this.recipientLane.requireCurrent(Object.freeze({
+          ...copy(r,keys),stage:r.stage,actorPrincipalId:r.actorPrincipalId,receiptId:r.receiptId,expectedRecordVersion:command.expectedRecordVersion
+        }))!==true)return false;
         const h=await stored();
         return same(h?.assignment,r,keys)&&h.receipts.some(x=>same(x,r,receiptKeys)) &&
           (r.stage!=="returned"||same(h.recoveryOutcome,e.recoveryOutcome,outcomeKeys));
