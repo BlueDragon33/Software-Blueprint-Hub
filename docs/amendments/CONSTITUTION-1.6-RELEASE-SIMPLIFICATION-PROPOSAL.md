@@ -34,6 +34,17 @@ experience. Neither authorizes a Production rollout, migration, or propagation.
   blocked interval. Record verified activation only after real runtime and
   canonical evidence agree. Do not claim a shorter release until measured.
 
+## Next-step guidance in the existing Constitution Center
+
+For the existing 1.6 amendment, show one next step and responsible role
+before the stage controls. Determine the step from the canonical record and
+verification results keyed to its record version. Prioritize independent review
+and approved integration before source admission; reuse exact gate evidence
+after admission. Distinguish impact, migration, human ratification, authorized
+Production rollout, and verified activation. A changed record version resets
+transient verification results. Guidance is read-only and neither authorizes
+writes nor changes a gate, approval, ratification, PAUSE, or release rule.
+
 ## Checkout acceptance
 
 Replay NAV-SUPPORT 1.4→1.5 using the reviewed source `8d41edb5` and Full Gate

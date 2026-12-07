@@ -11,6 +11,7 @@ import { CONSTITUTION_POLICY_VERSION, operatingPublicationAmendmentId } from "@b
 import { StatusChip } from "@blueprint-os/ui";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState, useTransition } from "react";
+import { nextOperatingReleaseStep } from "./operating-release-next-step.mjs";
 
 import {
   admitOperatingConstitutionSourceAction,
@@ -327,6 +328,13 @@ export function ConstitutionAuthorityConsole({
             const onTargetRuntime = CONSTITUTION_POLICY_VERSION === amendment.proposal.targetPolicyVersion;
             const operatingSourceDraft = amendment.proposal.id === operatingPublicationAmendmentId && amendment.state === "draft";
             const sourcePreview = reviewedSource?.key === publicationKey ? reviewedSource : null;
+            const nextReleaseStep = amendment.proposal.id === operatingPublicationAmendmentId
+              ? nextOperatingReleaseStep({
+                state: amendment.state, admitted: !!amendment.operatingSourceAdmission,
+                reviewedSource: !!sourcePreview, stageProof: !!stageProof,
+                publicationProof: !!proof, onTargetRuntime
+              })
+              : null;
             return (
               <article
                 className="constitution-amendment-card"
@@ -365,6 +373,20 @@ export function ConstitutionAuthorityConsole({
                     <dd>{amendment.migrationEvidenceIds.length}</dd>
                   </div>
                 </dl>
+
+                {nextReleaseStep ? (
+                  <section className="constitution-inline-command" aria-label="Bước tiếp theo của Hiến pháp 1.6">
+                    <p className="section-kicker">NAV-SUPPORT · Bước tiếp theo</p>
+                    <h4>{nextReleaseStep.title}</h4>
+                    <p><strong>Phụ trách:</strong> {nextReleaseStep.owner}</p>
+                    <p>{nextReleaseStep.detail}</p>
+                    {nextReleaseStep.id === "REVIEW_AND_INTEGRATE" ? (
+                      <a href="https://github.com/BlueDragon33/Software-Blueprint-Hub/pull/197#issuecomment-7438281290">
+                        Mở hồ sơ nghiệm thu hiện có
+                      </a>
+                    ) : null}
+                  </section>
+                ) : null}
 
                 {operatingSourceDraft ? (
                   <section className="constitution-inline-command" aria-label="Operating source admission">
