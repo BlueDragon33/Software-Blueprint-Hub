@@ -79,6 +79,17 @@ export class CourseworkWorkPackageStore {
     const envelope=await this.proofReader?.readVerifiedReceipt(actor,command.receiptRef,command.workId);
     need(envelope?.receipt?.proofRef===command.receiptRef,"COURSEWORK_PROOF_UNVERIFIED");
     const change=nextCourseworkHandoff(work,envelope,actor.principalId);
+    if(change.changed && envelope.recoveryOutcome?.status==="PASS"){
+      // A protected receipt may contain a PASS assertion, but only verified artifact bytes
+      // can justify persisting a PASS. Otherwise a bad terminal receipt poisons this chain.
+      const expected=Object.freeze({...envelope.assignment,...envelope.recoveryOutcome});
+      let verified;
+      try {
+        const bytes=await this.proofReader?.readAuthorizedRecoveryArtifact?.(actor,expected);
+        verified=verifyCourseworkRecoveryEvidence(bytes,expected);
+      } catch { verified=null; }
+      need(verified?.verified===true,"COURSEWORK_RECOVERY_EVIDENCE_UNVERIFIED");
+    }
     // Actual Hub project authority is checked again for both participants. The proof reader must
     // separately establish the domain-specific recipient grant, source and receipt provenance.
     await this.authority.require({principalId:envelope.assignment.senderPrincipalId},PROJECT,"PROJECT_MUTATE");
