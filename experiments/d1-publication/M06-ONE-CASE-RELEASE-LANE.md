@@ -4,6 +4,61 @@ This draft does not change AM's Offline Publication Hold, add a workflow, or
 deploy anything. A chat request to implement Preview starts preparation; it
 does not authenticate a particular Cloudflare artifact or consume an approval.
 
+## Current route: no remote Preview requested
+
+The Preview procedure below is historical and is **not the current execution
+route**. Do not start it, change a binding, or write to a remote D1 from this
+document. Local Coursework browser recovery and detached Workerd evidence
+are retained in [M06-COURSEWORK-BROWSER-CLOSURE.md](./M06-COURSEWORK-BROWSER-CLOSURE.md).
+They do not supply a live actor, assignment, or approval.
+
+### Reuse workflow authority; do not make a second identity system
+
+- The active [1.5 contract](https://github.com/BlueDragon33/Software-Blueprint-Hub/blob/6898ec66688452a68213c8be092dcaa130557018/control/universal-constitution.contract.json)
+  keeps canonical commands under existing authenticated Hub authority and
+  separates Production authority. The [existing D1 workflow authority](https://github.com/BlueDragon33/Software-Blueprint-Hub/blob/253c009950f6549db9ba3a2f796bb272ff020acf/packages/persistence/src/d1/workflow-execution-authority-repository.ts)
+  already records Owner-controlled allow/revoke decisions for an exact project
+  and workflow, stores public keys only, and grants no Production authority.
+  This makes it a candidate trust root for a scoped service, **not by itself
+  authorization for an issuer to act as a WorkPackage principal**.
+- The current Google bridge only maps to an existing Hub Owner. Do not reuse
+  that actor for BP-11 receipts. Also do not grant the service the current
+  project-wide Editor role as a substitute: the current
+  [Coursework store](../../packages/application/src/coursework-workpackage-store.mjs)
+  checks PROJECT_MUTATE for participants, which is broader than receive/return.
+  Keep that default closed until the dedicated server authorization is integrated.
+
+### Required integration and exact stop point
+
+1. **BP-00/BP-03:** use the existing protected Hub workflow decision process,
+   scoped to AM / Coursework and the exact adopted workflow digest. Enroll a
+   separately authenticated BP-11 service with an attributable public key and
+   explicit actor binding. Reuse the canonical decision ID as the scoped grant
+   proof once the integration verifies it. Hold the private key only in the
+   authorized service. No personal email, extra Owner, generic Editor,
+   new authority ledger, or production credential.
+2. **BP-00/BP-03:** implement a separate server-only receive/return command,
+   never a general project role. Dispatch remains under project authority.
+   The command must verify the live adopted workflow and allow decision,
+   actor-to-issuer binding, project/profile/domain, exact source, work ID,
+   record version, and previous receipt. Authorize the specific mutation at
+   the existing canonical WorkPackage write boundary. If the running Hub has
+   no protected route for that binding, carry it as a reviewed 1.6 change;
+   do not impersonate a recipient or bypass current policy using D1 SQL.
+3. **BP-00/BP-11:** after an authorized runtime is available, run one real
+   dispatch → receive → return on the existing AM project/profile with the
+   retained synthetic Coursework dataset. Read the three receipts and
+   recovery proof back from the same WorkPackage. Confirm revoke/wrong actor/
+   wrong scope refuse the write, and a duplicate retry creates no receipt.
+   At that point connect Start to the verified readback; no self-approval,
+   automatic release, or change to the independent acceptance boundary.
+
+**Current closeout:** local recovery evidence retained; live BP-11 actor
+binding, protected command, approved runtime and canonical three-receipt
+readback are **not established**. Do not request the Owner's Gmail again.
+Any required Owner action is one scoped canonical decision once the exact
+service binding and eligible runtime are ready, not repeated sign-in or QA.
+
 ## Immediately before review and release
 
 1. **D1 custody.** Obtain a fresh aggregate inventory for the existing AM
