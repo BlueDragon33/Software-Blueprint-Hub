@@ -144,8 +144,39 @@ Protected human review may run locally or in a non-Production Preview, but it mu
 - Configure the exact bootstrap provider + provider subject before exposing `/setup/owner`.
 - Missing or mismatched bootstrap identity must fail closed.
 - Localhost HTTP is supported for local-first review; non-local Production hosts retain secure Auth.js cookie handling.
-- A P9-019 decision lives in canonical PostgreSQL state and must not be lost by destroying an ephemeral review database.
+- A P9-019 decision lives in canonical persistence. Use the existing D1 binding on the Cloudflare Hub and PostgreSQL on the PostgreSQL runtime. Retain the canonical decision if a review environment is retired.
 - Human review authority is not Production authority.
+
+### Cloudflare Hub Constitution maintenance review
+
+Under the named-environment opt-in rule, the Owner may admit a single private
+Worker Preview named `constitution-maintenance` under `software-blueprint-hub`
+for `project:blueprint-os`. Its scope is the existing Dependency Sovereignty and
+Platform Compatibility gates for constitutional publication. Record the exact
+maintenance source revision, artifact identity and digest, authorized scope and
+expiry in Hub Issue #159. Approval of this policy text alone leaves that opt-in
+pending.
+
+- Review the maintenance artifact on its own revision under the active law,
+  including the applicable security, data, runtime and human-review evidence.
+  The pending product release's gate outcomes are evaluated in its own promotion
+  process. The maintenance artifact must retain the active policy version and
+  leave Production traffic and Version URL settings untouched.
+- Verify the exact Preview deployment, existing Cloudflare Access protection,
+  existing canonical D1 binding and existing application authentication for the
+  Preview origin. Require the server-resolved actor and current `AuthorityService`
+  permissions. Verify in isolation that unrelated mutations are denied before
+  using canonical D1. Fail closed if any prerequisite is missing. Keep bindings
+  scoped to the named Preview and the admission window.
+- Limit canonical engineering writes to qualified decisions and immutable evidence
+  for the two named gates through the existing Quality workspace and
+  `WorkQualityApplicationService`.
+  Bind each decision to its requirements, reviewed release revision and digest,
+  and gate record version. Apply CAS and verify the result by canonical readback.
+  A deferral or advisory review leaves the release gate unaccepted.
+- Retire Preview access when the scope expires or the decisions are recorded.
+  Preserve canonical audit records. Product promotion continues through P9-013
+  with exact-release PASS evidence and its own artifact-bound Production authority.
 
 ## Release Mode
 
