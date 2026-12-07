@@ -21,3 +21,5 @@ export function createD1AuthorityRepository(db:D1CanonicalBinding):AuthorityRepo
 export function createD1ConstitutionAuthorityRepository(db:D1CanonicalBinding):ConstitutionAuthorityRepository {
   return new D1ConstitutionAuthorityRepository(db,canonicalCodecs,ConstitutionRecordVersionConflictError);
 }
+
+export { createD1CourseworkRecipientLane } from "./coursework-recipient-lane.mjs";
