@@ -8,10 +8,11 @@ function validId(value){return typeof value==="string"&&value.trim()===value&&va
 
 function matchesBinding(actual,expected){return !!actual&&fields.every(key=>actual[key]===expected[key]);}
 
-async function resolveCourseworkBinding(port,actor,command,readback){
+async function resolveCourseworkBinding(port,actor,command,readback, forStart=false){
   requireCondition(validId(command?.workId)&&/^[a-f0-9]{40}$/.test(command?.sourceRevision??"")&&Number.isSafeInteger(command?.expectedRecordVersion)&&command.expectedRecordVersion>=1,"INVALID_COMMAND");
   const c=await port.readAuthorizedContext(actor,command.workId);
   requireCondition(c?.projectId===PROJECT&&c.profileId===PROFILE&&c.repository===REPO&&c.domain===DOMAIN&&c.work?.projectId===PROJECT&&c.work.id===command.workId&&(readback||!["archived","completed"].includes(c.work.status)),"COURSEWORK_CONTEXT_UNVERIFIED");
+  requireCondition(!forStart || c.work.status!=="archived","COURSEWORK_WORK_ARCHIVED");
   const currentVersion=c.work.meta?.recordVersion;
   requireCondition(c.sourceRevision===command.sourceRevision&&Number.isSafeInteger(currentVersion)&&(readback?currentVersion>=command.expectedRecordVersion:currentVersion===command.expectedRecordVersion),"STALE_SOURCE_OR_WORK");
   requireCondition(validId(c.senderPrincipalId),"SENDER_UNVERIFIED");
@@ -31,8 +32,8 @@ async function assignCourseworkCandidate(port,actor,command){
   return Object.freeze({...binding,assignmentId:observed.assignmentId});
 }
 
-async function inspectCourseworkCandidate(port,actor,command){
-  const binding=await resolveCourseworkBinding(port,actor,command,true);
+async function inspectCourseworkCandidate(port,actor,command,forStart=false){
+  const binding=await resolveCourseworkBinding(port,actor,command,true,forStart);
   const assignment=await port.readAssignment(binding.workId);
   requireCondition(matchesBinding(assignment,binding)&&validId(assignment.assignmentId),"ASSIGNMENT_READBACK_MISMATCH");
   const receipts=await port.readReceipts(assignment.assignmentId);
@@ -53,7 +54,7 @@ async function inspectCourseworkCandidate(port,actor,command){
 async function inspectCourseworkStartCandidate(port,actor,command){
   const locked=(reason,chainVerified=false)=>Object.freeze({chainVerified,recoveryVerified:false,startEligible:false,reason});
   let chain;
-  try {chain=await inspectCourseworkCandidate(port,actor,command);}
+  try {chain=await inspectCourseworkCandidate(port,actor,command,true);}
   catch {return locked("CHAIN_UNVERIFIED");}
   if(chain.chainVerified!==true)return locked("CHAIN_UNVERIFIED");
   const expected=Object.freeze({
@@ -75,7 +76,7 @@ async function inspectCourseworkStartCandidate(port,actor,command){
     if(!matches(verified)||verified.status!=="PASS"||verified.evidenceId!==result.evidenceId||
        verified.evidenceDigest!==result.evidenceDigest||verified.verified!==true)return locked("RECOVERY_EVIDENCE_UNVERIFIED",true);
     // Re-read chain and authoritative outcome to reject observed drift during evidence verification.
-    const current=await inspectCourseworkCandidate(port,actor,command);
+    const current=await inspectCourseworkCandidate(port,actor,command,true);
     if(current.chainVerified!==true||current.workId!==chain.workId||current.sourceRevision!==chain.sourceRevision||
        current.assignmentId!==chain.assignmentId||current.receiptIds.length!==3||
        !current.receiptIds.every((id,i)=>id===chain.receiptIds[i]))return locked("CHAIN_CHANGED");

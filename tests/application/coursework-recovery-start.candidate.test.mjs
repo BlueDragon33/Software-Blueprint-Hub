@@ -1,4 +1,4 @@
-import {inspectCourseworkStartCandidate} from '../../packages/application/src/coursework-handoff.candidate.mjs';
+import {inspectCourseworkCandidate,inspectCourseworkStartCandidate} from '../../packages/application/src/coursework-handoff.candidate.mjs';
 async function runRecoveryDelta(){
   const results=[],actor={principalId:"fixture:sender"}, command={workId:"work:fixture-recovery",sourceRevision:"d".repeat(40),expectedRecordVersion:1};
   function fixture(){
@@ -33,6 +33,8 @@ async function runRecoveryDelta(){
   await test("return receipt changes during verification locks",async()=>{const f=fixture();f.onVerify(()=>{f.receipts[2]={...f.receipts[2],receiptId:"fixture:r-new"};});await lock(f,"CHAIN_CHANGED",false);});
   await test("outcome changes during verification locks",async()=>{const f=fixture();f.onVerify(()=>{f.outcome={...f.outcome,status:"FAIL"};});await lock(f,"RECOVERY_OUTCOME_CHANGED");});
   await test("exact server-verified PASS permits read-model eligibility only",async()=>{const f=fixture();const r=await inspectCourseworkStartCandidate(f.port,actor,command);check(r.chainVerified&&r.recoveryVerified&&r.startEligible&&r.returnReceiptId==="fixture:r2"&&r.workId===command.workId&&r.assignmentId===f.a.assignmentId&&r.sourceRevision===command.sourceRevision&&r.assignmentRevision===1&&f.counts().writes===0&&f.counts().checks===1&&f.counts().reads===2);});
+  await test("archived work retains history but cannot Start",async()=>{const f=fixture();f.ctx.work.status="archived";const history=await inspectCourseworkCandidate(f.port,actor,command);check(history.chainVerified&&history.receiptIds.length===3);await lock(f,"CHAIN_UNVERIFIED",false);check(f.counts().reads===0);});
+  await test("archival during evidence verification locks Start",async()=>{const f=fixture();f.onVerify(()=>{f.ctx.work.status="archived";});await lock(f,"SERVER_VERIFICATION_UNAVAILABLE");check(f.counts().checks===1);});
   return results;
 }
 const results=await runRecoveryDelta();
