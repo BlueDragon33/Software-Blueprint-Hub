@@ -6,6 +6,7 @@ import { GRAPH_LIMITS, graphDomains, graphEdgeContracts, graphRelations, indexGr
   type GraphDomain, type GraphRelation } from "../../../../../../packages/application/src/graph-intelligence-view";
 import { qualityGateHref } from "../quality/gate-navigation.mjs";
 import { workAnchor } from "../roadmap/coordination.mjs";
+import { graphSelectionVisibility } from "./graph-selection-visibility";
 import styles from "./graph-intelligence.module.css";
 
 const IMPACT_PAGE_SIZE = 40;
@@ -104,6 +105,8 @@ export function GraphIntelligenceStudio({ graph }: { readonly graph: GraphIntell
   const layers = LAYERS.map(kind => ({kind, nodes: visible.filter(n => n.kind === kind)})).filter(l => l.nodes.length);
   const positions = new Map(layers.flatMap((layer, col) => layer.nodes.map((n, row) =>
     [n.id, { x: PAD + col * (W + GAP), y: PAD + 26 + row * (H + GAP) }] as const)));
+  const selectedVisibility = selected && graphSelectionVisibility(positions.has(selected.id), () =>
+    matched.some(n => n.id === selected.id));
   const width = Math.max(1, PAD * 2 + layers.length * (W + GAP) - GAP);
   const height = Math.max(120, PAD * 2 + 26 + Math.max(0, ...layers.map(l => l.nodes.length)) * (H + GAP) - GAP);
   const visibleEdges = graph.edges.filter(e => positions.has(e.from) && positions.has(e.to) &&
@@ -223,7 +226,7 @@ export function GraphIntelligenceStudio({ graph }: { readonly graph: GraphIntell
       {selected.kind === "work-package" && <a href={"/projects/" + encodeURIComponent(graph.projectId) + "/roadmap#" + encodeURIComponent(workAnchor(selected.recordId))}>Mở WorkPackage</a>}
       {selected.kind === "quality-gate" && <a href={qualityGateHref(graph.projectId, selected.recordId)}>Mở Gate</a>}
       {["work-package","quality-gate","gate-evidence","release"].includes(selected.kind) && <a href={"#" + encodeURIComponent("evidence-node-" + selected.recordId)}>Mở hồ sơ nguồn</a>}
-      {!positions.has(selected.id) ? <p role="status">{matched.some(n => n.id === selected.id)
+      {selectedVisibility !== "on-page" ? <p role="status">{selectedVisibility === "other-page"
         ? t("Node đang chọn ở trang khác; chi tiết vẫn theo nguồn đầy đủ.", "Selected node is on another page; details retain full-source context.")
         : t("Node đang chọn nằm ngoài bộ lọc; chi tiết vẫn theo nguồn đầy đủ.", "Selected node is excluded by the current filters; details retain full-source context.")}</p> : null}
       <dl className={styles.states}>
