@@ -1,3 +1,4 @@
+import {verifyCourseworkRecoveryEvidence} from "./coursework-recovery-evidence.mjs";
 import {inspectCourseworkStartCandidate} from "./coursework-handoff.candidate.mjs";
 // Coursework receipt persistence on the existing WorkPackage document only.
 // This is a server-side adapter; the injected proof reader MUST authenticate and verify the
@@ -98,7 +99,7 @@ export class CourseworkWorkPackageStore {
     const workId=command?.workId, reader=this.proofReader;
     const locked=()=>Object.freeze({chainVerified:false,recoveryVerified:false,startEligible:false,reason:"SERVER_VERIFICATION_UNAVAILABLE"});
     if(!actor || !id(workId) || !reader?.readAuthorizedContext || !reader?.resolveAuthorizedRecipient ||
-      !reader?.verifyRecoveryOutcome)return locked();
+      !reader?.readAuthorizedRecoveryArtifact)return locked();
     const stored=()=>this.read(actor,workId);
     const port={
       readAuthorizedContext:async(a,requested)=>{
@@ -143,7 +144,9 @@ export class CourseworkWorkPackageStore {
           h.recoveryOutcome.returnReceiptId!==expected.returnReceiptId)return null;
         return {...h.assignment,...h.recoveryOutcome};
       },
-      verifyRecoveryOutcome:async(expected)=>reader.verifyRecoveryOutcome(actor,expected)
+      verifyRecoveryOutcome:async(expected)=>verifyCourseworkRecoveryEvidence(
+        await reader.readAuthorizedRecoveryArtifact(actor,expected),expected
+      )
     };
     return inspectCourseworkStartCandidate(port,actor,command);
   }

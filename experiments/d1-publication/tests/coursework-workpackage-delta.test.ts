@@ -27,7 +27,7 @@ describe("M06 existing WorkPackage D1 receipt delta (no live identity or transpo
         readVerifiedReceipt:async(_actor,ref)=>fixtures.find(x=>x.receipt.proofRef===ref)??null,
         readAuthorizedContext:async()=>assignment,
         resolveAuthorizedRecipient:async()=>({projectId,domain:"coursework",principalId:recipient.id,grantId:"grant:fixture"}),
-        verifyRecoveryOutcome:async()=>{throw Error("FAIL must not reach evidence verifier");}
+        readAuthorizedRecoveryArtifact:async()=>{throw Error("FAIL must not reach evidence verifier");}
       });
       expect(await storage.read(f.admin,work.id)).toBeNull();
       const first=await storage.append(f.admin,{workId:work.id,expectedRecordVersion:1,receiptRef:"fixture:1"},now);

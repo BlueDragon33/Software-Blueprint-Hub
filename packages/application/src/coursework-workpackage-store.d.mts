@@ -12,8 +12,12 @@ export interface CourseworkProofReader {
   readVerifiedReceipt(actor: AuthenticatedActor, receiptRef: string, workId: string): Promise<VerifiedCourseworkEnvelope | null>;
   readAuthorizedContext?(actor: AuthenticatedActor, workId: string): Promise<Pick<CourseworkHandoff["assignment"], "projectId"|"profileId"|"repository"|"domain"|"sourceRevision"|"senderPrincipalId"> | null>;
   resolveAuthorizedRecipient?(actor: AuthenticatedActor, context: unknown): Promise<{projectId: string; domain: string; principalId: string; grantId: string} | null>;
-  /** Actual artifact bytes, outcome and bindings must be verified; no caller verdict is authority. */
-  verifyRecoveryOutcome?(actor: AuthenticatedActor, expected: unknown): Promise<unknown>;
+  /** Only return bytes from an authenticated, authorized issuer and approved synthetic run.
+   * Do not interpret caller-provided artifact URLs, bytes or status as authority. */
+  readAuthorizedRecoveryArtifact?(actor: AuthenticatedActor, expected: Readonly<
+    Pick<CourseworkHandoff["assignment"], "projectId"|"profileId"|"repository"|"domain"|"workId"|"assignmentId"|"sourceRevision"|"assignmentRevision"> &
+    NonNullable<CourseworkHandoff["recoveryOutcome"]>
+  >): Promise<Uint8Array | null>;
 }
 export function nextCourseworkHandoff(work: WorkPackage, envelope: VerifiedCourseworkEnvelope, actorId: string):
   {changed: boolean; handoff: CourseworkHandoff};
