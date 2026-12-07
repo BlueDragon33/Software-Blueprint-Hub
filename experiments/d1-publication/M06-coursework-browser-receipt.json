@@ -1,0 +1,37 @@
+{
+  "scope": "SCOPED_LOCAL_COURSEWORK_BROWSER",
+  "checkout": "e8af13953b8f19d0a58aa2baef7a8a1088cf7555",
+  "matchingCourseworkSourceAt": "cfad83d88767cbca19582e4544ad46fa8ee68452",
+  "browser": "141.0.7390.0",
+  "utc": "2026-12-07T20:14:13.351Z",
+  "fingerprints": {
+    "initial-empty": {
+      "size": 50,
+      "sha256": "sha256:8cb96d895d8a006767d8a2cd4baa2d1d73e081352b1997ccf2e80cb6feae54f0",
+      "records": 0
+    },
+    "before": {
+      "size": 793,
+      "sha256": "sha256:452fe8ae4c06a7a05c28706c5f89929c3d54e688ad9f98680f01a72533b91455",
+      "records": 2
+    },
+    "target": {
+      "size": 792,
+      "sha256": "sha256:9c8a65b6ad69c84e10a6a409f34505086c6680910a30c56d7d99db9fa97c64ce",
+      "records": 2
+    },
+    "after-import": {
+      "size": 793,
+      "sha256": "sha256:452fe8ae4c06a7a05c28706c5f89929c3d54e688ad9f98680f01a72533b91455",
+      "records": 2
+    },
+    "after-reload": {
+      "size": 793,
+      "sha256": "sha256:452fe8ae4c06a7a05c28706c5f89929c3d54e688ad9f98680f01a72533b91455",
+      "records": 2
+    }
+  },
+  "errors": [],
+  "canonicalReceipt": false,
+  "productionWrites": 0
+}
