@@ -223,7 +223,9 @@ export function GraphIntelligenceStudio({ graph }: { readonly graph: GraphIntell
       {selected.kind === "work-package" && <a href={"/projects/" + encodeURIComponent(graph.projectId) + "/roadmap#" + encodeURIComponent(workAnchor(selected.recordId))}>Mở WorkPackage</a>}
       {selected.kind === "quality-gate" && <a href={qualityGateHref(graph.projectId, selected.recordId)}>Mở Gate</a>}
       {["work-package","quality-gate","gate-evidence","release"].includes(selected.kind) && <a href={"#" + encodeURIComponent("evidence-node-" + selected.recordId)}>Mở hồ sơ nguồn</a>}
-      {!positions.has(selected.id) ? <p role="status">{t("Node đang chọn nằm ngoài bộ lọc; chi tiết vẫn theo nguồn đầy đủ.", "Selected node is outside the current view; details retain full-source context.")}</p> : null}
+      {!positions.has(selected.id) ? <p role="status">{matched.some(n => n.id === selected.id)
+        ? t("Node đang chọn ở trang khác; chi tiết vẫn theo nguồn đầy đủ.", "Selected node is on another page; details retain full-source context.")
+        : t("Node đang chọn nằm ngoài bộ lọc; chi tiết vẫn theo nguồn đầy đủ.", "Selected node is excluded by the current filters; details retain full-source context.")}</p> : null}
       <dl className={styles.states}>
         <div><dt>{t("Thực thi", "Execution")}</dt><dd>{selected.execution}</dd></div>
         <div><dt>{t("Kiểm chứng", "Verification")}</dt><dd>{selected.verification}</dd></div>
