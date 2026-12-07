@@ -1,3 +1,4 @@
+import { CourseworkReceiptStatus } from "./coursework-receipt-status";
 import { NavSupportContinuation } from "./nav-support-continuation";
 import { createHash } from "node:crypto";
 import Link from "next/link";
@@ -144,6 +145,8 @@ export default async function PromptPage({
           </div>
         </section>
       ) : null}
+
+      <CourseworkReceiptStatus projectId={workspace.projectId} workPackages={source.workPackages} />
 
       <section className="workspace-section" aria-label="Next Action canonical work queue">
         <div className="workspace-section-heading">
