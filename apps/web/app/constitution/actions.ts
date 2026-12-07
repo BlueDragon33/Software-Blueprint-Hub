@@ -59,6 +59,24 @@ async function actorOrFailure() {
   return actor;
 }
 
+function operatingSourceFailure(error: unknown): ConstitutionCommandResult {
+  switch (errorCode(error)) {
+    case "AUTHENTICATION_REQUIRED":
+    case "CONSTITUTIONAL_AUTHORITY_DENIED":
+      return { ok: false, message: "Chỉ System Owner đã xác thực mới kiểm hoặc tiếp nhận được nguồn này." };
+    case "CONSTITUTION_RECORD_VERSION_CONFLICT":
+      return { ok: false, message: "Bản ghi đã đổi. Tải lại hồ sơ trước khi tiếp tục." };
+    case "OPERATING_REVIEW_REQUIRED":
+      return { ok: false, message: "Thiếu phê duyệt độc lập hợp lệ trên đúng commit. Dùng hồ sơ PR #197 hiện có; chưa tích hợp để mở cổng." };
+    case "OPERATING_INTEGRATION_REQUIRED":
+      return { ok: false, message: "Đã thấy phê duyệt đúng commit. Chờ tích hợp được phép vào main; nguồn chưa được tiếp nhận." };
+    case "OPERATING_SOURCE_CHANGED":
+      return { ok: false, message: "Nguồn, mã xác thực hoặc cây mã đã đổi. Kiểm lại đúng bản trước khi tiếp nhận." };
+    default:
+      return { ok: false, message: "Chưa xác minh được nguồn từ Hub/GitHub. BP-00 kiểm quyền đọc, kết nối và hồ sơ; không chạy lại CI chỉ để lấy mã." };
+  }
+}
+
 interface OperatingSourceCommand {
   readonly amendmentId: string;
   readonly expectedRecordVersion: number;
@@ -73,7 +91,7 @@ export async function loadOperatingConstitutionSourceAction(input: OperatingSour
     if (!service) throw new TypeError("Canonical operating source admission is unavailable");
     const source = await service.preview(actor, input.amendmentId, input.expectedRecordVersion);
     return { ok: true, message: "Reviewed GitHub source and seals verified.", source, digest: operatingPublicationSourceDigest(source) };
-  } catch (error) { return failure(error); }
+  } catch (error) { return operatingSourceFailure(error); }
 }
 
 export async function admitOperatingConstitutionSourceAction(input: OperatingSourceCommand & {
@@ -86,7 +104,7 @@ export async function admitOperatingConstitutionSourceAction(input: OperatingSou
     await service.admit(actor, input.amendmentId, input.expectedRecordVersion, input.reviewedDigest);
     revalidatePath("/constitution");
     return { ok: true, message: "Source admitted on this draft. Impact still requires the protected Full Gate." };
-  } catch (error) { return failure(error); }
+  } catch (error) { return operatingSourceFailure(error); }
 }
 
 export async function createConstitutionAmendmentAction(

@@ -20,6 +20,10 @@ const projectId = "project:blueprint-os";
 const sha = /^[a-f0-9]{40}$/;
 const prPath = "pulls/" + operatingPublicationPullRequest;
 
+function sourceBlocked(code: "OPERATING_REVIEW_REQUIRED" | "OPERATING_INTEGRATION_REQUIRED" | "OPERATING_SOURCE_CHANGED", message: string): never {
+  throw Object.assign(new TypeError(message), { code });
+}
+
 interface ProviderIdentity { id: number; type: string }
 interface ProviderReview {
   id: number; user: ProviderIdentity; state: string; commit_id: string; body: string; submitted_at: string;
@@ -100,26 +104,20 @@ export class OperatingConstitutionSourceService {
     if (pull.number !== operatingPublicationPullRequest || pull.head?.repo?.full_name !== repository ||
         pull.base?.repo?.full_name !== repository || pull.base.ref !== "main" || !sha.test(pull.head.sha) ||
         !Number.isSafeInteger(pull.user?.id)) throw new TypeError("The canonical review PR has an unexpected source");
-    if (!pull.merged || pull.state !== "closed" || !sha.test(pull.merge_commit_sha) ||
-        !Number.isFinite(Date.parse(pull.merged_at))) {
-      throw new TypeError("The reviewed source is awaiting authorized integration into main");
-    }
-    const revision = await this.github.main();
-    if (revision !== pull.merge_commit_sha) throw new TypeError("Canonical main is not the exact reviewed integration revision");
-    const [reviewed, source, commits, reviews] = await Promise.all([
-      this.github.api<ProviderCommit>("git/commits/" + pull.head.sha),
-      this.github.api<ProviderCommit>("git/commits/" + revision),
+    const [commits, reviews] = await Promise.all([
       this.github.api<{ sha: string; author: ProviderIdentity | null; committer: ProviderIdentity | null }[]>(prPath + "/commits?per_page=100"),
       this.latestDecisions()
     ]);
-    if (reviewed.sha !== pull.head.sha || source.sha !== revision || !sha.test(source.tree?.sha) ||
-        reviewed.tree?.sha !== source.tree.sha) throw new TypeError("Integrated tree differs from the exact reviewed tree");
     if (!Array.isArray(commits) || !commits.length || commits.length >= 100 || commits.at(-1)?.sha !== pull.head.sha) {
       throw new TypeError("Candidate commit authorship could not be established");
     }
     const contributors = new Set([pull.user.id, ...commits.flatMap(commit => [commit.author?.id, commit.committer?.id])]);
+    const mergeAt = pull.merged ? Date.parse(pull.merged_at) : Number.POSITIVE_INFINITY;
+    if (pull.merged && !Number.isFinite(mergeAt)) {
+      sourceBlocked("OPERATING_SOURCE_CHANGED", "Candidate merge provenance is incomplete");
+    }
     const candidates = [...reviews.values()].filter(review => !contributors.has(review.user.id) &&
-      Date.parse(review.submitted_at) <= Date.parse(pull.merged_at))
+      Date.parse(review.submitted_at) <= mergeAt)
       .sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at) || b.id - a.id);
     let eligible: { review: ProviderReview; principalId: string } | undefined;
     for (const review of candidates) {
@@ -129,10 +127,27 @@ export class OperatingConstitutionSourceService {
         break;
       }
     }
-    if (!eligible) throw new TypeError("An exact-commit approval by a qualified independent reviewer is required");
+    if (!eligible) sourceBlocked("OPERATING_REVIEW_REQUIRED", "An exact-commit approval by a qualified independent reviewer is required");
+    // Check review before offering integration as the next step. A reviewed
+    // open PR still cannot supply a preview that could authorize admission.
+    if (!pull.merged || pull.state !== "closed" || !sha.test(pull.merge_commit_sha)) {
+      sourceBlocked("OPERATING_INTEGRATION_REQUIRED", "The reviewed source is awaiting authorized integration into main");
+    }
+    const revision = await this.github.main();
+    if (revision !== pull.merge_commit_sha) {
+      sourceBlocked("OPERATING_SOURCE_CHANGED", "Canonical main is not the exact reviewed integration revision");
+    }
+    const [reviewed, source] = await Promise.all([
+      this.github.api<ProviderCommit>("git/commits/" + pull.head.sha),
+      this.github.api<ProviderCommit>("git/commits/" + revision)
+    ]);
+    if (reviewed.sha !== pull.head.sha || source.sha !== revision || !sha.test(source.tree?.sha) ||
+        reviewed.tree?.sha !== source.tree.sha) {
+      sourceBlocked("OPERATING_SOURCE_CHANGED", "Integrated tree differs from the exact reviewed tree");
+    }
     const { review, principalId } = eligible;
     const seal = await this.github.seal(revision);
-    if (await this.github.main() !== revision) throw new TypeError("Main changed while verifying the reviewed source");
+    if (await this.github.main() !== revision) sourceBlocked("OPERATING_SOURCE_CHANGED", "Main changed while verifying the reviewed source");
     const sourceBinding = Object.freeze({ amendmentId: id, recordVersion: version + 1,
       sourceRevision: revision, reviewedRevision: reviewed.sha, sourceTree: source.tree.sha, reviewId: review.id, ...seal });
     assertOperatingPublicationSource(sourceBinding, revision);
@@ -146,7 +161,7 @@ export class OperatingConstitutionSourceService {
   async admit(actor: AuthenticatedActor | null, id: string, version: number, reviewedDigest: string) {
     const { amendment, sourceBinding, reviewerGithubId, reviewerPrincipalId } = await this.resolve(actor, id, version);
     if (operatingPublicationSourceDigest(sourceBinding) !== reviewedDigest) {
-      throw new TypeError("The reviewed source changed. Load it again before admitting it.");
+      sourceBlocked("OPERATING_SOURCE_CHANGED", "The reviewed source changed. Load it again before admitting it.");
     }
     const prior = amendment.operatingSourceAdmission;
     if (prior && operatingPublicationSourceDigest({ ...sourceBinding, recordVersion: prior.recordVersion }) ===

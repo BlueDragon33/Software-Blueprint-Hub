@@ -73,6 +73,7 @@ export function ConstitutionAuthorityConsole({
   const [reviewedSource, setReviewedSource] = useState<{
     key: string; source: OperatingConstitutionSource; digest: string;
   } | null>(null);
+  const [sourceMessages, setSourceMessages] = useState<Record<string, string>>({});
 
   function run(task: () => Promise<{ ok: boolean; message: string }>) {
     setFeedback(null);
@@ -396,16 +397,18 @@ export function ConstitutionAuthorityConsole({
                     ) : <p>Awaiting an exact source with independent review and authorized integration.</p>}
                     <button className="secondary-button" type="button" disabled={pending} onClick={() => {
                       setReviewedSource(null);
-                      run(async () => {
+                      setSourceMessages(previous => ({ ...previous, [publicationKey]: "" }));
+                      startTransition(async () => {
                         const result = await loadOperatingConstitutionSourceAction({
                           amendmentId: amendment.proposal.id, expectedRecordVersion: amendment.recordVersion
                         });
+                        setSourceMessages(previous => ({ ...previous, [publicationKey]: result.message }));
                         if (result.ok && result.source && result.digest) setReviewedSource({
                           key: publicationKey, source: result.source, digest: result.digest
                         });
-                        return result;
                       });
-                    }}>Load reviewed source</button>
+                    }}>Kiểm điều kiện tiếp nhận nguồn</button>
+                    <p role="status">{sourceMessages[publicationKey]}</p>
                     {sourcePreview ? <div>
                       <p>Reviewed commit <code>{sourcePreview.source.reviewedRevision}</code></p>
                       <p>Integrated commit <code>{sourcePreview.source.sourceRevision}</code></p>

@@ -87,7 +87,16 @@ it("admits only the independently reviewed integrated tree on the existing isola
     await local.authority.grantProjectRole(local.admin, { projectId, principalId: reviewer.id, role: "REVIEWER" });
     currentReview = { ...approval, commit_id: "d".repeat(40) };
     await expect(service.preview(local.admin, id, 1)).rejects.toThrow(/qualified independent/);
+    // On an open PR, missing review must surface before integration.
+    pull.merged = false;
+    pull.state = "open";
+    await expect(service.preview(local.admin, id, 1)).rejects.toMatchObject({code:"OPERATING_REVIEW_REQUIRED"});
     currentReview = approval;
+    await expect(service.preview(local.admin, id, 1)).rejects.toMatchObject({code:"OPERATING_INTEGRATION_REQUIRED"});
+    await expect(service.admit(local.admin, id, 1, "no-admission")).rejects.toMatchObject({code:"OPERATING_INTEGRATION_REQUIRED"});
+    expect((await repo.findAmendmentById(id))?.recordVersion).toBe(1);
+    pull.merged = true;
+    pull.state = "closed";
     integratedTree = "d".repeat(40);
     await expect(service.preview(local.admin, id, 1)).rejects.toThrow(/differs/);
     integratedTree = tree;
