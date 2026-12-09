@@ -196,7 +196,7 @@ test("NAV empty generated draft remains editable and unreviewed after reload",()
   const component=readFileSync(new URL("../../apps/web/app/projects/[projectId]/prompt/nav-support-continuation.tsx",import.meta.url),"utf8");
   assert.ok(component.includes("{draft.generated && <>"));
   assert.ok(component.includes("...current, text, reviewed: false"));
-  assert.ok(component.includes("disabled={!canGenerate || !draft.text.trim()}"));
+  assert.ok(component.includes("disabled={!canGenerate || draft.stale || !draft.text.trim()}"));
   assert.ok(component.includes("if (!isReviewed || composing.current !== null) return;"));
 });
 test("NAV restored drafts preserve source invalidation and legacy records",()=>{
@@ -302,3 +302,41 @@ test("AM intake uses existing server authority, exact pair creation and readback
   assert.ok(!part.includes("newCanonicalIds("));
   assert.ok(!part.includes("createWorkPackage("));
 });
+
+import {retainNavDraftAfterScopeEdit} from "../../scripts/navigation-support-execution.candidate.mjs";
+{
+const a={mode:'ONE_ROUND',purpose:'FIX',requirements:'cũ',workPackageId:'work:a',generated:true,text:'Bản chỉnh\nđã lưu',reviewed:true,stale:false};
+const reload=(d,binding='x')=>restoreNavHandoffDraft(JSON.stringify({...d,revisionBinding:'x'}),binding);
+test('Unicode edits and undo keep preview without restoring approval',()=>{
+  let d=retainNavDraftAfterScopeEdit(a,{requirements:'chữ đ\n  '});
+  assert.equal(d.requirements,'chữ đ\n  ');
+  assert.equal(d.text,a.text);
+  assert.equal(d.generated,true);
+  assert.equal(d.reviewed,false);
+  assert.equal(d.stale,true);
+  d=retainNavDraftAfterScopeEdit(d,{requirements:'cũ'});
+  assert.equal(d.stale,true);
+  assert.equal(d.reviewed,false);
+});
+test('stale preview survives same-source reload but is not approved',()=>{
+  const d=retainNavDraftAfterScopeEdit(a,{mode:'TWO_ROUNDS'});
+  assert.deepEqual(reload({...d,reviewed:true}).draft,{...d,reviewed:false});
+});
+test('overlong raw input survives reload and cannot restore review',()=>{
+  const d={...a,requirements:'đ'.repeat(2001)};
+  const result=reload(d).draft;
+  assert.equal(result.requirements,d.requirements);
+  assert.equal(result.text,d.text);
+  assert.equal(result.reviewed,false);
+  assert.equal(result.stale,true);
+});
+test('different source still invalidates old preview and leaves raw requirements',()=>{
+  const r=reload(a,'y');
+  assert.equal(r.changed,true);
+  assert.equal(r.draft.generated,false);
+  assert.equal(r.draft.reviewed,false);
+  assert.equal(r.draft.text,'');
+  assert.equal(r.draft.requirements,a.requirements);
+});
+
+}

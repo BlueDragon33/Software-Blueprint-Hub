@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { GateEvidence, QualityGate, WorkPackage } from "@blueprint-os/contracts";
-import { executionDirectionInstruction, restoreNavHandoffDraft, resolveNavRequirements, type NavRoundMode } from "../../../../../../scripts/navigation-support-execution.candidate.mjs";
+import { executionDirectionInstruction, retainNavDraftAfterScopeEdit, restoreNavHandoffDraft, resolveNavRequirements, type NavRoundMode } from "../../../../../../scripts/navigation-support-execution.candidate.mjs";
 
 const modes: readonly [NavRoundMode, string][] = [
   ["ONE_ROUND", "1 lượt"],
@@ -25,10 +25,11 @@ interface Draft {
   generated: boolean;
   text: string;
   reviewed: boolean;
+  stale: boolean;
 }
 
 const initialDraft: Draft = {
-  mode: "FINISH_PRODUCT", purpose: "IMPROVE", requirements: "", workPackageId: "", generated: false, text: "", reviewed: false
+  mode: "FINISH_PRODUCT", purpose: "IMPROVE", requirements: "", workPackageId: "", generated: false, text: "", reviewed: false, stale: false
 };
 const maxDraftLength = 40000;
 
@@ -65,7 +66,7 @@ export function NavSupportContinuation({
   const workPackage = workPackages.find(item => item.id === draft.workPackageId);
   const gates = qualityGates.filter(gate => workPackage?.qualityGateIds.includes(gate.id));
   const canGenerate = restored && composingField === null && validSource && (workPackages.length === 0 || Boolean(workPackage));
-  const isReviewed = canGenerate && draft.generated && draft.reviewed && Boolean(draft.text.trim());
+  const isReviewed = canGenerate && draft.generated && !draft.stale && draft.reviewed && Boolean(draft.text.trim());
 
   useEffect(() => {
     try {
@@ -87,7 +88,7 @@ export function NavSupportContinuation({
   }, [restored, storageKey, revisionBinding, draft]);
 
   function changeScope(patch: Partial<Pick<Draft, "mode" | "purpose" | "requirements" | "workPackageId">>) {
-    setDraft(current => ({ ...current, ...patch, generated: false, text: "", reviewed: false }));
+    setDraft(current => retainNavDraftAfterScopeEdit(current, patch));
     setFeedback("");
   }
 
@@ -117,6 +118,10 @@ export function NavSupportContinuation({
 
   function generate() {
     if (!canGenerate || composing.current !== null) return;
+    if (draft.requirements.length > 2000) {
+      setFeedback("Yêu cầu riêng vượt 2.000 ký tự. Nội dung vẫn được giữ; rút gọn rồi tạo lại.");
+      return;
+    }
     const goal = purposes.find(([value]) => value === draft.purpose)?.[1];
     const request = [
       "NAV-SUPPORT · BÀN GIAO THỦ CÔNG (chưa gửi lệnh)",
@@ -142,7 +147,7 @@ export function NavSupportContinuation({
       setFeedback("Bản bàn giao vượt giới hạn lưu trong phiên. Mở hồ sơ gốc để xem đầy đủ phạm vi.");
       return;
     }
-    setDraft(current => ({ ...current, generated: true, text: request, reviewed: false }));
+    setDraft(current => ({ ...current, generated: true, text: request, reviewed: false, stale: false }));
     setFeedback("Đã tạo bản xem trước. Chưa gửi lệnh.");
   }
 
@@ -229,7 +234,7 @@ export function NavSupportContinuation({
         </div>
       </fieldset>
       <p><label htmlFor={id + "-requirements"}>Yêu cầu riêng (không bắt buộc)</label></p>
-      <textarea id={id + "-requirements"} rows={2} maxLength={2000} value={draft.requirements} disabled={!restored}
+      <textarea id={id + "-requirements"} rows={2} value={draft.requirements} disabled={!restored}
         style={{width:"100%",boxSizing:"border-box"}}
         placeholder={suggestedRequirement}
         onCompositionStart={() => beginComposition("requirements")}
@@ -238,15 +243,16 @@ export function NavSupportContinuation({
       {!validSource && <p role="status">Nguồn đã đổi hoặc chưa có. Tạo lại Prompt Projection trước khi bàn giao.</p>}
       <p><button type="button" className="secondary-button" disabled={!canGenerate} onClick={generate}>Tạo prompt bàn giao</button></p>
       {draft.generated && <>
+        {draft.stale && <p role="status">Phạm vi đã đổi. Bản cũ được giữ để đối chiếu; tạo lại trước khi duyệt hoặc sao chép.</p>}
         <label htmlFor={id + "-draft"}>Prompt xem trước (có thể sửa)</label>
         <textarea id={id + "-draft"} ref={output} rows={8} value={draft.text} maxLength={maxDraftLength}
           style={{width:"100%",boxSizing:"border-box"}}
           onCompositionStart={() => beginComposition("draft")}
           onCompositionEnd={event => endComposition("draft", event.currentTarget.value)}
           onChange={event => editPrompt(event.target.value)} />
-        <p><label><input type="checkbox" checked={isReviewed} disabled={!canGenerate || !draft.text.trim()}
+        <p><label><input type="checkbox" checked={isReviewed} disabled={!canGenerate || draft.stale || !draft.text.trim()}
           onChange={event => {
-            const reviewed = event.target.checked && composing.current === null && canGenerate && Boolean(draft.text.trim());
+            const reviewed = event.target.checked && composing.current === null && canGenerate && !draft.stale && Boolean(draft.text.trim());
             setDraft(current => ({ ...current, reviewed }));
           }} />{" "}Đã xem đúng prompt hiện tại</label></p>
         <button type="button" className="secondary-button" disabled={!isReviewed} onClick={() => void copy()}>Sao chép để bàn giao</button>

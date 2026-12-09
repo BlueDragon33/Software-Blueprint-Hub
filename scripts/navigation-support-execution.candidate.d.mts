@@ -10,8 +10,11 @@ export function restoreNavHandoffDraft(raw: string | null, revisionBinding: stri
     generated: boolean;
     text: string;
     reviewed: boolean;
+    stale: boolean;
   };
   changed: boolean;
 } | null;
 
 export function resolveNavRequirements(raw: string, suggestion: string): string;
+
+export function retainNavDraftAfterScopeEdit<T extends NonNullable<ReturnType<typeof restoreNavHandoffDraft>>["draft"]>(current: T, patch: Partial<Pick<T, "mode"|"purpose"|"requirements"|"workPackageId">>): T;
