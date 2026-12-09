@@ -42,7 +42,7 @@ export function createCourseworkRecipientCommand(store, pinned, clock=Date.now){
     // can assert this authenticated service actor; D1 still checks current grant.
     try{
       const work=await store.appendRecipientReceipt(Object.freeze({principalId:cfg.principalId}),
-        Object.freeze({workId:c.workId,expectedRecordVersion:c.expectedRecordVersion,receiptRef:c.receiptRef}),
+        Object.freeze({workId:c.workId,expectedRecordVersion:c.expectedRecordVersion,receiptRef:c.receiptRef,verifiedDeadline:c.expiresAt}),
         new Date(now).toISOString());
       return Object.freeze({ok:true,workId:work.id,recordVersion:work.meta.recordVersion});
     }catch{

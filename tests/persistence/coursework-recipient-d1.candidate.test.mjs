@@ -10,8 +10,8 @@ const {publicKey}=generateKeyPairSync("ed25519");
 const publicKeyPem=publicKey.export({type:"spki",format:"pem"});
 const t0="2026-12-07T21:00:00.001Z", t1="2026-12-07T21:00:00.002Z";
 const cfg={principalId:"principal:bp11-test",issuerId:"bp11-test",policyVersion:"1.5.0",workflowDigest:"sha256:"+"f".repeat(64),publicKeyPem};
-const scope={projectId:"project:application-management",profileId:"profile:application-management",repository:"BlueDragon33/Application-Management",domain:"coursework",workId:"work:m06-test",assignmentId:"assignment:test",sourceRevision:"a".repeat(40),assignmentRevision:1,senderPrincipalId:"principal:owner-test",recipientPrincipalId:cfg.principalId,recipientGrantId:"workflow-issuer:test-allowed",stage:"received",actorPrincipalId:cfg.principalId,receiptId:"receipt:test-received",expectedRecordVersion:2};
-const {stage,actorPrincipalId,receiptId,expectedRecordVersion,...assignment}=scope;
+const scope={projectId:"project:application-management",profileId:"profile:application-management",repository:"BlueDragon33/Application-Management",domain:"coursework",workId:"work:m06-test",assignmentId:"assignment:test",sourceRevision:"a".repeat(40),assignmentRevision:1,senderPrincipalId:"principal:owner-test",recipientPrincipalId:cfg.principalId,recipientGrantId:"workflow-issuer:test-allowed",stage:"received",actorPrincipalId:cfg.principalId,receiptId:"receipt:test-received",expectedRecordVersion:2,verifiedDeadline:new Date(Date.now()+60_000).toISOString()};
+const {stage,actorPrincipalId,receiptId,expectedRecordVersion,verifiedDeadline,...assignment}=scope;
 const dispatched={stage:"dispatched",actorPrincipalId:scope.senderPrincipalId,receiptId:"receipt:test-dispatched"};
 const doc={id:scope.workId,projectId:scope.projectId,status:"ready",title:"Keep this field",meta:{recordVersion:2,updatedAt:t0},courseworkHandoff:{assignment,receipts:[dispatched]}};
 const next={...doc,title:"Must not overwrite",meta:{recordVersion:3,updatedAt:t1},courseworkHandoff:{assignment,receipts:[dispatched,{stage,actorPrincipalId,receiptId}]}};
@@ -48,5 +48,17 @@ test("reject wrong domain, actor, adopted digest and receipt binding",async()=>{
   const wrongDigest=createD1CourseworkRecipientLane(f.db,{...cfg,workflowDigest:"sha256:"+"e".repeat(64)},()=>true);
   assert.equal(await wrongDigest.requireCurrent(scope),false);
   for(const patch of [{domain:"other"},{actorPrincipalId:"principal:other"},{receiptId:"receipt:other"}])assert.equal(await f.lane.commitIfCurrent({...scope,...patch},next),false);
+  assert.equal(f.read().meta.recordVersion,2);
+}finally{f.raw.close()}});
+
+test("recipient write uses database clock and rejects an expired deadline",async()=>{const f=setup();try{
+  assert.equal(await f.lane.requireCurrent(scope),true);
+  const expired={...scope,verifiedDeadline:new Date(Date.now()-1000).toISOString()};
+  assert.equal(await f.lane.commitIfCurrent(expired,next),false);
+  assert.equal(f.read().meta.recordVersion,2);
+  assert.equal(f.read().courseworkHandoff.receipts.length,1);
+}finally{f.raw.close()}});
+test("missing recipient deadline cannot write",async()=>{const f=setup();try{
+  assert.equal(await f.lane.commitIfCurrent({...scope,verifiedDeadline:undefined},next),false);
   assert.equal(f.read().meta.recordVersion,2);
 }finally{f.raw.close()}});

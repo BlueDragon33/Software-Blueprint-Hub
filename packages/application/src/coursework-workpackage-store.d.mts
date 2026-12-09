@@ -26,6 +26,7 @@ export type ScopedCourseworkWrite = Readonly<CourseworkHandoff["assignment"] & {
   actorPrincipalId: string;
   receiptId: string;
   expectedRecordVersion: number;
+  verifiedDeadline?: string;
 }>;
 /** Trusted server adapter. Verify the actual service identity, current scoped grant
  * and adopted workflow. Never default to the general project mutation role. */
@@ -38,7 +39,7 @@ export interface CourseworkRecipientLane {
 export class CourseworkWorkPackageStore {
   constructor(repository: WorkQualityRepository, authority: AuthorityService, proofReader: CourseworkProofReader, recipientLane?: CourseworkRecipientLane);
   append(actor: AuthenticatedActor | null, command: {workId: string; expectedRecordVersion: number; receiptRef: string}, now: string): Promise<WorkPackage>;
-  appendRecipientReceipt(actor: AuthenticatedActor | null, command: {workId: string; expectedRecordVersion: number; receiptRef: string}, now: string): Promise<WorkPackage>;
+  appendRecipientReceipt(actor: AuthenticatedActor | null, command: {workId: string; expectedRecordVersion: number; receiptRef: string; verifiedDeadline: string}, now: string): Promise<WorkPackage>;
   read(actor: AuthenticatedActor | null, workId: string): Promise<CourseworkHandoff | null>;
   inspectStart(actor: AuthenticatedActor | null, command: {workId: string; sourceRevision: string; expectedRecordVersion: number}):
     Promise<{chainVerified: boolean; recoveryVerified: boolean; startEligible: boolean; reason: string}>;

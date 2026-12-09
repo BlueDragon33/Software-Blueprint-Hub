@@ -15,7 +15,7 @@ function fixture(block=false){
 }
 test("a valid proof produces a pinned actor and minimal canonical acknowledgement",async()=>{
   const f=fixture();assert.deepEqual(await f.run(wrap()),{ok:true,workId:claims.workId,recordVersion:3});
-  assert.deepEqual(f.calls,[[{principalId:pinned.principalId},{workId:claims.workId,expectedRecordVersion:2,receiptRef:claims.receiptRef},now]]);
+  assert.deepEqual(f.calls,[[{principalId:pinned.principalId},{workId:claims.workId,expectedRecordVersion:2,receiptRef:claims.receiptRef,verifiedDeadline:claims.expiresAt},now]]);
 });
 test("deny wrong signing key, grant scope claims, and changed command",async()=>{
   const f=fixture(),other=generateKeyPairSync("ed25519").privateKey;

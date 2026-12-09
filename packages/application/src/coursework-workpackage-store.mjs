@@ -73,6 +73,9 @@ export class CourseworkWorkPackageStore {
   }
   async appendRecipientReceipt(actor,command,now) {
     need(this.recipientLane?.requireCurrent && this.recipientLane?.commitIfCurrent,"COURSEWORK_RECIPIENT_LANE_UNAVAILABLE");
+    const deadline=command?.verifiedDeadline;
+    need(typeof deadline==="string" && Number.isFinite(Date.parse(deadline)) &&
+      new Date(deadline).toISOString()===deadline && Date.parse(deadline)>Date.parse(now), "COURSEWORK_DEADLINE_INVALID");
     return this.#append(actor,command,now,"recipient");
   }
   async #append(actor,command,now,lane) {
@@ -94,7 +97,8 @@ export class CourseworkWorkPackageStore {
     if(this.recipientLane)need(lane==="recipient"?stage!=="dispatched":stage==="dispatched","COURSEWORK_WRONG_COMMAND_FOR_STAGE");
     const scope=Object.freeze({
       ...copy(envelope.assignment,keys),stage,actorPrincipalId:actor.principalId,
-      receiptId:envelope.receipt.receiptId,expectedRecordVersion:command.expectedRecordVersion
+      receiptId:envelope.receipt.receiptId,expectedRecordVersion:command.expectedRecordVersion,
+      ...(lane==="recipient"?{verifiedDeadline:command.verifiedDeadline}:{})
     });
     if(this.recipientLane)need(await this.recipientLane.requireCurrent(scope)===true,"COURSEWORK_RECIPIENT_GRANT_INACTIVE");
     const work=await this.repository.findWorkPackageById(command.workId);

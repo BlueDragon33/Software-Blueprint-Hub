@@ -16,7 +16,7 @@ function make({configured=true}={}){
   const lane={async requireCurrent(s){return live && s.recipientGrantId===assignment.recipientGrantId && s.domain==="coursework"},
     async commitIfCurrent(s,next){if(race)live=false;if(!await this.requireCurrent(s)||row.meta.recordVersion!==s.expectedRecordVersion)return false;row=structuredClone(next);writes++;return true}};
   const s=new CourseworkWorkPackageStore(repo,auth,{async readVerifiedReceipt(_,ref){return proof.find(x=>x.receipt.proofRef===ref)}},configured?lane:undefined);
-  const c=(i,v=i+1)=>({workId,receiptRef:"fixture:"+i,expectedRecordVersion:v});
+  const c=(i,v=i+1)=>({workId,receiptRef:"fixture:"+i,expectedRecordVersion:v,verifiedDeadline:"2026-12-07T21:01:00.000Z"});
   return {s,c,proof,dispatch:()=>s.append(sender,c(0),now),receive:(a=recipient,v=2)=>s.appendRecipientReceipt(a,c(1,v),now),returned:()=>s.appendRecipientReceipt(recipient,c(2),now),revoke:()=>{live=false},race:()=>{race=true},close:()=>{row.status="archived"},get writes(){return writes}};
 }
 test("dispatch, scoped receive, replay and return use one record without generic recipient role",async()=>{

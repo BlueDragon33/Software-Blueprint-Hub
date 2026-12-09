@@ -68,6 +68,9 @@ export function createD1CourseworkRecipientLane(db,pinned,validateWorkPackage){
     },
     async commitIfCurrent(scope,next){
       const p=params(scope), handoff=next?.courseworkHandoff, last=handoff?.receipts?.at(-1);
+      const deadline=scope?.stage==="dispatched"?null:scope?.verifiedDeadline;
+      if(scope?.stage!=="dispatched" && (typeof deadline!=="string" || !Number.isFinite(Date.parse(deadline)) ||
+         new Date(deadline).toISOString()!==deadline))return false;
       const stageIndex=["dispatched","received","returned"].indexOf(scope?.stage);
       if(!p || next?.id!==scope.workId || next.projectId!==PROJECT ||
         next.meta?.recordVersion!==scope.expectedRecordVersion+1 || ["completed","archived"].includes(next.status) ||
@@ -83,8 +86,9 @@ export function createD1CourseworkRecipientLane(db,pinned,validateWorkPackage){
           "recordVersion"=?11+1,
           "updatedAt"=strftime('%Y-%m-%dT%H:%M:%fZ','now')
         WHERE "projectId"=?1 AND "id"=?10 AND "recordVersion"=?11 AND "status" NOT IN ('completed','archived')
-          AND "status"=?14 AND `+AUTH).bind(...p,scope.workId,scope.expectedRecordVersion,
-            JSON.stringify(handoff),next.meta.updatedAt,next.status).run();
+          AND "status"=?14 AND (?15 IS NULL OR strftime('%Y-%m-%dT%H:%M:%fZ','now') < ?15)
+          AND `+AUTH).bind(...p,scope.workId,scope.expectedRecordVersion,
+            JSON.stringify(handoff),next.meta.updatedAt,next.status,deadline).run();
       return result?.success===true && result.meta?.changes===1;
     }
   });
