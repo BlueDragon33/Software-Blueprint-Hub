@@ -326,3 +326,7 @@ export * from "./constitution-propagation";
 export * from "./constitution-compliance-matrix";
 
 export * from "./constitution-publication-sources";
+
+export { CourseworkWorkPackageStore, type CourseworkHandoff } from "./coursework-workpackage-store.mjs";
+export { createCourseworkPrivateProofReader, type CourseworkPrivateBinding } from "./coursework-private-proof-reader.mjs";
+export { createCourseworkRecipientCommand, type CourseworkRecipientSignerBinding } from "./coursework-recipient-command.mjs";
