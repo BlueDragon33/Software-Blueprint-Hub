@@ -69,6 +69,21 @@ describe("1.6 operating evidence candidate remains inactive", () => {
     expect(review.status).toBe("REVIEW_ONLY_NOT_ADMITTED");
   });
 
+  it("holds only the dependent action and notifies the Owner only for a concrete missing decision", () => {
+    const r39 = target[docPath]!.split("### 10.R39\n")[1]!.split("### 10.R40\n")[0]!;
+    for (const phrase of [
+      "shall never suspend the whole amendment or project",
+      "continue all authorized work that does not depend on that verdict",
+      "only the specific action that expressly requires the verdict on hold",
+      "only if a concrete decision or observation is needed",
+      "one notice per unchanged decision scope",
+      "those conclusions are not formal independent approval",
+      "does not waive an applicable protected gate"
+    ]) expect(r39).toContain(phrase);
+    expect(review.status).toBe("REVIEW_ONLY_NOT_ADMITTED");
+    expect(review.productionReleaseAuthority).toBe(false);
+  });
+
   it("requires interactive NAV and exact raw input in R41 without claiming unsupported hosts", () => {
     const r41 = target[docPath]!.split("### 10.R41\n")[1]!.split("## 11.")[0]!;
     for (const phrase of ["functional, accessible interaction panel, not a text-only report", "raw Unicode, whitespace, multiline paste", "IME composition", "text fallback cannot count as interactive host acceptance"]) expect(r41).toContain(phrase);
@@ -86,7 +101,7 @@ describe("1.6 operating evidence candidate remains inactive", () => {
     expect(replay.files).toEqual(target);
     expect(replay.descriptor).toMatchObject({
       sourceRevision: context.revision, ciRunId: context.runId, runAttempt: context.runAttempt,
-      authoritySetDigest: "sha256:4f500a8f4422a91aac9a8dc6149ca6dc1508fcff72f967a1712ff10ffb4bd15e",
+      authoritySetDigest: "sha256:e2c81b945e3a75860f51a4a905f3e0ba137c8adc7f156cb22d116024303fe68f",
       productionReleaseAuthority: false,
     });
   });

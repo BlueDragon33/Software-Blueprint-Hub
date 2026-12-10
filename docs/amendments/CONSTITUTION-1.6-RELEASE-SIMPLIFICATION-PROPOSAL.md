@@ -64,7 +64,7 @@ The inactive operating-evidence patch adds three rules while preserving R1–R38
 
 - **R39:** exact evidence reuse, durable resumption, separate diagnoses for
   missing evidence, provider capability and human authority, and measurable
-  release friction. Mandatory independent-review handoff must distinguish sent, acknowledged and concluded, identify an authorized backup or escalation authority on expiry, and prohibit self-acceptance; capability review follows R40, unrelated eligible work follows R35.
+  release friction. Mandatory independent-review handoff must distinguish sent, acknowledged and concluded, identify an authorized backup or escalation authority on expiry, and prohibit self-acceptance; capability review follows R40, unrelated eligible work follows R35. If a reviewer is missing, keep all eligible work running and pause only the specific action that requires the verdict. Notify the Owner once per unchanged decision scope and only for a concrete check or decision; AI technical findings do not replace formal review, and skipping a discretionary personal test waives no protected gate.
 - **R40:** evidence-backed capability, targeted training and independent
   reassessment. Product maturity at 80% is only grounds for considering a
   release, never a substitute for any mandatory gate.
