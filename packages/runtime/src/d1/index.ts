@@ -24,11 +24,13 @@ import {
 } from "@blueprint-os/application";
 import { GitHubConstitutionPublicationVerifier } from "../constitution-publication";
 import { publicationRuntimeRevision } from "../publication-runtime-revision";
+import { createCourseworkMaintenanceServer, type CourseworkMaintenancePorts } from "../coursework-maintenance-server.mjs";
+import { createCourseworkMaintenanceIngress, type CourseworkMaintenanceHostPorts } from "../coursework-maintenance-ingress.mjs";
 import { AuthorityService } from "@blueprint-os/core";
 import type { SsoIdentityStore } from "../sso-identity-store";
 import { D1WorkflowExecutionJournal } from "./workflow-execution-journal";
 import { D1WorkflowInspectionQaJournal } from "./workflow-inspection-qa-journal";
-import { createD1AuthorityRepository,createD1ConstitutionAuthorityRepository,D1DomainStore,D1LogStore,D1SsoStore,D1ProjectProfileRepository,D1WorkQualityRepository,D1GovernanceRepository,D1ReleaseRepository,D1PromptProjectionHistoryRepository,D1HumanProfessionalReviewDecisionRepository,D1WorkflowExecutionAuthorityRepository,createD1CourseworkRecipientLane,type D1CanonicalBinding } from "@blueprint-os/persistence/d1";
+import { createD1AuthorityRepository,createD1ConstitutionAuthorityRepository,D1DomainStore,D1LogStore,D1SsoStore,D1ProjectProfileRepository,D1WorkQualityRepository,D1GovernanceRepository,D1ReleaseRepository,D1PromptProjectionHistoryRepository,D1HumanProfessionalReviewDecisionRepository,D1WorkflowExecutionAuthorityRepository,createD1CourseworkRecipientLane,createD1CourseworkMaintenanceDecisionWriter,type CourseworkDecisionAuthority,type D1CanonicalBinding } from "@blueprint-os/persistence/d1";
 export function createD1BlueprintServerRuntime(db:D1CanonicalBinding,publicationTokenProvider?:()=>Promise<string|null>, trustedBuildRevision?:string) {
   if(!db||typeof db.prepare!=="function"||typeof db.batch!=="function")throw new Error("Canonical D1 binding required");
   const domain=new D1DomainStore(db), logs=new D1LogStore(db);
@@ -130,10 +132,45 @@ export function createD1BlueprintServerRuntime(db:D1CanonicalBinding,publication
       inspectStart:store.inspectStart.bind(store)
     });
   }
+  // Explicit private composition only. No public route, auto-enrollment, or caller-selected data stores.
+  function createPrivateCourseworkMaintenanceServer(config: Omit<CourseworkMaintenancePorts, "db" | "repository" | "authority" | "runtimeRevision" | "clock">) {
+    const build = publicationRuntimeRevision(trustedBuildRevision, undefined);
+    if (!build || build !== config.pin?.routeRevision) throw Error("M06_TRUSTED_BUILD_REQUIRED");
+    if (config.pin.policyVersion !== CONSTITUTION_POLICY_VERSION) throw Error("M06_CURRENT_POLICY_REQUIRED");
+    const scopedDb: CourseworkMaintenancePorts["db"] = {
+      prepare(sql) {
+        const statement = db.prepare(sql);
+        return { bind(...values) {
+          const bound = statement.bind(...values);
+          return { first: () => bound.first(), run: () => bound.all() };
+        }};
+      }
+    };
+    return createCourseworkMaintenanceServer({
+      pin: config.pin, runtimeRevision: build, db: scopedDb, repository: workRepository, authority,
+      validateWorkPackage: config.validateWorkPackage, authorizePrivateCaller: config.authorizePrivateCaller,
+      authorizeHuman: config.authorizeHuman, dispatchProofReader: config.dispatchProofReader,
+      recoverySource: config.recoverySource, sealKey: config.sealKey
+    });
+  }
+  // Explicit private host only; neither default web handler nor Preview calls this.
+  function bindPrivateCourseworkMaintenanceHost(ports:CourseworkMaintenanceHostPorts) {
+    return createCourseworkMaintenanceIngress({...ports,createServer:createPrivateCourseworkMaintenanceServer});
+  }
+  function bindPrivateCourseworkDecisionAuthority(ports:CourseworkDecisionAuthority) {
+    const scopedDb:CourseworkMaintenancePorts["db"]={prepare(sql){const stmt=db.prepare(sql);return {bind(...values){const bound=stmt.bind(...values);return {first:()=>bound.first(),run:()=>bound.all()};}};}};
+    return createD1CourseworkMaintenanceDecisionWriter(scopedDb,{
+      resolveOwner:async()=>{const actor=await ports.resolveOwner();return actor&&await authority.canExerciseConstitutionalAuthority(actor)?actor:null;},
+      authorizeDecision:ports.authorizeDecision
+    });
+  }
   const sso:SsoIdentityStore = new D1SsoStore(db);
   return Object.freeze({
     sso,
     createPrivateCourseworkCommands,
+    createPrivateCourseworkMaintenanceServer,
+    bindPrivateCourseworkMaintenanceHost,
+    bindPrivateCourseworkDecisionAuthority,
     probeReviewSchema: async () => {
       const result=await db.prepare("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='SystemBootstrap') AS authorityReady, EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='HumanProfessionalReviewDecision') AS reviewDecisionReady").all();
       const row=result.results?.[0] as {authorityReady?:unknown;reviewDecisionReady?:unknown}|undefined;

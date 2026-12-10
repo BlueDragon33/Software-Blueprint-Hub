@@ -6,6 +6,11 @@ export interface VerifiedCourseworkEnvelope {
   assignment: CourseworkHandoff["assignment"];
   receipt: CourseworkHandoff["receipts"][number];
   recoveryOutcome?: CourseworkHandoff["recoveryOutcome"];
+  /** Required when appending a scoped recipient receipt. Returned by the
+   * private provider after checking reservation, active grant and route. */
+  preparedProofDeadline?: string;
+  /** Mandatory on the protected maintenance lane; binds proof to the signed CAS. */
+  preparedRecordVersion?: number;
 }
 /** Trusted server dependency. Must verify actual source, canonical profile, scoped recipient grant and receipt bytes. */
 export interface CourseworkProofReader {
@@ -31,6 +36,7 @@ export type ScopedCourseworkWrite = Readonly<CourseworkHandoff["assignment"] & {
 /** Trusted server adapter. Verify the actual service identity, current scoped grant
  * and adopted workflow. Never default to the general project mutation role. */
 export interface CourseworkRecipientLane {
+  readonly requirePreparedRecordVersion?: boolean;
   requireCurrent(scope: ScopedCourseworkWrite): Promise<boolean>;
   /** Atomically require the same live grant and the exact WorkPackage version.
    * Return true only if the write was committed; do not implement as check-then-write. */

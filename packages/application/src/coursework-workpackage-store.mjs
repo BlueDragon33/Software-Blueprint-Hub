@@ -12,6 +12,8 @@ const digest = x => typeof x==="string" && /^sha256:[a-f0-9]{64}$/.test(x);
 const need = (v,code) => {if(!v)throw new Error(code);};
 const receiptKeys = ["stage","receiptId","priorReceiptId","actorPrincipalId","proofRef","proofDigest"];
 const outcomeKeys = ["status","returnReceiptId","evidenceId","evidenceDigest"];
+const preparedDeadline = (value, now) => typeof value === "string" && Number.isFinite(Date.parse(value)) &&
+  new Date(value).toISOString() === value && Date.parse(value) > Date.parse(now);
 const copy = (value,fields) => Object.fromEntries(fields.map(k=>[k,value[k]]));
 const canonical = value => Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
 const equal = (a,b) => JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
@@ -95,10 +97,19 @@ export class CourseworkWorkPackageStore {
     // A configured scoped signer cannot use this endpoint to dispatch or the
     // normal endpoint to submit a recipient receipt.
     if(this.recipientLane)need(lane==="recipient"?stage!=="dispatched":stage==="dispatched","COURSEWORK_WRONG_COMMAND_FOR_STAGE");
+    let effectiveDeadline;
+    if(lane==="recipient"){
+      // From the private proof provider, not the signed command/browser.
+      // It must already be capped by the reservation, live grant and route.
+      const proofDeadline=envelope.preparedProofDeadline;
+      if(this.recipientLane?.requirePreparedRecordVersion===true||envelope.preparedRecordVersion!==undefined)need(envelope.preparedRecordVersion===command.expectedRecordVersion,"COURSEWORK_PREPARED_VERSION_MISMATCH");
+      need(preparedDeadline(proofDeadline,now),"COURSEWORK_PREPARED_PROOF_DEADLINE_UNVERIFIED");
+      effectiveDeadline=proofDeadline<command.verifiedDeadline?proofDeadline:command.verifiedDeadline;
+    }
     const scope=Object.freeze({
       ...copy(envelope.assignment,keys),stage,actorPrincipalId:actor.principalId,
       receiptId:envelope.receipt.receiptId,expectedRecordVersion:command.expectedRecordVersion,
-      ...(lane==="recipient"?{verifiedDeadline:command.verifiedDeadline}:{})
+      ...(effectiveDeadline?{verifiedDeadline:effectiveDeadline}:{})
     });
     if(this.recipientLane)need(await this.recipientLane.requireCurrent(scope)===true,"COURSEWORK_RECIPIENT_GRANT_INACTIVE");
     const work=await this.repository.findWorkPackageById(command.workId);
