@@ -5,6 +5,7 @@ on:
       - 'docs/design/constitutional-navigation-support-standard.v1.candidate.md'
       - 'control/candidates/active-next-action-chat-ui.v2.json'
       - 'tests/governance/active-next-action-chat-ui.candidate.test.mjs'
+      - 'tests/governance/nav-draft-long-input.candidate.test.mjs'
       - 'scripts/navigation-support-execution.candidate.mjs'
       - '.github/workflows/active-next-action-support-ci.yml'
       - 'docs/amendments/CONSTITUTION-1.4-NAV-SUPPORT-PUBLICATION.patch'
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/governance/active-next-action-chat-ui.candidate.test.mjs
+      - run: node --test tests/governance/active-next-action-chat-ui.candidate.test.mjs tests/governance/nav-draft-long-input.candidate.test.mjs
       - run: node scripts/check-constitution-1.4-candidate.mjs
   publication-runtime-regression:
     runs-on: ubuntu-24.04

@@ -190,11 +190,13 @@ export function retainNavDraftAfterScopeEdit(current, patch) {
 
 /** Decode a session-local manual handoff draft; never confer execution authority. */
 export function restoreNavHandoffDraft(raw, revisionBinding, maxDraftLength = 40000) {
-  if (typeof raw !== "string" || !raw || raw.length > 6 * maxDraftLength) return null;
+  // The host reads only its session-local entry; storage quota bounds the input.
+  // Do not apply a generated-prompt limit to persisted raw requirements.
+  if (typeof raw !== "string" || !raw) return null;
   let saved;
   try { saved = JSON.parse(raw); } catch { return null; }
   if (!saved || !ROUND_MODES.includes(saved.mode) || !["CREATE", "IMPROVE", "FIX"].includes(saved.purpose) ||
-      typeof saved.requirements !== "string" || saved.requirements.length > maxDraftLength ||
+      typeof saved.requirements !== "string" ||
       typeof saved.workPackageId !== "string" ||
       typeof saved.text !== "string" || saved.text.length > maxDraftLength ||
       (saved.generated !== undefined && typeof saved.generated !== "boolean") ||

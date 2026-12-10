@@ -60,6 +60,7 @@ export function NavSupportContinuation({
   const [draft, setDraft] = useState(initialDraft);
   const [restored, setRestored] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const [storageWarning, setStorageWarning] = useState(false);
   const validSource = Boolean(snapshotFresh && currentRevision && snapshotId && snapshotHash);
   const revisionBinding = JSON.stringify([currentRevision, snapshotId, snapshotHash, validSource]);
   const storageKey = "blueprint:nav-support:v1:" + storageScope;
@@ -84,7 +85,8 @@ export function NavSupportContinuation({
     if (!restored) return;
     try {
       sessionStorage.setItem(storageKey, JSON.stringify({ ...draft, revisionBinding }));
-    } catch { /* Clipboard review still works in this session. */ }
+      setStorageWarning(false);
+    } catch { setStorageWarning(true); }
   }, [restored, storageKey, revisionBinding, draft]);
 
   function changeScope(patch: Partial<Pick<Draft, "mode" | "purpose" | "requirements" | "workPackageId">>) {
@@ -258,6 +260,7 @@ export function NavSupportContinuation({
         <button type="button" className="secondary-button" disabled={!isReviewed} onClick={() => void copy()}>Sao chép để bàn giao</button>
       </>}
       <p role="status">{feedback}</p>
+      {storageWarning && <p role="status">Chưa lưu được thay đổi mới trong trình duyệt. Hãy sao chép bản đang sửa trước khi tải lại.</p>}
     </section>
   );
 }
