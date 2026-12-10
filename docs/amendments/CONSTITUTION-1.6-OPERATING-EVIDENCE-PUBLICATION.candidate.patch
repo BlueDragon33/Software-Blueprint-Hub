@@ -1,0 +1,190 @@
+diff --git a/.blueprint/constitution-adoption.json b/.blueprint/constitution-adoption.json
+index 4985caa612eb60e8addd9d7fc6f25ad23a61bed0..b2b7b69517f93b30b37703604e755ce724cbb1ee 100644
+--- a/.blueprint/constitution-adoption.json
++++ b/.blueprint/constitution-adoption.json
+@@ -1,7 +1,7 @@
+ {
+   "schemaVersion": "1.0.0",
+   "policyId": "blueprint-os:universal-century-grade",
+-  "policyVersion": "1.5.0",
++  "policyVersion": "1.6.0",
+   "projectId": "project:blueprint-os",
+   "blueprintLevel": "B4",
+   "enforcementMode": "enforced",
+diff --git a/control/constitution-compliance-snapshot.json b/control/constitution-compliance-snapshot.json
+index ab1afdeb4ee9839b6e1e6a87813a9fe460ed3420..16db5804887e695d1a8b8198fbcbf33207a6a800 100644
+--- a/control/constitution-compliance-snapshot.json
++++ b/control/constitution-compliance-snapshot.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": "1.0.0",
+   "source": "operator-verified-repository-scan",
+   "policyId": "blueprint-os:universal-century-grade",
+-  "policyVersion": "1.5.0",
++  "policyVersion": "1.6.0",
+   "observations": [
+     {
+       "repository": "BlueDragon33/Software-Blueprint-Hub",
+diff --git a/control/constitution-ecosystem-snapshot.json b/control/constitution-ecosystem-snapshot.json
+index bb7a571a7a92d50a11340c4d2107e89fe48be065..c00e37f65d1f0fc058d6414724d0d6b3c9c964e0 100644
+--- a/control/constitution-ecosystem-snapshot.json
++++ b/control/constitution-ecosystem-snapshot.json
+@@ -2,7 +2,7 @@
+   "schemaVersion": "1.0.0",
+   "source": "github-default-branch-snapshot",
+   "policyId": "blueprint-os:universal-century-grade",
+-  "activePolicyVersion": "1.5.0",
++  "activePolicyVersion": "1.6.0",
+   "repositories": [
+     {
+       "repository": "BlueDragon33/Software-Blueprint-Hub",
+diff --git a/control/universal-constitution-version.json b/control/universal-constitution-version.json
+index ee89ab034d048c5a866b13429958d225cffd157a..527666de9a8f3b5c311bf56ab252be3d429095d1 100644
+--- a/control/universal-constitution-version.json
++++ b/control/universal-constitution-version.json
+@@ -1,23 +1,23 @@
+ {
+   "schemaVersion": "1.0.0",
+   "policyId": "blueprint-os:universal-century-grade",
+-  "policyVersion": "1.5.0",
++  "policyVersion": "1.6.0",
+   "normativeDocument": {
+     "path": "docs/UNIVERSAL-CONSTITUTION.md",
+-    "version": "1.5.0"
++    "version": "1.6.0"
+   },
+   "machineContract": {
+     "path": "control/universal-constitution.contract.json",
+-    "version": "1.5.0"
++    "version": "1.6.0"
+   },
+   "universalTemplate": {
+     "path": "packages/application/src/foundation-templates.ts",
+     "id": "template:constitution:universal-v1",
+-    "version": "1.5.0"
++    "version": "1.6.0"
+   },
+   "policySource": {
+     "path": "packages/application/src/constitution-authority.ts",
+-    "version": "1.5.0"
++    "version": "1.6.0"
+   },
+   "productionReleaseAuthority": false
+ }
+diff --git a/control/universal-constitution.contract.json b/control/universal-constitution.contract.json
+index 8a523c2d6ea7a2573f0930b14089d7955ab53c1e..3930df3374ddf69ae17642ba2c318008dcf6ff04 100644
+--- a/control/universal-constitution.contract.json
++++ b/control/universal-constitution.contract.json
+@@ -1,10 +1,10 @@
+ {
+   "schemaVersion": "1.0.0",
+   "policyId": "blueprint-os:universal-century-grade",
+-  "policyVersion": "1.5.0",
++  "policyVersion": "1.6.0",
+   "constitutionTemplate": {
+     "id": "template:constitution:universal-v1",
+-    "version": "1.5.0"
++    "version": "1.6.0"
+   },
+   "inheritanceRule": "mandatory-all-projects",
+   "depthRule": "blueprint-level-scales-depth-never-removes-pillar",
+@@ -294,6 +294,24 @@
+       "requirementId": "module:governance:evolution",
+       "enforcement": "immediate-evidence-obligation",
+       "normativeSection": "10.R38"
++    },
++    {
++      "id": "R39",
++      "requirementId": "module:governance:evolution",
++      "enforcement": "immediate-evidence-obligation",
++      "normativeSection": "10.R39"
++    },
++    {
++      "id": "R40",
++      "requirementId": "gate:quality:evidence",
++      "enforcement": "immediate-evidence-obligation",
++      "normativeSection": "10.R40"
++    },
++    {
++      "id": "R41",
++      "requirementId": "module:ux:product-elegance",
++      "enforcement": "immediate-evidence-obligation",
++      "normativeSection": "10.R41"
+     }
+   ],
+   "academicProfiles": {
+diff --git a/docs/UNIVERSAL-CONSTITUTION.md b/docs/UNIVERSAL-CONSTITUTION.md
+index 12c83f265ce4083024f361f20978245e18b5c4f1..1495ce1d4d11fc8f48043fb036d727bb356aa05d 100644
+--- a/docs/UNIVERSAL-CONSTITUTION.md
++++ b/docs/UNIVERSAL-CONSTITUTION.md
+@@ -1,7 +1,7 @@
+ # Blueprint OS — Universal Constitution
+ 
+ Policy ID: `blueprint-os:universal-century-grade`
+-Policy version: **1.5.0**
++Policy version: **1.6.0**
+ Status: **ACTIVE UNIVERSAL LAW**
+ 
+ The constitutions are long-lived engineering laws. Project Profile and Blueprint Level determine their depth; no project is exempt from basic discipline.
+@@ -325,6 +325,18 @@ The selected mode SHALL change the exact generated continuation's scope and stop
+ 
+ Each specialist independently evaluates real permitted cases, holdout data and provenance; no model-weight training claim without actual evidence. Keep policy publication independent of discretionary UI. Prove a real product vertical slice before expanding rollout. Cloudflare-only hosting, ZERO-SPEND, no duplicate control plane, no unauthorized merge/release/ratification.
+ 
++### 10.R39
++
++**R39 — Resumable, proportional constitutional release.** Use one existing amendment record from proposal through verified activation. Read evidence from its authorized source and bind it to exact scope, source revision, policy, workflow and independent qualifications. Reuse unchanged eligible evidence; validate the changed and impacted surface, including every currently mandatory gate, without repeating unaffected checks or approvals. Changes in material scope or seals reopen only affected decisions. Batch eligible reversible work and resume from the last durable step after a failure. Never retry a possibly consumed Production decision before reconciling the recorded attempt, deployed version and live traffic. Treat missing provider access, missing evidence and missing Owner decisions as different blockers. Avoid new environments or migrations by default. Measure time to verified activation, actual Owner actions and duplicate checks avoided, without weakening ratification, independent review or separately scoped Production authority. For each mandatory independent review, the coordinator shall record the exact revision and scope, acceptance criteria, qualified independent recipient and response deadline in the existing coordination record. Distinguish a transmitted request from attributable acknowledgement and from an evidence-bound conclusion. If acknowledgement or conclusion is overdue, route to an already authorized qualified backup or identify the authority responsible for resolving the assignment; silence is never acceptance. Implementers shall not independently accept their own work. Apply R40 to capability assessment and R35 to continuation of independent eligible work. Absence or delay of an independent reviewer shall never suspend the whole amendment or project. The coordinator shall continue all authorized work that does not depend on that verdict, including technical and usability checks, evidence preparation and unrelated fixes. Place only the specific action that expressly requires the verdict on hold. Ask the Owner for additional checking only if a concrete decision or observation is needed from them; state the affected action, the evidence already collected and precisely what is needed. Use one notice per unchanged decision scope; send another only when material evidence, scope, or the required action changes. AI departments may perform separate technical assessment and record evidence-bound conclusions, but those conclusions are not formal independent approval. An Owner may decline a discretionary personal test; that does not waive an applicable protected gate, authorize self-approval, or grant ratification, merge, or Production authority.
++
++### 10.R40
++
++**R40 — Measured capability and product readiness.** Assess capability for the actual skill and assignment using provenance-bound results, representative unseen cases and independently reviewed product outcomes. Where evidence shows a skill gap, direct bounded training and reassess on new cases; investigate product, process, policy and resource causes separately. Distinguish readiness from capability, and label insufficient evidence UNVERIFIED. An evidence-backed maturity score of at least 80% may make a product eligible for release consideration, but never overrides any mandatory functionality, data, security, accessibility, independent acceptance or release gate. Score against a declared scope and baseline; use product-appropriate measures of real user value. Do not equate ratings, test counts, output volume or self-reported learning to user acceptance. Compare outcomes after a narrowly authorized change before adopting it elsewhere.
++
++### 10.R41
++
++**R41 — Observable, scope-bound product execution.** Expose one reviewed request and one clear next action using the existing workspace. An execution control may drive only eligible steps in the approved scope and must stop before any protected decision; it does not grant ratification, merge, or Production authority. Show progress, ownership, dependency blockers, resource pressure and supporting evidence from existing canonical records and actual observations, with stale or unknown state visible. Developer detail may surface execution logs and dependency graphs when supported, but shall not invent live telemetry or add a competing authority surface. Demonstrate value through a real product journey before claiming end-to-end coordination. For instructional products, assess appropriate engagement and return-to-task continuity alongside the existing pedagogical checks; game mechanics are optional and cannot substitute for learning outcomes. In every supported interactive host, NAV-SUPPORT shall be a functional, accessible interaction panel, not a text-only report: preserve the existing three visible execution choices, scope-bound next action, editable requirements and prompt, exact review, copy or supported continuation, and access to canonical evidence. All editable inputs shall preserve raw Unicode, whitespace, multiline paste, cursor editing and IME composition within stated limits; no regeneration, remount from keystrokes, silent normalization or premature approval or submission during composition. Validate these journeys on desktop and mobile, including clear-and-reenter, paste, reload and source-change invalidation. An incapable host retains the explicit R33/R37 accessible fallback; text fallback cannot count as interactive host acceptance or authorize execution.
++
+ ## 11. Computed contrast and legibility
+ 
+ 1. A component's foreground and background form one inseparable semantic contrast contract. Light text on dark/gradient/media surfaces, dark text on light surfaces; any reverse pairing must first prove sufficient contrast.
+diff --git a/packages/application/src/constitution-authority.ts b/packages/application/src/constitution-authority.ts
+index ad9e86654be83b41da5663e193fd35e7c0c67894..cdfddada060be71094e4849718a417a8e496d0de 100644
+--- a/packages/application/src/constitution-authority.ts
++++ b/packages/application/src/constitution-authority.ts
+@@ -25,7 +25,7 @@ export type {
+ } from "@blueprint-os/core";
+ 
+ export const CONSTITUTION_POLICY_ID = "blueprint-os:universal-century-grade" as const;
+-export const CONSTITUTION_POLICY_VERSION = "1.5.0" as const;
++export const CONSTITUTION_POLICY_VERSION = "1.6.0" as const;
+ export const CONSTITUTION_AUTHORITY_PROMPT_VERSION =
+   "constitution-authority-prompt:v1" as const;
+ 
+diff --git a/packages/application/src/foundation-templates.ts b/packages/application/src/foundation-templates.ts
+index 0ddb8e575c700aa46762e124f55345d61bc979f9..63f058e719e24d0f61bd09bfef4cefe639227945 100644
+--- a/packages/application/src/foundation-templates.ts
++++ b/packages/application/src/foundation-templates.ts
+@@ -23,7 +23,7 @@ const levelTemplate = (
+ export const universalConstitutionTemplateV1 = Object.freeze({
+     schemaVersion: "1.0.0",
+     id: "template:constitution:universal-v1",
+-    version: "1.5.0",
++    version: "1.6.0",
+     authorityLayer: "constitution",
+     requirements: [
+       {
+@@ -87,7 +87,7 @@ export const universalConstitutionTemplateV1 = Object.freeze({
+         depth: "standard",
+         tags: ["governance"],
+         dependsOn: ["module:architecture:boundaries"],
+-        description: "Define ADR, compatibility, deprecation, and debt policy. Apply R8/R16/R22/R35/R38: durable scoped checkpoints, one dependency-aware work queue and canonical coordination table with completed evidence, current action, next action, blocker, revision and measured progress; evidence of actual authorized runner capability, no routine approvals, policy-first authenticated atomic publication and actual adoption readback."
++        description: "Define ADR, compatibility, deprecation, and debt policy. Apply R8/R16/R22/R35/R38/R39: durable scoped checkpoints, one dependency-aware work queue and canonical coordination table with completed evidence, current action, next action, blocker, revision and measured progress; evidence of actual authorized runner capability, no routine approvals, policy-first authenticated atomic publication, actual adoption readback, exact evidence reuse, and bounded resumption without duplicate approval."
+       },
+       {
+         id: "module:architecture:structural-capacity",
+@@ -177,7 +177,7 @@ export const universalConstitutionTemplateV1 = Object.freeze({
+         depth: "standard",
+         tags: ["quality"],
+         dependsOn: ["module:quality:evidence"],
+-        description: "PASS requires revision-specific evidence. Require exact revision, scope, truthful status, risk-appropriate checks, continuity and ecosystem evidence under R1/R3/R9/R17/R27; metrics never grant permission."
++        description: "PASS requires revision-specific evidence. Require exact revision, scope, truthful status, risk-appropriate checks, continuity and ecosystem evidence under R1/R3/R9/R17/R27; metrics never grant permission. Apply R40: independently grounded capability and release maturity; no score overrides a mandatory gate. Apply R41: show evidence-backed progress and protected decisions in the existing workspace."
+       },
+       {
+         id: "gate:security:authority",

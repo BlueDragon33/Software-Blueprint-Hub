@@ -111,6 +111,35 @@ export interface WorkPackage {
   qualityGateIds: Id[];
   status: "planned" | "blocked" | "ready" | "in-progress" | "testing" | "review" | "completed" | "archived";
   meta: RecordMeta;
+  courseworkHandoff?: {
+    assignment: {
+      projectId: "project:application-management";
+      profileId: "profile:application-management";
+      repository: "BlueDragon33/Application-Management";
+      domain: "coursework";
+      workId: Id;
+      sourceRevision: string;
+      assignmentRevision: number;
+      senderPrincipalId: Id;
+      recipientPrincipalId: Id;
+      recipientGrantId: Id;
+      assignmentId: Id;
+    };
+    receipts: {
+      stage: "dispatched" | "received" | "returned";
+      receiptId: Id;
+      priorReceiptId: string | null;
+      actorPrincipalId: Id;
+      proofRef: string;
+      proofDigest: string;
+    }[];
+    recoveryOutcome?: {
+      status: "PASS" | "FAIL" | "BLOCKED";
+      returnReceiptId: Id;
+      evidenceId: Id;
+      evidenceDigest: string;
+    };
+  };
 }
 /**
  * This interface was referenced by `VerticalSliceContracts`'s JSON-Schema

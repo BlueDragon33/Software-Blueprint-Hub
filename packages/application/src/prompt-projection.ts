@@ -361,15 +361,22 @@ export class PromptProjectionApplicationService {
     projectId: string,
     profileResolution: PromptProfileResolution
   ): Promise<string> {
+    return (await this.inspectSourceFromProfile(actor, projectId, profileResolution)).revision;
+  }
+
+  async inspectSourceFromProfile(
+    actor: AuthenticatedActor | null,
+    projectId: string,
+    profileResolution: PromptProfileResolution
+  ): Promise<{ readonly revision: string; readonly source: PromptProjectionSource }> {
     if (profileResolution.profile.projectId !== projectId) {
       throw new TypeError(
         `Preloaded Project Profile belongs to ${profileResolution.profile.projectId}, not ${projectId}`
       );
     }
 
-    return promptSourceRevision(
-      await this.collectSource(actor, projectId, profileResolution)
-    );
+    const source = await this.collectSource(actor, projectId, profileResolution);
+    return { revision: promptSourceRevision(source), source };
   }
 
   private async collectSource(
