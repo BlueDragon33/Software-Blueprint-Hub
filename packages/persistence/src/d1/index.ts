@@ -22,4 +22,4 @@ export function createD1ConstitutionAuthorityRepository(db:D1CanonicalBinding):C
   return new D1ConstitutionAuthorityRepository(db,canonicalCodecs,ConstitutionRecordVersionConflictError);
 }
 
-export { createD1CourseworkRecipientLane } from "./coursework-recipient-lane.mjs";
+export { createD1CourseworkRecipientLane, createD1CourseworkMaintenanceDecisionWriter, type CourseworkDecisionAuthority } from "./coursework-recipient-lane.mjs";
