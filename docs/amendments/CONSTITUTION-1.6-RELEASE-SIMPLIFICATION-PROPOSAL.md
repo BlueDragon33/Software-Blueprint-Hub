@@ -64,12 +64,12 @@ The inactive operating-evidence patch adds three rules while preserving R1–R38
 
 - **R39:** exact evidence reuse, durable resumption, separate diagnoses for
   missing evidence, provider capability and human authority, and measurable
-  release friction. Mandatory independent-review handoff must distinguish sent, acknowledged and concluded, identify an authorized backup or escalation authority on expiry, and prohibit self-acceptance; capability review follows R40, unrelated eligible work follows R35. If a reviewer is missing, keep all eligible work running and pause only the specific action that requires the verdict. Notify the Owner once per unchanged decision scope and only for a concrete check or decision; AI technical findings do not replace formal review, and skipping a discretionary personal test waives no protected gate.
+  release friction. Mandatory independent-review handoff must distinguish sent, acknowledged and concluded, identify an authorized backup or escalation authority on expiry, and prohibit self-acceptance; capability review follows R40, unrelated eligible work follows R35. If a reviewer is missing, keep all eligible work running and pause only the specific action that requires the verdict. Notify the Owner once per unchanged decision scope and only for a concrete check or decision; AI technical findings do not replace formal review, and skipping a discretionary personal test waives no protected gate. Cross-provider AI operators must check each other’s handoffs, claims and outputs against the active Constitution, identify exact violations and minimal compliant corrections, without self-approval or authority transfer.
 - **R40:** evidence-backed capability, targeted training and independent
   reassessment. Product maturity at 80% is only grounds for considering a
   release, never a substitute for any mandatory gate.
 - **R41:** authorized one-action execution, visible progress and blockers from
-  existing records, and real product-journey acceptance before claiming value. NAV-SUPPORT must remain an interactive, accessible panel on supported hosts; exact raw Unicode, composition, editing and paste are mandatory. Text fallback is explicitly limited and cannot satisfy interactive acceptance.
+  existing records, and real product-journey acceptance before claiming value. NAV-SUPPORT must remain an interactive, accessible panel on supported hosts; exact raw Unicode, composition, editing and paste are mandatory. Text fallback is explicitly limited and cannot satisfy interactive acceptance. Cross-session/provider handoff prompts must identify the target AI or lane, project/repository/record, minimum sufficient model or reasoning tier, and wrong-host stop/redirect guard.
 
 The [review seal](../../control/candidates/constitution-1.6-operating-evidence-review.json)
 binds the [eight-path patch](CONSTITUTION-1.6-OPERATING-EVIDENCE-PUBLICATION.candidate.patch)

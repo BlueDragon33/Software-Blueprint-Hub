@@ -47,4 +47,4 @@ jobs:
         with:
           node-version: '24'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run tests/runtime/constitution-publication.test.ts tests/runtime/constitution-artifact.test.ts --fileParallelism=false
+      - run: pnpm exec vitest run tests/application/constitution-1.6-review.test.ts tests/runtime/constitution-publication.test.ts tests/runtime/constitution-artifact.test.ts --fileParallelism=false

@@ -89,6 +89,15 @@ describe("1.6 operating evidence candidate remains inactive", () => {
     for (const phrase of ["functional, accessible interaction panel, not a text-only report", "raw Unicode, whitespace, multiline paste", "IME composition", "text fallback cannot count as interactive host acceptance"]) expect(r41).toContain(phrase);
   });
 
+  it("requires evidence-bound cross-AI reminders and exact handoff routing without authority transfer", () => {
+    const r39 = target[docPath]!.split("### 10.R39\n")[1]!.split("### 10.R40\n")[0]!;
+    const r41 = target[docPath]!.split("### 10.R41\n")[1]!.split("## 11.")[0]!;
+    expect(r39).toContain("AI departments may perform separate technical assessment and record evidence-bound conclusions, but those conclusions are not formal independent approval. When multiple AI operators collaborate or review across providers, each AI shall actively check the other's handoffs, claims and outputs against the active Constitution and immediately flag any violation with the exact rule, observed divergence and minimal compliant correction; such cross-AI reminders are mandatory evidence-bound safeguards and never self-approval or authority transfer.");
+    expect(r41).toContain("and access to canonical evidence. Every cross-session or cross-provider handoff prompt shall state its exact target AI or lane, target project/repository/record, minimum sufficient model or reasoning tier needed for equivalent quality without unnecessary token waste, and an explicit wrong-host guard; an AI receiving a mismatched handoff shall stop and redirect instead of executing out of scope.");
+    expect(review.status).toBe("REVIEW_ONLY_NOT_ADMITTED");
+    expect(review.productionReleaseAuthority).toBe(false);
+  });
+
   it("rejects baseline and scope drift and does not add a live publication profile", () => {
     expect(() => applyConstitutionPublicationPatch({ ...base, [docPath]: "# drift\n" + base[docPath] }, patch)).toThrow();
     expect(() => applyConstitutionPublicationPatch(base, patch.replace(/docs\/UNIVERSAL-CONSTITUTION\.md/g, "docs/WRONG.md"))).toThrow();
@@ -101,7 +110,7 @@ describe("1.6 operating evidence candidate remains inactive", () => {
     expect(replay.files).toEqual(target);
     expect(replay.descriptor).toMatchObject({
       sourceRevision: context.revision, ciRunId: context.runId, runAttempt: context.runAttempt,
-      authoritySetDigest: "sha256:e2c81b945e3a75860f51a4a905f3e0ba137c8adc7f156cb22d116024303fe68f",
+      authoritySetDigest: "sha256:1a1f9f96661bc64d586da067ebd0c6c44004a5761890b7a69122e27094e7a770",
       productionReleaseAuthority: false,
     });
   });

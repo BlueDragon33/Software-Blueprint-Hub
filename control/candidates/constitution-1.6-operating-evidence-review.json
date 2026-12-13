@@ -4,9 +4,9 @@
   "candidatePolicyVersion": "1.6.0",
   "verifiedBaselineRevision": "6898ec66688452a68213c8be092dcaa130557018",
   "baselineAuthoritySetDigest": "sha256:b09665e7dce0b0ea2986955e9f3795fc72ed4cc67ac05d23c51f1d9b8ba66873",
-  "candidateAuthoritySetDigest": "sha256:e2c81b945e3a75860f51a4a905f3e0ba137c8adc7f156cb22d116024303fe68f",
+  "candidateAuthoritySetDigest": "sha256:1a1f9f96661bc64d586da067ebd0c6c44004a5761890b7a69122e27094e7a770",
   "patchPath": "docs/amendments/CONSTITUTION-1.6-OPERATING-EVIDENCE-PUBLICATION.candidate.patch",
-  "patchDigest": "sha256:0a1d22c01e2a425ba89bf1ef2beefb0b6dc016fc287fd00572d4a2749f13d244",
+  "patchDigest": "sha256:02211b40909466acd9d9d0b1093f5930d086945e944a09bc55985361cb2de8b1",
   "exactReplayPaths": [
     "docs/UNIVERSAL-CONSTITUTION.md",
     "control/universal-constitution.contract.json",
