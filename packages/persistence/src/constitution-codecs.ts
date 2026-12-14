@@ -1,5 +1,5 @@
 // Shared canonical read codecs, extracted without validation changes from bc118084e15be59531bc579e936bc4928a1ecb27.
-import type { CanonicalConstitutionAmendmentRecord, CanonicalConstitutionAmendmentState, ConstitutionEvidenceKind, ConstitutionEvidenceRecord, ConstitutionPublicationRecord, ConstitutionRatificationDecisionKind, ConstitutionRatificationDecisionRecord } from "@blueprint-os/core";
+import type { CanonicalConstitutionAmendmentRecord, CanonicalConstitutionAmendmentState, ConstitutionEvidenceKind, ConstitutionEvidenceRecord, ConstitutionPublicationRecord, ConstitutionRatificationDecisionKind, ConstitutionRatificationDecisionRecord, OperatingConstitutionSourceAdmission } from "@blueprint-os/core";
 
 const amendmentStates = new Set<CanonicalConstitutionAmendmentState>([
   "draft",
@@ -71,6 +71,32 @@ function iso(value: unknown, label: string): string {
     throw new TypeError(`${label} must be an ISO timestamp`);
   }
   return new Date(parsed).toISOString();
+}
+
+function operatingAdmission(value: unknown): OperatingConstitutionSourceAdmission {
+  const input = object(value, "Operating source admission");
+  const match = (key: string, pattern: RegExp) => {
+    const result = string(input[key], key);
+    if (!pattern.test(result)) throw new TypeError("Invalid operating source admission " + key);
+    return result;
+  };
+  const sha = /^[a-f0-9]{40}$/;
+  const digest = /^sha256:[a-f0-9]{64}$/;
+  return Object.freeze({
+    amendmentId: string(input.amendmentId, "amendmentId"),
+    recordVersion: integer(input.recordVersion, "admission recordVersion"),
+    sourceRevision: match("sourceRevision", sha),
+    reviewedRevision: match("reviewedRevision", sha),
+    sourceTree: match("sourceTree", sha),
+    reviewId: integer(input.reviewId, "reviewId"),
+    authoritySetDigest: match("authoritySetDigest", digest),
+    patchDigest: match("patchDigest", digest),
+    reviewDescriptorDigest: match("reviewDescriptorDigest", digest),
+    reviewerGithubId: integer(input.reviewerGithubId, "reviewerGithubId"),
+    reviewerPrincipalId: string(input.reviewerPrincipalId, "reviewerPrincipalId"),
+    admittedByActorId: string(input.admittedByActorId, "admittedByActorId"),
+    admittedAt: iso(input.admittedAt, "admittedAt")
+  });
 }
 
 export function asAmendment(
@@ -169,8 +195,19 @@ export function asAmendment(
     ),
     recordVersion: integer(value.recordVersion, "recordVersion"),
     createdAt: iso(value.createdAt, "createdAt"),
-    updatedAt: iso(value.updatedAt, "updatedAt")
+    updatedAt: iso(value.updatedAt, "updatedAt"),
+    ...(value.operatingSourceAdmission === undefined ? {} :
+      { operatingSourceAdmission: operatingAdmission(value.operatingSourceAdmission) })
   });
+
+  const admission = record.operatingSourceAdmission;
+  if (admission && (admission.amendmentId !== record.proposal.id ||
+      admission.recordVersion < 2 || admission.recordVersion > record.recordVersion ||
+      record.proposal.basePolicyVersion !== "1.5.0" || record.proposal.targetPolicyVersion !== "1.6.0" ||
+      admission.reviewerPrincipalId === admission.admittedByActorId ||
+      admission.reviewerPrincipalId === record.proposedByActorId)) {
+    throw new TypeError("Stored operating source admission does not match the amendment");
+  }
 
   if (row) {
     if (

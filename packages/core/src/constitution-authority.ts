@@ -32,6 +32,7 @@ export interface CanonicalConstitutionAmendmentProposal {
 
 export interface CanonicalConstitutionAmendmentRecord {
   readonly proposal: CanonicalConstitutionAmendmentProposal;
+  readonly operatingSourceAdmission?: OperatingConstitutionSourceAdmission;
   readonly state: CanonicalConstitutionAmendmentState;
   readonly impactEvidenceIds: readonly string[];
   readonly migrationEvidenceIds: readonly string[];
@@ -44,6 +45,25 @@ export interface CanonicalConstitutionAmendmentRecord {
   readonly recordVersion: number;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+export interface OperatingConstitutionSource {
+  readonly amendmentId: string;
+  readonly recordVersion: number;
+  readonly sourceRevision: string;
+  readonly reviewedRevision: string;
+  readonly sourceTree: string;
+  readonly reviewId: number;
+  readonly authoritySetDigest: string;
+  readonly patchDigest: string;
+  readonly reviewDescriptorDigest: string;
+}
+
+export interface OperatingConstitutionSourceAdmission extends OperatingConstitutionSource {
+  readonly reviewerGithubId: number;
+  readonly reviewerPrincipalId: string;
+  readonly admittedByActorId: string;
+  readonly admittedAt: string;
 }
 
 export interface ConstitutionEvidenceRecord {

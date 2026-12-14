@@ -72,7 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.number == 183 && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ (github.event.pull_request.number == 183 || github.event.pull_request.number == 197) && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
@@ -87,7 +87,7 @@ jobs:
       - name: Generate Prisma Client for dependent web typecheck
         run: pnpm prisma:generate
       - name: Install isolated locked D1 QA tools (local only)
-        if: github.event.pull_request.number == 183
+        if: github.event.pull_request.number == 183 || github.event.pull_request.number == 197
         run: npm ci --prefix experiments/d1-publication --no-audit --no-fund
       - name: Verify browser fixture dependency and discovery
         if: github.event.pull_request.number == 183
@@ -110,6 +110,15 @@ jobs:
         run: pnpm --filter @blueprint-os/application typecheck
       - name: Typecheck Next.js project workspace
         run: pnpm --filter @blueprint-os/web typecheck
+      - name: M06 exact-head scoped receipt and protected host regression
+        if: github.event.pull_request.number == 197
+        env:
+          EXPECTED_CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_CANDIDATE_REVISION"
+          node --test tests/application/coursework-scoped-recipient.candidate.test.mjs tests/persistence/coursework-recipient-d1.candidate.test.mjs experiments/d1-publication/coursework-private-entry.test.mjs experiments/m06-local/protected-server.test.mjs experiments/m06-local/maintenance-host-decision.test.mjs experiments/m06-local/human-operator.test.mjs
+          pnpm exec vitest run tests/application/m06-private-d1-root.test.ts --fileParallelism=false
+          pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/coursework-workpackage-delta.test.ts
       - name: Candidate projection authorization and drift tests
         run: pnpm exec vitest run tests/application/prompt-workflow-projection.test.ts tests/application/prompt-workflow-registry.test.ts tests/application/prompt-workflow-graph.test.ts tests/application/prompt-workflow-orchestration.test.ts tests/application/prompt-workflow-execution.test.ts tests/application/prompt-workflow-authority.test.ts tests/application/prompt-workflow-journal.test.ts tests/application/prompt-workflow-github-executor.test.ts tests/application/prompt-workflow-operational-e2e.test.ts tests/application/prompt-workflow-observation-qa.test.ts tests/application/prompt-workflow-inspection-pipeline.test.ts tests/application/prompt-workflow-qa-journal.test.ts tests/application/prompt-workflow-qa-journal.test.ts
       - name: Visual Workflow Studio semantic SSR tests
@@ -155,6 +164,25 @@ jobs:
       - name: Actual D1 typed repository and application parity
         if: github.event.pull_request.number == 183
         run: pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts
+
+      - name: M06 exact isolated Cloudflare Worker build (no deploy)
+        if: github.event.pull_request.number == 197
+        env:
+          EXPECTED_CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha }}
+        run: |
+          unset CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_KEY AUTH_SECRET GITHUB_ID GITHUB_SECRET DATABASE_URL BLUEPRINT_OWNER_BOOTSTRAP_PROVIDER BLUEPRINT_OWNER_BOOTSTRAP_SUBJECT BLUEPRINT_ALLOW_LOCAL_HTTP_AUTH
+          export CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false
+          stage="$RUNNER_TEMP/blueprint-m06-worker-$EXPECTED_CANDIDATE_REVISION"
+          git worktree add --detach "$stage" "$EXPECTED_CANDIDATE_REVISION"
+          trap 'git worktree remove --force "$stage"' EXIT
+          mkdir -p "$stage/experiments/d1-publication/node_modules"
+          cp -a --reflink=auto "$GITHUB_WORKSPACE/experiments/d1-publication/node_modules/." "$stage/experiments/d1-publication/node_modules/"
+          cd "$stage"
+          pnpm install --frozen-lockfile --offline
+          pnpm prisma:generate
+          bash experiments/d1-publication/build-worker-local.sh --anonymous-only
+          grep -q 'CourseworkMaintenanceRecipient' apps/web/dist/server/index.js
+          echo "M06_NAMED_ENTRY_PRESENT $EXPECTED_CANDIDATE_REVISION; NO_REMOTE_ADMISSION"
 
   enterprise-worker-build-only:
     # Exact selected candidate, public standard runner, no deployment or private credentials.

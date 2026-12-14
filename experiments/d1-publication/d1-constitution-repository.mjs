@@ -32,7 +32,24 @@ export class D1ConstitutionAuthorityRepository {
   }
   async findAmendmentById(id){const row=await this.#one('SELECT * FROM "ConstitutionAmendment" WHERE id=?',id);return row?this.#codecs.asAmendment(row.document,row):null}
   async listAmendments(){return Object.freeze((await this.#all('SELECT * FROM "ConstitutionAmendment" ORDER BY "updatedAt" DESC,id')).map(row=>this.#codecs.asAmendment(row.document,row)))}
-  async updateAmendment(r,v,actor,action){next(r,v);requireValue(r.state==='ratification-ready'&&action==='RATIFICATION_OPENED','Unsupported amendment transition');return this.#commit(r,v,this.#update(r,v,actor," AND \"state\"='migration-ready'"+reviewedPredicate),[this.#revision(r,actor,action)])}
+  async updateAmendment(r,v,actor,action){
+    next(r,v);
+    if(action==='OPERATING_SOURCE_ADMITTED'){
+      const admission=r.operatingSourceAdmission;
+      requireValue(r.state==='draft'&&r.proposal.basePolicyVersion==='1.5.0'&&r.proposal.targetPolicyVersion==='1.6.0'&&
+        admission?.admittedByActorId===actor&&admission.amendmentId===r.proposal.id&&admission.recordVersion===r.recordVersion&&
+        admission.reviewerPrincipalId!==actor&&admission.reviewerPrincipalId!==r.proposedByActorId&&
+        r.impactEvidenceIds.length===0&&r.migrationEvidenceIds.length===0,'Invalid operating source admission');
+      const guard=` AND "state"='draft' AND json_array_length(document,'$.impactEvidenceIds')=0
+        AND json_array_length(document,'$.migrationEvidenceIds')=0
+        AND EXISTS(SELECT 1 FROM "ProjectAuthority" a JOIN "Principal" p ON p.id=a."principalId"
+          WHERE a."projectId"='project:blueprint-os' AND a.role IN ('OWNER','REVIEWER') AND p.id=?
+          AND p.provider='github' AND p."providerSubject"=?)`;
+      return this.#commit(r,v,this.#update(r,v,actor,guard,[admission.reviewerPrincipalId,String(admission.reviewerGithubId)]),[this.#revision(r,actor,action)]);
+    }
+    requireValue(r.state==='ratification-ready'&&action==='RATIFICATION_OPENED','Unsupported amendment transition');
+    return this.#commit(r,v,this.#update(r,v,actor," AND \"state\"='migration-ready'"+reviewedPredicate),[this.#revision(r,actor,action)]);
+  }
   async appendEvidenceAndUpdate(e,r,v,actor,action){
     next(r,v);const transition={impact:['draft','impact-reviewed','impactEvidenceIds','IMPACT_REVIEW_COMPLETED'],migration:['impact-reviewed','migration-ready','migrationEvidenceIds','MIGRATION_PLAN_COMPLETED'],propagation:['published','propagating','propagationEvidenceIds','CONSTITUTION_PROPAGATION_STARTED'],verification:['propagating','verified','verificationEvidenceIds','CONSTITUTION_VERIFIED']}[e.kind];
     requireValue(transition&&e.amendmentId===r.proposal.id&&e.recordedByActorId===actor&&r.state===transition[1]&&action===transition[3]&&r[transition[2]]?.includes(e.id)&&/^sha256:[a-f0-9]{64}$/.test(e.digest),'Invalid evidence scope');

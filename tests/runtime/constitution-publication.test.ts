@@ -272,3 +272,57 @@ describe("GitHub explicit client identity and bounded rejection diagnostics",()=
   await expect(verifier.prepare(SHA,RUN)).rejects.toThrow(new TypeError(`Trusted GitHub evidence unavailable (403) [run; ${reason}]`));
  });
 });
+
+describe("Full Gate discovery uses the reviewed revision", () => {
+ const run = (id: number, overrides = {}) => ({
+  id, run_attempt: 1, head_sha: SHA, status: "completed", conclusion: "success",
+  path: ".github/workflows/ci.yml", event: "push",
+  repository: { full_name: "BlueDragon33/Software-Blueprint-Hub" }, ...overrides
+ });
+ const discovered = (runs: readonly ReturnType<typeof run>[], opts: { total?: number; skip?: number[] } = {}) => {
+  const prior = fixture();
+  const urls: string[] = [];
+  const http: typeof fetch = async (input, init) => {
+   const url = String(input); urls.push(url);
+   if (url.endsWith(`/actions/runs?head_sha=${SHA}&per_page=20`)) {
+    return Response.json({ total_count: opts.total ?? runs.length, workflow_runs: runs });
+   }
+   const jobRunId = url.match(/\/runs\/(\d+)\/attempts\/1\/jobs/)?.[1];
+   if (jobRunId && opts.skip?.includes(Number(jobRunId))) return Response.json({ jobs: [] });
+   if (jobRunId && jobRunId !== RUN) {
+    const response = await prior.http(url.replace(`/runs/${jobRunId}/`, `/runs/${RUN}/`), init);
+    const data = await response.json() as { jobs: Record<string, unknown>[] };
+    return Response.json({ jobs: data.jobs.map(job => ({ ...job, run_id: Number(jobRunId) })) });
+   }
+   return prior.http(input, init);
+  };
+  return { urls, verifier: new GitHubConstitutionPublicationVerifier({ http, runtimeRevision: ACTIVE, runtimePolicyVersion: "1.3.0" }) };
+ };
+
+ it("ignores another revision, pull requests, unfinished jobs and fast CI; reuses the verifier for the exact run", async () => {
+  const { verifier, urls } = discovered([
+   run(12345), run(12346), run(12347, { head_sha: ACTIVE }),
+   run(12348, { event: "pull_request" }), run(12349, { status: "in_progress" })
+  ], { skip: [12346] });
+  const selected = await verifier.findFullGateRun(SHA);
+  expect(selected).toBe(RUN);
+  expect(urls.filter(url => url.includes("/jobs")).map(url => url.match(/\/runs\/(\d+)/)?.[1]))
+    .toEqual(["12345", "12346"]);
+  expect(urls.some(url => url.includes("/zip"))).toBe(false);
+  expect((await verifier.prepare(SHA, selected)).attestation.ciRunId).toBe(RUN);
+ });
+ it("does not pick an arbitrary green run when two exact Full Gates exist", async () => {
+  const { verifier } = discovered([run(12345), run(12346)]);
+  await expect(verifier.findFullGateRun(SHA)).rejects.toThrow(/More than one complete Full Gate/);
+ });
+ it("blocks incomplete discovery and rejects an unbounded or caller-supplied revision", async () => {
+  const { verifier, urls } = discovered([run(12345)], { total: 25 });
+  await expect(verifier.findFullGateRun(SHA)).rejects.toThrow(/bounded set/);
+  await expect(verifier.findFullGateRun("https://example.invalid")).rejects.toThrow(/exact Git revision/);
+  expect(urls).toHaveLength(1);
+ });
+ it("reports missing CI evidence without rerunning anything", async () => {
+  const { verifier } = discovered([]);
+  await expect(verifier.findFullGateRun(SHA)).rejects.toThrow(/No complete Full Gate/);
+ });
+});

@@ -79,6 +79,7 @@ export interface ProjectReadinessSnapshot {
       | "verify-release";
     readonly label: string;
     readonly reason: string;
+    readonly targetId?: string;
   };
 }
 
@@ -220,7 +221,9 @@ export function summarizeProjectReadiness(
         input.workPackages
       )
     }))
-    .filter((item) => item.readiness.state === "blocked")
+    .filter((item) =>
+      item.workPackage.status === "blocked" || item.readiness.state === "blocked"
+    )
     .map((item) =>
       Object.freeze({
         id: item.workPackage.id,
@@ -266,6 +269,7 @@ export function summarizeProjectReadiness(
     const gate = missingRequired[0]!;
     nextAction = {
       kind: "define-gate",
+      targetId: gate.id,
       label: `Define required gate ${gate.id}`,
       reason:
         "The resolved blueprint requires this gate, but no canonical QualityGate record exists yet."
@@ -275,6 +279,7 @@ export function summarizeProjectReadiness(
     const gate = failedTracked[0]!;
     nextAction = {
       kind: "resolve-failed-gate",
+      targetId: gate.id,
       label: `Resolve failed gate: ${gate.name}`,
       reason:
         "A canonical QualityGate is in FAIL and must be resolved before readiness can advance."
@@ -284,16 +289,18 @@ export function summarizeProjectReadiness(
     const work = blockedWork[0]!;
     nextAction = {
       kind: "unblock-work",
+      targetId: work.id,
       label: `Unblock: ${work.title}`,
       reason:
         work.blockers[0]?.reason ??
-        "A Work Package is blocked by an unresolved dependency."
+        "The Work Package is explicitly blocked; inspect its existing record for the reason."
     };
   } else if (candidateTracked.length > 0) {
     state = "attention";
     const gate = candidateTracked[0]!;
     nextAction = {
       kind: "review-candidate",
+      targetId: gate.id,
       label: `Review candidate gate: ${gate.name}`,
       reason:
         "Candidate status indicates evidence exists or review is underway, but PASS has not been established."
@@ -303,6 +310,7 @@ export function summarizeProjectReadiness(
     const gate = notReadyTracked[0]!;
     nextAction = {
       kind: "prepare-gate",
+      targetId: gate.id,
       label: `Prepare gate: ${gate.name}`,
       reason:
         gate.evidenceCount === 0
@@ -316,6 +324,7 @@ export function summarizeProjectReadiness(
       .sort((a, b) => a.id.localeCompare(b.id))[0]!;
     nextAction = {
       kind: "continue-work",
+      targetId: work.id,
       label: `Continue: ${work.title}`,
       reason:
         "Required gates are not currently blocking, but canonical work remains incomplete."

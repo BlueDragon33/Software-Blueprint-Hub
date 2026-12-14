@@ -402,6 +402,150 @@
         },
         "meta": {
           "$ref": "#/$defs/RecordMeta"
+        },
+        "courseworkHandoff": {
+          "type": "object",
+          "required": [
+            "assignment",
+            "receipts"
+          ],
+          "properties": {
+            "assignment": {
+              "type": "object",
+              "required": [
+                "projectId",
+                "profileId",
+                "repository",
+                "domain",
+                "workId",
+                "sourceRevision",
+                "assignmentRevision",
+                "senderPrincipalId",
+                "recipientPrincipalId",
+                "recipientGrantId",
+                "assignmentId"
+              ],
+              "properties": {
+                "projectId": {
+                  "const": "project:application-management",
+                  "type": "string"
+                },
+                "profileId": {
+                  "const": "profile:application-management",
+                  "type": "string"
+                },
+                "repository": {
+                  "const": "BlueDragon33/Application-Management",
+                  "type": "string"
+                },
+                "domain": {
+                  "const": "coursework",
+                  "type": "string"
+                },
+                "workId": {
+                  "$ref": "#/$defs/Id"
+                },
+                "sourceRevision": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{40}$"
+                },
+                "assignmentRevision": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "senderPrincipalId": {
+                  "$ref": "#/$defs/Id"
+                },
+                "recipientPrincipalId": {
+                  "$ref": "#/$defs/Id"
+                },
+                "recipientGrantId": {
+                  "$ref": "#/$defs/Id"
+                },
+                "assignmentId": {
+                  "$ref": "#/$defs/Id"
+                }
+              },
+              "additionalProperties": false
+            },
+            "receipts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "stage",
+                  "receiptId",
+                  "priorReceiptId",
+                  "actorPrincipalId",
+                  "proofRef",
+                  "proofDigest"
+                ],
+                "properties": {
+                  "stage": {
+                    "enum": [
+                      "dispatched",
+                      "received",
+                      "returned"
+                    ]
+                  },
+                  "receiptId": {
+                    "$ref": "#/$defs/Id"
+                  },
+                  "priorReceiptId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 3,
+                    "maxLength": 160
+                  },
+                  "actorPrincipalId": {
+                    "$ref": "#/$defs/Id"
+                  },
+                  "proofRef": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "proofDigest": {
+                    "type": "string",
+                    "pattern": "^sha256:[a-f0-9]{64}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "recoveryOutcome": {
+              "type": "object",
+              "required": [
+                "status",
+                "returnReceiptId",
+                "evidenceId",
+                "evidenceDigest"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "PASS",
+                    "FAIL",
+                    "BLOCKED"
+                  ]
+                },
+                "returnReceiptId": {
+                  "$ref": "#/$defs/Id"
+                },
+                "evidenceId": {
+                  "$ref": "#/$defs/Id"
+                },
+                "evidenceDigest": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
