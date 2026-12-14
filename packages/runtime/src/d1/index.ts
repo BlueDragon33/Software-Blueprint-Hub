@@ -211,3 +211,4 @@ export type D1BlueprintServerRuntime=ReturnType<typeof createD1BlueprintServerRu
 
 export type { D1CanonicalBinding } from "@blueprint-os/persistence/d1";
 export { createRequestRuntimeScope } from "./request-runtime-scope.mjs";
+export {createCourseworkHumanOperator,type CourseworkHumanOperator,type CourseworkHumanDescriptor,type CourseworkHumanOperation,type CourseworkHumanResult} from "../coursework-human-operator.mjs";

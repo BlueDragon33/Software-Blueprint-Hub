@@ -1,3 +1,5 @@
+import { CourseworkHumanPanel } from "./coursework-human-panel";
+import { getCourseworkHumanOperator } from "../../../../src/server/runtime";
 import { CourseworkReceiptStatus } from "./coursework-receipt-status";
 import { NavSupportContinuation } from "./nav-support-continuation";
 import { createHash } from "node:crypto";
@@ -92,6 +94,8 @@ export default async function PromptPage({
     ? latest.sourceRevision !== currentSourceRevision
     : false;
 
+  const humanOperations = workspace.projectId === "project:application-management"
+    ? await getCourseworkHumanOperator()?.describe() ?? [] : [];
   const navStorageScope = createHash("sha256").update(JSON.stringify([workspace.actor.principalId, workspace.projectId])).digest("hex");
 
   return (
@@ -147,6 +151,7 @@ export default async function PromptPage({
       ) : null}
 
       <CourseworkReceiptStatus projectId={workspace.projectId} workPackages={source.workPackages} />
+      {humanOperations.length ? <CourseworkHumanPanel operations={humanOperations} /> : null}
 
       <section className="workspace-section" aria-label="Next Action canonical work queue">
         <div className="workspace-section-heading">

@@ -107,3 +107,42 @@ views, schema drift, API shape, stale D1 data, altered artifacts, reused
 approval, absent private binding and prohibited migration. The inventory was
 also tested against an isolated Workerd D1 with no business rows and then one
 synthetic credential row. Neither test runs against Cloudflare Preview.
+
+## Authenticated human host candidate (private Worker only)
+
+The existing AM Prompt Workspace can expose the Coursework human controls
+only when the separately approved isolated Worker has the host-owned
+`BLUEPRINT_M06_HUMAN_ENABLED=true`, native D1, and its exact compiled route
+revision. Ordinary Node and disabled Cloudflare hosts expose no controls.
+This source change opens no URL and creates no grant. Do not enable it on the
+serving Hub or in a shared Preview.
+
+- `BLUEPRINT_M06_ROUTE_PIN` contains the approved route decision ID, exact
+  compiled revision, audience, expiry and active policy version. It can be
+  provisioned before the case pin. `BLUEPRINT_M06_CASE_PIN`, when available,
+  must describe the same route, exact admitted work, profile, distinct
+  sender and recipient, issuer decision, workflow/key fingerprint and
+  recovery reference. No request may supply these pins.
+- Each authenticated Owner action shows the complete canonical decision scope
+  and a digest bound to the exact compiled revision and actor. The server
+  resolves the current session again and requires the exact explicit
+  confirmation; the existing decision writer rechecks identity, detail and
+  database predicates on the actual insert. A route decision and a case
+  decision are separate actions. Revocation remains available for the pinned
+  decisions after their expiry or if the proof source is unavailable. This
+  does not substitute deployment approval, workflow adoption, issuer
+  enrollment, reviewer authority or actual case proof.
+- The authenticated sender can dispatch only the pinned WorkPackage/version
+  and `BLUEPRINT_M06_DISPATCH_PROOF_REF` provided by the real private proof
+  source; the existing CAS and scope guards remain authoritative. The
+  distinct non-Owner reviewer can request readback only with PROJECT_REVIEW.
+  Review readback is evidence, never a verdict or Start authority.
+- Human operations never run the recipient RPC, and the recipient RPC still
+  rejects every human operation. The proof source must explicitly authorize
+  the actual reviewer identity for its exact signed case. AM's historical
+  signed snapshot admits only sender and recipient; the BP11 owning writer
+  must supply the authorized reviewer proof transport on the existing private
+  provider before independent readback. Do not masquerade as either actor.
+- Test only the new host boundary locally with synthetic fixtures before
+  independent review and authorized isolated deployment. No key, identity,
+  decision pin or proof is supplied by this document.

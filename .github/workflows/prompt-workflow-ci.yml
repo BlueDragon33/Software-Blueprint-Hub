@@ -116,7 +116,7 @@ jobs:
           EXPECTED_CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_CANDIDATE_REVISION"
-          node --test tests/application/coursework-scoped-recipient.candidate.test.mjs tests/persistence/coursework-recipient-d1.candidate.test.mjs experiments/d1-publication/coursework-private-entry.test.mjs experiments/m06-local/protected-server.test.mjs experiments/m06-local/maintenance-host-decision.test.mjs
+          node --test tests/application/coursework-scoped-recipient.candidate.test.mjs tests/persistence/coursework-recipient-d1.candidate.test.mjs experiments/d1-publication/coursework-private-entry.test.mjs experiments/m06-local/protected-server.test.mjs experiments/m06-local/maintenance-host-decision.test.mjs experiments/m06-local/human-operator.test.mjs
           pnpm exec vitest run tests/application/m06-private-d1-root.test.ts --fileParallelism=false
           pnpm exec vitest run --config experiments/d1-publication/vitest.d1.config.mts experiments/d1-publication/tests/coursework-workpackage-delta.test.ts
       - name: Candidate projection authorization and drift tests
