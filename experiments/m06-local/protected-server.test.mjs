@@ -38,24 +38,25 @@ function fixture(opts={}){
  const read=()=>JSON.parse(raw.prepare('SELECT document FROM WorkPackage').get().document);
  let beforeWrite=null,writeCount=0,privateAllowed=true,recoveryData=Buffer.from('isolated BLOCKED evidence; no real outcome asserted');
  const db={prepare(sql){const stmt=raw.prepare(sql);return {bind(...values){const named=Object.fromEntries(values.map((v,i)=>['?'+(i+1),v]));return {async first(){return stmt.get(named)},async run(){if(sql.includes('UPDATE "WorkPackage"')&&beforeWrite){const f=beforeWrite;beforeWrite=null;f()};const changes=Number(stmt.run(named).changes);writeCount+=changes;return {success:true,meta:{changes}}}}}}}};
- const sender={principalId:a.senderPrincipalId};const dispatchReceipt={stage:'dispatched',receiptId:'receipt:dispatch-fixture',priorReceiptId:null,actorPrincipalId:a.senderPrincipalId,proofRef:'proof:dispatch-fixture',proofDigest:hash('dispatch fixture')};
- const authority={async require(actor,project,action){if(actor.principalId!==sender.principalId||project!==a.projectId||!['PROJECT_MUTATE','PROJECT_READ'].includes(action))throw Error('denied');}};
+ const sender={principalId:a.senderPrincipalId},reviewer={principalId:'principal:independent-review-fixture'};const dispatchReceipt={stage:'dispatched',receiptId:'receipt:dispatch-fixture',priorReceiptId:null,actorPrincipalId:a.senderPrincipalId,proofRef:'proof:dispatch-fixture',proofDigest:hash('dispatch fixture')};
+ const authority={async require(actor,project,action){if(project!==a.projectId||!(action==='PROJECT_REVIEW'?actor.principalId===reviewer.principalId:action==='PROJECT_MUTATE'&&actor.principalId===sender.principalId))throw Error('denied');}};
  const secret=randomBytes(32);
- const ports={pin,runtimeRevision:pin.routeRevision,db,repository:{async findWorkPackageById(workId){return workId===a.workId?read():null}},authority,validateWorkPackage:w=>w.id===a.workId&&Number.isSafeInteger(w.meta.recordVersion),authorizePrivateCaller:async(ctx,op)=>privateAllowed&&ctx.recipientPrincipalId===a.recipientPrincipalId&&['read','prepare','submit'].includes(op),authorizeHuman:async(actor,ctx,op)=>actor?.principalId===sender.principalId&&ctx.workId===a.workId&&['dispatch','review'].includes(op),dispatchProofReader:{async readVerifiedReceipt(actor,ref,workId){return actor.principalId===sender.principalId&&ref===dispatchReceipt.proofRef&&workId===a.workId?{assignment:a,receipt:dispatchReceipt}:null}},recoverySource:async()=>({status:opts.recoveryStatus??'BLOCKED',evidenceId:'evidence:fixture',bytes:recoveryData}),sealKey:secret,clock:()=>now};
+ const ports={pin,runtimeRevision:pin.routeRevision,db,repository:{async findWorkPackageById(workId){return workId===a.workId?read():null}},authority,validateWorkPackage:w=>w.id===a.workId&&Number.isSafeInteger(w.meta.recordVersion),authorizePrivateCaller:async(ctx,op)=>privateAllowed&&ctx.recipientPrincipalId===a.recipientPrincipalId&&['read','prepare','submit'].includes(op),authorizeHuman:async(actor,ctx,op)=>actor?.principalId===(op==='review'?reviewer:sender).principalId&&ctx.workId===a.workId&&['dispatch','review'].includes(op),dispatchProofReader:{async readVerifiedReceipt(actor,ref,workId){return [sender.principalId,reviewer.principalId].includes(actor.principalId)&&ref===dispatchReceipt.proofRef&&workId===a.workId?{assignment:a,receipt:dispatchReceipt}:null}},recoverySource:async()=>({status:opts.recoveryStatus??'BLOCKED',evidenceId:'evidence:fixture',bytes:recoveryData}),sealKey:secret,clock:()=>now};
  let server=createCourseworkMaintenanceServer(ports);
  const context={...a,audience:pin.audience,issuerId:pin.issuerId,workflowDigest:pin.workflowDigest,keyFingerprint:pin.keyFingerprint,policyVersion:pin.policyVersion};
  const dispatch=()=>server.dispatch(sender,{workId:a.workId,expectedRecordVersion:1,receiptRef:dispatchReceipt.proofRef});
  const adapter=overrides=>createCourseworkMaintenanceRecipient({pin,readCurrent:c=>server.readCurrent(c),prepareProof:s=>server.prepareProof(s),submitRecipient:s=>server.submitRecipient(s),sign:async claims=>signer(claims).signature,clock:()=>now,...overrides});
  const intent=(stage,version,prior,changes={})=>signer({kind:'blueprint.coursework-recipient-prepare.v1',...a,audience:pin.audience,issuerId:pin.issuerId,workflowDigest:pin.workflowDigest,keyFingerprint:pin.keyFingerprint,policyVersion:pin.policyVersion,stage,operationId:'coursework-op:'+createHash('sha256').update(JSON.stringify([a.projectId,a.profileId,a.repository,a.domain,a.workId,a.assignmentId,a.sourceRevision,a.assignmentRevision,a.senderPrincipalId,a.recipientPrincipalId,a.recipientGrantId,stage])).digest('hex'),expectedRecordVersion:version,priorReceiptId:prior,recoveryReference:stage==='returned'?pin.recoveryReference:null,issuedAt:stamp(now),expiresAt:stamp(now+60000),...changes});
  const command=(proofRef,version,changes={})=>signer({kind:'blueprint.coursework-recipient.v1',projectId:a.projectId,domain:a.domain,audience:pin.audience,workflowDigest:pin.workflowDigest,principalId:a.recipientPrincipalId,workId:a.workId,expectedRecordVersion:version,receiptRef:proofRef,issuedAt:stamp(now),expiresAt:stamp(now+60000),...changes});
- return {raw,pin,a,context,ports,db,dispatch,adapter,intent,command,read,sender,dispatchReceipt,get server(){return server},get writes(){return writeCount},restart(){server=createCourseworkMaintenanceServer(ports)},denyPrivate(){privateAllowed=false},race(fn){beforeWrite=fn},revoke(kind){const route=kind==='route';audit('audit:revoke-'+kind,route?'M06_COURSEWORK_ROUTE_REVOKE':'M06_COURSEWORK_CASE_REVOKE',{decisionId:route?pin.routeDecisionId:a.recipientGrantId},route?null:a.recipientPrincipalId)},changeRecovery(){recoveryData=Buffer.from('changed result')},dropProfile(){raw.exec('DELETE FROM ProjectProfile')},replacePrior(){const w=read();w.courseworkHandoff.receipts[0].receiptId='receipt:substituted';exec('UPDATE WorkPackage SET document=?',JSON.stringify(w))},close(){raw.close()}};
+ return {raw,pin,a,context,ports,db,dispatch,adapter,intent,command,read,sender,reviewer,dispatchReceipt,get server(){return server},get writes(){return writeCount},restart(){server=createCourseworkMaintenanceServer(ports)},denyPrivate(){privateAllowed=false},race(fn){beforeWrite=fn},revoke(kind){const route=kind==='route';audit('audit:revoke-'+kind,route?'M06_COURSEWORK_ROUTE_REVOKE':'M06_COURSEWORK_CASE_REVOKE',{decisionId:route?pin.routeDecisionId:a.recipientGrantId},route?null:a.recipientPrincipalId)},changeRecovery(){recoveryData=Buffer.from('changed result')},dropProfile(){raw.exec('DELETE FROM ProjectProfile')},replacePrior(){const w=read();w.courseworkHandoff.receipts[0].receiptId='receipt:substituted';exec('UPDATE WorkPackage SET document=?',JSON.stringify(w))},close(){raw.close()}};
 }
 const withFixture=async(opts,fn)=>{const f=fixture(opts);try{await fn(f)}finally{f.close()}};
 test('new private composition: signed receive/return, restart without reservation store, independent readback',()=>withFixture({},async f=>{
  assert.equal((await f.dispatch()).ok,true);
  const run=f.adapter({prepareProof:async signed=>{const p=await f.server.prepareProof(signed);f.restart();return p}});
  assert.equal((await run('received')).recordVersion,3);assert.equal((await run('returned')).recordVersion,4);assert.equal((await run('returned')).replayed,true);
- const observed=await f.server.readBack(f.sender);assert.deepEqual(observed.receipts.map(x=>x.stage),['dispatched','received','returned']);assert.equal(observed.recoveryOutcome.status,'BLOCKED');assert.equal(observed.startEligible,false);assert.equal(f.read().title,'Preserve me');assert.equal(f.writes,3);
+ assert.equal(await f.server.readBack(f.sender),null);
+ const observed=await f.server.readBack(f.reviewer);assert.deepEqual(observed.receipts.map(x=>x.stage),['dispatched','received','returned']);assert.equal(observed.recoveryOutcome.status,'BLOCKED');assert.equal(observed.startEligible,false);assert.equal(f.read().title,'Preserve me');assert.equal(f.writes,3);
 }));
 test('issuer allow is not the independent case grant or route decision',async()=>{for(const opts of [{noGrant:true},{noRoute:true}])await withFixture(opts,async f=>{assert.equal((await f.dispatch()).ok,false);assert.equal(f.writes,0)})});
 test('same signed prepare is stateless/idempotent; competing signed submissions append only once',()=>withFixture({},async f=>{
@@ -91,3 +92,37 @@ test('proof deadline at atomic SQL cannot be extended by a newly signed submit',
  f.race(()=>{const remaining=expires-Date.now()+20;if(remaining>0)Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,remaining)});
  assert.equal((await f.server.submitRecipient(f.command(p.receiptRef,2))).ok,false);assert.equal(f.read().meta.recordVersion,2);assert.equal(f.writes,1);
 }));
+
+test('B01: authenticated provider reads an exact authorized case before its first receipt; zero writes',()=>withFixture({},async f=>{
+ const selector={projectId:f.a.projectId,workId:f.a.workId,assignmentId:f.a.assignmentId};
+ const server=createCourseworkMaintenanceServer({...f.ports,authorizePreDispatch:async()=>true});
+ assert.equal(await server.readCurrent(f.context),null);
+ const row=await server.readBeforeDispatch(selector);
+ assert.deepEqual(row,{assignment:f.a,recordVersion:1,receipts:[]});
+ assert.equal(f.writes,0);
+ assert.equal(f.read().courseworkHandoff,undefined);
+ assert.equal(await server.readBeforeDispatch({...selector,workId:'work:elsewhere'}),null);
+ assert.equal(await server.readBeforeDispatch({...selector,actor:'principal:spoof'}),null);
+ assert.equal(await f.server.readBeforeDispatch(selector),null);
+ assert.equal(await f.dispatch().then(x=>x.ok),true);
+ assert.equal(await server.readBeforeDispatch(selector),null);
+ assert.equal((await server.readCurrent(f.context)).receipts.length,1);
+}));
+test('B01: missing, revoked or expired authorization, stale row and data mismatch all deny',async()=>{
+ for(const opts of [{noRoute:true},{noGrant:true},{pin:{grantExpiresAt:stamp(Date.now()-1000)}},{pin:{routeExpiresAt:stamp(Date.now()-1000)}}])
+  await withFixture(opts,async f=>{
+   const server=createCourseworkMaintenanceServer({...f.ports,authorizePreDispatch:async()=>true});
+   assert.equal(await server.readBeforeDispatch({projectId:f.a.projectId,workId:f.a.workId,assignmentId:f.a.assignmentId}),null);
+   assert.equal(f.writes,0);
+  });
+ for(const change of [f=>f.revoke('route'),f=>f.revoke('case'),f=>f.raw.exec('UPDATE WorkPackage SET recordVersion=2'),
+  f=>f.raw.exec(`UPDATE WorkPackage SET document=json_set(document,'$.id','work:elsewhere')`),
+  f=>f.raw.exec(`UPDATE WorkPackage SET document=json_set(document,'$.courseworkHandoff',json('null'))`),
+  f=>f.raw.exec(`UPDATE WorkPackage SET status='completed'`)])
+  await withFixture({},async f=>{
+   const server=createCourseworkMaintenanceServer({...f.ports,authorizePreDispatch:async()=>true});
+   change(f);
+   assert.equal(await server.readBeforeDispatch({projectId:f.a.projectId,workId:f.a.workId,assignmentId:f.a.assignmentId}),null);
+   assert.equal(f.writes,0);
+  });
+});

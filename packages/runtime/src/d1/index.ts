@@ -160,6 +160,8 @@ export function createD1BlueprintServerRuntime(db:D1CanonicalBinding,publication
     return createCourseworkMaintenanceServer({
       pin: config.pin, runtimeRevision: build, db: scopedDb, repository: workRepository, authority,
       validateWorkPackage: config.validateWorkPackage, authorizePrivateCaller: config.authorizePrivateCaller,
+      ...(config.authorizePreDispatch ? {authorizePreDispatch: config.authorizePreDispatch} : {}),
+      ...(config.authorizePostDispatch ? {authorizePostDispatch: config.authorizePostDispatch} : {}),
       authorizeHuman: config.authorizeHuman, dispatchProofReader: config.dispatchProofReader,
       recoverySource: config.recoverySource, sealKey: config.sealKey
     });
@@ -212,3 +214,4 @@ export type D1BlueprintServerRuntime=ReturnType<typeof createD1BlueprintServerRu
 export type { D1CanonicalBinding } from "@blueprint-os/persistence/d1";
 export { createRequestRuntimeScope } from "./request-runtime-scope.mjs";
 export {createCourseworkHumanOperator,type CourseworkHumanOperator,type CourseworkHumanDescriptor,type CourseworkHumanOperation,type CourseworkHumanResult} from "../coursework-human-operator.mjs";
+export {createCourseworkPreDispatchProofPort} from "../coursework-predispatch-port.mjs";

@@ -61,19 +61,22 @@ export function createCourseworkHumanOperator({env,buildRevision,runtime,resolve
     return false;
   }
   const actions={"route-allow":"M06_COURSEWORK_ROUTE_ALLOW","case-allow":"M06_COURSEWORK_CASE_ALLOW","route-revoke":"M06_COURSEWORK_ROUTE_REVOKE","case-revoke":"M06_COURSEWORK_CASE_REVOKE"};
-  function hostConfig(proofActor){
+  function hostConfig(operation){
     const r=parse(env.BLUEPRINT_M06_RECOVERY_PIN,2048);
-    const binding=env.BLUEPRINT_M06_PROOF_BINDING, seal=env.BLUEPRINT_M06_SEAL_KEY;
+    const binding=operation==="dispatch"?env.BLUEPRINT_M06_DISPATCH_PROOF_BINDING:operation==="review"?env.BLUEPRINT_M06_REVIEW_PROOF_BINDING:null;
+    const seal=env.BLUEPRINT_M06_SEAL_KEY;
     if(!r||Object.keys(r).length!==2||!id(r.evidenceId)||!/^sha256:[a-f0-9]{64}$/.test(r.evidenceDigest)||
        typeof seal!=="string"||!/^[A-Za-z0-9_-]{43}$/.test(seal)||!binding||typeof binding.fetch!=="function"||binding.fetch===globalThis.fetch)return null;
-    const sealKey=Buffer.from(seal,"base64url"),reader=createProofReader(binding);
+    const sealKey=Buffer.from(seal,"base64url"),reader=createProofReader({async fetch(request){
+      if(request.url!=="https://coursework-proof.internal/receipt")return new Response(null,{status:403});
+      const response=await binding.fetch(request);
+      const attestation=response.headers.get("x-m06-attestation");
+      return attestation==="maintenance-dispatch.v1"||(operation==="review"&&attestation==="maintenance-return-review.v1")
+        ?response:new Response(null,{status:403});
+    }});
     if(sealKey.length!==32||sealKey.toString("base64url")!==seal||typeof reader?.readVerifiedReceipt!=="function"||typeof reader?.readAuthorizedRecoveryArtifact!=="function")return null;
-    return {pin:cp,sealKey,validateWorkPackage,dispatchProofReader:reader,
-      async recoverySource({assignment,returnReceiptId}){
-        if(!proofActor||cp.recoveryReuseAuthorized!==true||!before(cp.grantExpiresAt)||!before(route.expiresAt))return null;
-        const bytes=await reader.readAuthorizedRecoveryArtifact(proofActor,{...assignment,returnReceiptId,status:"PASS",...r});
-        return bytes instanceof Uint8Array&&"sha256:"+createHash("sha256").update(bytes).digest("hex")===r.evidenceDigest?{status:"PASS",evidenceId:r.evidenceId,bytes}:null;
-      }};
+    // No human operation needs raw independent recovery bytes.
+    return {pin:cp,sealKey,validateWorkPackage,dispatchProofReader:reader,recoverySource:async()=>null};
   }
   return Object.freeze({
     async describe(){
@@ -81,7 +84,7 @@ export function createCourseworkHumanOperator({env,buildRevision,runtime,resolve
         const actor=await resolve(),out=[];
         for(const op of [...Object.keys(actions),"dispatch","review"]){
           if(!await permitted(actor,op))continue;
-          if((op==="dispatch"||op==="review")&&!hostConfig())continue;
+          if((op==="dispatch"||op==="review")&&!hostConfig(op))continue;
           const d=describe(actor,op);
           if(d)out.push({operation:op,confirmationDigest:digest(d),scope:d});
         }
@@ -109,7 +112,7 @@ export function createCourseworkHumanOperator({env,buildRevision,runtime,resolve
             await writer.recordRevoke({kind:operation==="route-revoke"?"route":"case",decisionId:d.detail.decisionId,revocationId:d.decisionId});
           return ok?{ok:true,operation,decisionId:d.decisionId}:denied();
         }
-        const config=hostConfig(actor);
+        const config=hostConfig(operation);
         if(!config||!await current())return denied();
         const operator=runtime.bindPrivateCourseworkMaintenanceHost({config,resolvePrivateActor:async()=>null,
           resolveHumanActor:async op=>op===(operation==="dispatch"?"dispatch":"review")?current():null,
@@ -117,7 +120,15 @@ export function createCourseworkHumanOperator({env,buildRevision,runtime,resolve
             context.projectId===project&&context.workId===cp.workId&&op===(operation==="dispatch"?"dispatch":"review")&&!!await current()});
         if(operation==="dispatch")return await operator.human.dispatch({workId:cp.workId,expectedRecordVersion:cp.assignmentRevision,receiptRef:d.detail.receiptRef});
         const receipt=await operator.human.readBack();
-        return receipt?{ok:true,operation,receipt}:denied();
+        if(!receipt||receipt.workId!==cp.workId||receipt.receipts[0]?.stage!=="dispatched"||
+           receipt.receipts[0].proofRef!==env.BLUEPRINT_M06_DISPATCH_PROOF_REF||!await current())return denied();
+        const outcome=receipt.recoveryOutcome;
+        if(receipt.receipts.length===3){
+          const expected=parse(env.BLUEPRINT_M06_RECOVERY_PIN,2048);
+          if(cp.recoveryReuseAuthorized!==true||outcome?.status!=="PASS"||
+             outcome.evidenceId!==expected.evidenceId||outcome.evidenceDigest!==expected.evidenceDigest)return denied();
+        }
+        return {ok:true,operation,receipt};
       }catch{return denied();}
     }
   });

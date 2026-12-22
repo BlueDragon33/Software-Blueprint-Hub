@@ -43,17 +43,19 @@ async function bounded(response) {
  */
 export function createCourseworkPrivateProofReader(binding) {
   if (!binding || typeof binding.fetch !== "function" || binding.fetch === globalThis.fetch) return null;
-  async function call(actor, op, workId, input, binary=false) {
+  async function call(actor, op, workId, input, binary=false,proofUntil=null,expectedMarker=null) {
     if (!id(actor?.principalId) || !id(workId)) return null;
     const type=binary?"application/octet-stream":"application/json";
     try {
       const response=await binding.fetch(new Request(origin+"/"+op,{
-        method:"POST",redirect:"manual",headers:{accept:type,"content-type":"application/json"},
+        method:"POST",redirect:"manual",headers:{accept:type,"content-type":"application/json",...(proofUntil===null?{}:{"x-m06-proof-until":String(proofUntil)})},
         signal:AbortSignal.timeout(8000),
         body:JSON.stringify({projectId,profileId,repository,domain,workId,principalId:actor.principalId,input})
       }));
       if (response.status !== 200 || response.redirected ||
           response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== type) return null;
+      if(proofUntil!==null&&response.headers.get("x-m06-attestation")!=="maintenance-recovery.v2")return null;
+      if(expectedMarker!==null&&response.headers.get("x-m06-attestation")!==expectedMarker)return null;
       const bytes=await bounded(response);
       if (!bytes || binary) return bytes;
       const e=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
@@ -75,12 +77,25 @@ export function createCourseworkPrivateProofReader(binding) {
         result.domain!==domain||!id(result.principalId)||result.principalId===value.senderPrincipalId||!id(result.grantId))return null;
       return result;
     },
-    async readVerifiedReceipt(actor,receiptRef,workId) {
+    async readVerifiedReceipt(actor,receiptRef,workId,{returned=false}={}) {
       if(!id(receiptRef))return null;
-      const value=await call(actor,"receipt",workId,{receiptRef});
+      const value=await call(actor,"receipt",workId,{receiptRef},false,null,returned?"maintenance-return-review.v1":null);
       if(!scope(value?.assignment)||value.assignment.workId!==workId||
         !hex(value.assignment.sourceRevision)||value.receipt?.proofRef!==receiptRef)return null;
       return value;
+    },
+    async readStagedRecoveryArtifact(actor,e,proofUntil,now=Date.now()) {
+      if(!scope(e)||e.status!=="PASS"||!hex(e.sourceRevision)||!id(e.assignmentId)||
+        !Number.isSafeInteger(e.assignmentRevision)||e.assignmentRevision<1||
+        !Number.isSafeInteger(e.recordVersion)||e.recordVersion!==e.assignmentRevision+2||
+        !id(e.receivedReceiptId)||!id(e.returnReceiptId)||!id(e.evidenceId)||!digest(e.evidenceDigest)||
+        !Number.isSafeInteger(proofUntil)||proofUntil<=now)return null;
+      const bytes=await call(actor,"recovery",e.workId,{sourceRevision:e.sourceRevision,assignmentId:e.assignmentId,
+        assignmentRevision:e.assignmentRevision,returnReceiptId:e.returnReceiptId,evidenceId:e.evidenceId,
+        evidenceDigest:e.evidenceDigest,receivedReceiptId:e.receivedReceiptId,recordVersion:e.recordVersion},true,proofUntil);
+      if(!bytes)return null;
+      const observed=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),x=>x.toString(16).padStart(2,"0")).join("");
+      return "sha256:"+observed===e.evidenceDigest?bytes:null;
     },
     async readAuthorizedRecoveryArtifact(actor,e) {
       if(!scope(e)||e.status!=="PASS"||!hex(e.sourceRevision)||!id(e.assignmentId)||

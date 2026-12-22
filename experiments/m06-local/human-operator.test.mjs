@@ -10,7 +10,7 @@ function fixture(){
  const key=generateKeyPairSync("ed25519").publicKey,raw=Buffer.from("test-only recovery bytes");
  const route={routeDecisionId:"audit:fixture-route",routeRevision:build,routeExpiresAt:stamp(now+90000),audience:"runtime:m06-fixture",policyVersion:"1.5.0"};
  const pin={...route,projectId:project,profileId:"profile:application-management",repository:"BlueDragon33/Application-Management",domain:"coursework",sourceRevision:"a".repeat(40),assignmentRevision:1,assignmentId:"assignment:fixture",workId:"work:fixture",senderPrincipalId:sender,recipientPrincipalId:recipient,principalId:recipient,recipientGrantId:"audit:fixture-case",issuerDecisionId:"workflow-issuer:fixture",issuerId:"fixture",workflowDigest:hash("fixture-workflow"),keyFingerprint:hash(key.export({type:"spki",format:"der"})),publicKeyPem:key.export({type:"spki",format:"pem"}),grantExpiresAt:stamp(now+60000),recoveryReuseAuthorized:true,recoveryReference:{repository:"BlueDragon33/Software-Blueprint-Hub",revision:"c".repeat(40),gitBlob:"d".repeat(40),path:"experiments/d1-publication/M06-coursework-browser-receipt.json"}};
- const bindings={fetch(){}},env={BLUEPRINT_M06_HUMAN_ENABLED:"true",BLUEPRINT_M06_PRIVATE_ENABLED:"true",BLUEPRINT_PERSISTENCE_PROVIDER:"d1",BLUEPRINT_M06_ROUTE_PIN:JSON.stringify(route),BLUEPRINT_M06_CASE_PIN:JSON.stringify(pin),BLUEPRINT_M06_DISPATCH_PROOF_REF:"proof:fixture",BLUEPRINT_M06_RECOVERY_PIN:JSON.stringify({evidenceId:"evidence:fixture",evidenceDigest:hash(raw)}),BLUEPRINT_M06_SEAL_KEY:randomBytes(32).toString("base64url"),BLUEPRINT_M06_PROOF_BINDING:bindings};
+ const bindings={fetch(){}},env={BLUEPRINT_M06_HUMAN_ENABLED:"true",BLUEPRINT_M06_PRIVATE_ENABLED:"true",BLUEPRINT_PERSISTENCE_PROVIDER:"d1",BLUEPRINT_M06_ROUTE_PIN:JSON.stringify(route),BLUEPRINT_M06_CASE_PIN:JSON.stringify(pin),BLUEPRINT_M06_DISPATCH_PROOF_REF:"proof:fixture",BLUEPRINT_M06_RECOVERY_PIN:JSON.stringify({evidenceId:"evidence:fixture",evidenceDigest:hash(raw)}),BLUEPRINT_M06_SEAL_KEY:randomBytes(32).toString("base64url"),BLUEPRINT_M06_DISPATCH_PROOF_BINDING:bindings,BLUEPRINT_M06_REVIEW_PROOF_BINDING:bindings};
  const runtime={authority:{async canExerciseConstitutionalAuthority(a){return ownerRole&&a.principalId===owner},async can(a,p,op){return projectRole&&p===project&&((a.principalId===sender&&op==="PROJECT_MUTATE")||(a.principalId===reviewer&&op==="PROJECT_REVIEW"));}},
   bindPrivateCourseworkDecisionAuthority(ports){
     const write=async(action,id,target,detail)=>{
@@ -30,9 +30,9 @@ function fixture(){
       const a=await ports.resolveHumanActor(op);assert.equal(await ports.resolvePrivateActor("read"),null);
       return a&&await ports.authorizeHuman(a,{projectId:project,workId:pin.workId},op);
     };
-    return {human:{async dispatch(input){if(!await verify("dispatch"))return {ok:false,reason:"denied"};hostCalls.push(["dispatch",input]);return {ok:true,workId:input.workId,recordVersion:2}},async readBack(){if(!await verify("review"))return null;const recovery=await ports.config.recoverySource({assignment:courseworkMaintenanceCaseDetails(pin).assignment,returnReceiptId:"receipt:fixture-return"});assert.equal(recovery.status,"PASS");hostCalls.push(["review"]);return {workId:pin.workId,receipts:[],startEligible:false};}}};
+    return {human:{async dispatch(input){if(!await verify("dispatch"))return {ok:false,reason:"denied"};hostCalls.push(["dispatch",input]);return {ok:true,workId:input.workId,recordVersion:2}},async readBack(){if(!await verify("review"))return null;const recovery=await ports.config.recoverySource({assignment:courseworkMaintenanceCaseDetails(pin).assignment,returnReceiptId:"receipt:fixture-return"});assert.equal(recovery,null);await ports.config.dispatchProofReader.readVerifiedReceipt(await ports.resolveHumanActor("review"),env.BLUEPRINT_M06_DISPATCH_PROOF_REF,pin.workId);hostCalls.push(["review"]);return {workId:pin.workId,receipts:[{stage:"dispatched",proofRef:env.BLUEPRINT_M06_DISPATCH_PROOF_REF}],startEligible:false};}}};
   }};
- const args={env,buildRevision:build,runtime,resolveActor:async()=>who?{principalId:who}:null,createProofReader:b=>b===bindings?{readVerifiedReceipt(){},async readAuthorizedRecoveryArtifact(actor){proofActors.push(actor.principalId);return raw}}:null,validateWorkPackage:()=>true,clock:()=>now};
+ const args={env,buildRevision:build,runtime,resolveActor:async()=>who?{principalId:who}:null,createProofReader:b=>typeof b.fetch==="function"?{readVerifiedReceipt(actor){proofActors.push(actor.principalId)},async readAuthorizedRecoveryArtifact(){assert.fail("human raw recovery")}}:null,validateWorkPackage:()=>true,clock:()=>now};
  return {args,env,pin,writerCalls,hostCalls,proofActors,setActor:v=>who=v,setClock:v=>now=v,revokeRole:()=>projectRole=false,revokeOwner:()=>ownerRole=false,tamper:()=>decisionTamper=true,changeOwner:()=>changeOwner=true};
 }
 const receiver=recipient;
@@ -64,7 +64,7 @@ test("owner role loss, session switch and canonical writer digest mismatch deny"
  const f2=fixture(),o2=operator(f2),d2=await pick(o2,"route-allow");f2.changeOwner();assert.equal((await run(o2,d2)).ok,false);assert.equal(f2.writerCalls.length,0);
 });
 test("expired allow and proof absence do not prevent explicit revoke",async()=>{
- const f=fixture(),o=operator(f);f.setClock(Date.parse(f.pin.routeExpiresAt)+1);delete f.env.BLUEPRINT_M06_PROOF_BINDING;
+ const f=fixture(),o=operator(f);f.setClock(Date.parse(f.pin.routeExpiresAt)+1);delete f.env.BLUEPRINT_M06_DISPATCH_PROOF_BINDING;
  assert.equal(await pick(o,"route-allow"),undefined);assert.equal((await run(o,await pick(o,"case-revoke"))).ok,true);assert.equal((await run(o,await pick(o,"route-revoke"))).ok,true);
 });
 test("only pinned authenticated sender can dispatch exact command; independent reviewer only reads",async()=>{
@@ -75,7 +75,7 @@ test("only pinned authenticated sender can dispatch exact command; independent r
  assert.deepEqual(f.proofActors,[reviewer]);f.revokeRole();assert.equal((await run(o,r)).ok,false);assert.deepEqual(f.hostCalls,[["dispatch",{workId:f.pin.workId,expectedRecordVersion:f.pin.assignmentRevision,receiptRef:"proof:fixture"}],["review"]]);
 });
 test("no usable private binding or private enable cannot expose dispatch/review",async()=>{
- const f=fixture();f.setActor(sender);let o=operator(f);const d=await pick(o,"dispatch");f.env.BLUEPRINT_M06_PROOF_BINDING={fetch:globalThis.fetch};
+ const f=fixture();f.setActor(sender);let o=operator(f);const d=await pick(o,"dispatch");f.env.BLUEPRINT_M06_DISPATCH_PROOF_BINDING={fetch:globalThis.fetch};
  assert.equal((await run(o,d)).ok,false);assert.deepEqual(await o.describe(),[]);
  f.env.BLUEPRINT_M06_PRIVATE_ENABLED="false";assert.deepEqual(await o.describe(),[]);assert.equal(f.hostCalls.length,0);
 });

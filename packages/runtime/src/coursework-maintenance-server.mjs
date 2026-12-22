@@ -16,7 +16,7 @@ const same=(a,b,keys)=>!!a&&!!b&&keys.every(k=>a[k]===b[k]);
 const receiptKeys=["stage","receiptId","priorReceiptId","actorPrincipalId","proofRef","proofDigest"];
 const outcomeKeys=["status","returnReceiptId","evidenceId","evidenceDigest"];
 const rejected=()=>Object.freeze({ok:false,reason:"PROTECTED_M06_ROUTE_DENIED"});
-export function createCourseworkMaintenanceServer({pin,db,repository,authority,validateWorkPackage,authorizePrivateCaller,authorizeHuman,dispatchProofReader,recoverySource,sealKey,runtimeRevision,clock=Date.now}){
+export function createCourseworkMaintenanceServer({pin,db,repository,authority,validateWorkPackage,authorizePrivateCaller,authorizePreDispatch,authorizePostDispatch,authorizeHuman,dispatchProofReader,recoverySource,sealKey,runtimeRevision,clock=Date.now}){
   const details=courseworkMaintenanceCaseDetails(pin),a=details.assignment,ak=Object.keys(a);
   if(runtimeRevision!==pin.routeRevision||![authorizePrivateCaller,authorizeHuman,recoverySource,clock].every(f=>typeof f==="function")||typeof repository?.findWorkPackageById!=="function"||typeof authority?.require!=="function"||typeof dispatchProofReader?.readVerifiedReceipt!=="function"||!(sealKey instanceof Uint8Array)||sealKey.byteLength<32)throw new TypeError("M06_PROTECTED_BINDING_REQUIRED");
   const key=Buffer.from(sealKey),ref=details.grant.recoveryReference;
@@ -51,11 +51,14 @@ export function createCourseworkMaintenanceServer({pin,db,repository,authority,v
       return structuredClone({assignment:a,recordVersion:w.meta.recordVersion,receipts:h.receipts,recoveryOutcome:h.recoveryOutcome,operatingRouteApproved:true,routeExpiresAt:Date.parse(config.routeExpiresAt),recoveryReuseAuthorized:config.recoveryReuseAuthorized,grant:{grantId:a.recipientGrantId,principalId:a.recipientPrincipalId,audience:config.audience,issuerId:config.issuerId,workflowDigest:config.workflowDigest,keyFingerprint:config.keyFingerprint,policyVersion:"1.5.0",active:true,issuerAllowed:true,workflowAdopted:true,distinctFromSystemOwner:true,expiresAt:Date.parse(config.grantExpiresAt)}});
     }catch{return null;}
   }
-  async function recovery(){
-    if(config.recoveryReuseAuthorized!==true)return null;
+  async function recovery(w,proofUntil=deadline){
+    const rs=w?.courseworkHandoff?.receipts;
+    if(config.recoveryReuseAuthorized!==true||rs?.length!==2||rs[1]?.stage!=="received"||
+       !Number.isSafeInteger(proofUntil)||proofUntil<=clock())return null;
     // Source port must authenticate the independent verifier and retrieve actual
     // bytes bound to this assignment and return id. No status from AM/client.
-    const x=await recoverySource(Object.freeze({assignment:a,recoveryReference:ref,returnReceiptId:receiptId("returned")}));
+    const x=await recoverySource(Object.freeze({assignment:a,recoveryReference:ref,returnReceiptId:receiptId("returned"),
+      receivedReceiptId:rs[1].receiptId,recordVersion:w.meta.recordVersion,proofUntil}));
     if(!["PASS","FAIL","BLOCKED"].includes(x?.status)||!id(x.evidenceId)||!(x.bytes instanceof Uint8Array)||x.bytes.byteLength===0||x.bytes.byteLength>16384)return null;
     const bytes=Buffer.from(x.bytes),outcome={status:x.status,returnReceiptId:receiptId("returned"),evidenceId:x.evidenceId,evidenceDigest:"sha256:"+digest(bytes)};
     if(x.status==="PASS"&&!verifyCourseworkRecoveryEvidence(bytes,{...a,...outcome})?.verified)return null;
@@ -74,7 +77,10 @@ export function createCourseworkMaintenanceServer({pin,db,repository,authority,v
     const p=parse(value);if(!p||!validChain(w)||(!stored&&clock()>=p.until))return null;
     const rs=w.courseworkHandoff.receipts,i=stages.indexOf(p.stage);
     if(stored?(rs.length<=i||rs[i].proofRef!==value||p.version>=w.meta.recordVersion||p.version<a.assignmentRevision+i):(rs.length!==i||w.meta.recordVersion!==p.version))return null;
-    const prior=rs[i-1].receiptId,rec=p.stage==="returned"?await recovery():null;
+    const prior=rs[i-1].receiptId;
+    // The provider independently revalidates the attestation on reviewer lookup.
+    // Reconstruct the sealed outcome locally. Never give the human recovery access.
+    const rec=p.stage!=="returned"?null:stored?{outcome:w.courseworkHandoff.recoveryOutcome}:await recovery(w,p.until);
     if(p.stage==="returned"&&!rec)return null;
     const expected=mac(p.stage,p.version,p.until,prior,rec?.outcome);
     if(!timingSafeEqual(Buffer.from(expected),Buffer.from(p.signature)))return null;
@@ -87,8 +93,13 @@ export function createCourseworkMaintenanceServer({pin,db,repository,authority,v
     // deadline. Reconstruct from the current WorkPackage before append.
     const w=await current(),i=stages.indexOf(req.stage),until=Date.parse(req.verifiedDeadline);
     if(!w||i<1||w.meta.recordVersion!==req.expectedRecordVersion||w.courseworkHandoff.receipts.length!==i||w.courseworkHandoff.receipts.at(-1).receiptId!==req.priorReceiptId||req.operationId!=="coursework-op:"+stable(req.stage)||!Number.isSafeInteger(until)||until>deadline||until<=clock())return null;
-    const rec=req.stage==="returned"?await recovery():null;
-    if(req.stage==="returned"&&!rec)return null;
+    const rec=req.stage==="returned"?await recovery(w,until):null;
+    if(req.stage==="returned"){
+      if(!rec||!await guard("prepare"))return null;
+      const latest=await current();
+      if(latest?.meta.recordVersion!==req.expectedRecordVersion||clock()>=until||
+         JSON.stringify(latest.courseworkHandoff)!==JSON.stringify(w.courseworkHandoff))return null;
+    }
     const proofRef=sealed(req.stage,req.expectedRecordVersion,until,req.priorReceiptId,rec?.outcome);
     return {workId:a.workId,assignmentId:a.assignmentId,principalId:a.recipientPrincipalId,stage:req.stage,operationId:req.operationId,expectedRecordVersion:req.expectedRecordVersion,receiptRef:proofRef};
   }});
@@ -99,18 +110,42 @@ export function createCourseworkMaintenanceServer({pin,db,repository,authority,v
     const w=await current();return w?envelope(proofRef,w):null;
   },async readAuthorizedRecoveryArtifact(actor,expected){
     if(actor.principalId!==a.recipientPrincipalId||!same(expected,a,ak))return null;
-    const r=await recovery();return same(r?.outcome,expected,outcomeKeys)?r.bytes:null;
+    const w=await current();
+    const r=await recovery(w);return same(r?.outcome,expected,outcomeKeys)?r.bytes:null;
   }};
   const store=new CourseworkWorkPackageStore(repository,authority,reader,lane),submit=createCourseworkRecipientCommand(store,config,clock);
   return Object.freeze({readCurrent,
+    // Do not widen the recipient's post-dispatch read or accept a caller identity from JSON.
+    async readBeforeDispatch(input){try{
+      const selector=Object.freeze({projectId:a.projectId,workId:a.workId,assignmentId:a.assignmentId});
+      const before=()=>Number.isSafeInteger(clock())&&clock()<deadline;
+      if(!input||typeof input!=="object"||Object.keys(input).length!==3||!same(input,selector,Object.keys(selector))||typeof authorizePreDispatch!=="function"||
+        !before()||await authorizePreDispatch(selector)!==true||!before())return null;
+      const row=await lane.readBeforeDispatch();
+      return row&&before()?structuredClone(row):null;
+    }catch{return null;}},
+    async readAfterDispatch(input){try{
+      const selector=Object.freeze({projectId:a.projectId,workId:a.workId,assignmentId:a.assignmentId});
+      const before=()=>Number.isSafeInteger(clock())&&clock()<deadline;
+      if(!input||typeof input!=="object"||Object.keys(input).length!==3||!same(input,selector,Object.keys(selector))||
+        typeof authorizePostDispatch!=="function"||!before()||await authorizePostDispatch(selector)!==true||!before())return null;
+      const w=await lane.readAfterDispatch();
+      if(!validChain(w)||!before())return null;
+      const h=w.courseworkHandoff;
+      return structuredClone({assignment:a,recordVersion:w.meta.recordVersion,receipts:h.receipts,
+        ...(h.recoveryOutcome?{recoveryOutcome:h.recoveryOutcome}:{})});
+    }catch{return null;}},
     async prepareProof(signed){try{return await guard("prepare")?await prepare(signed):null;}catch{return null;}},
     async submitRecipient(signed){try{return await guard("submit")?await submit(signed):rejected();}catch{return rejected();}},
     async dispatch(actor,command){try{if(actor?.principalId!==a.senderPrincipalId||command?.workId!==a.workId||!await authorizeHuman(actor,ctx,"dispatch"))return rejected();const w=await store.append(actor,command,new Date(clock()).toISOString());return {ok:true,workId:w.id,recordVersion:w.meta.recordVersion};}catch{return rejected();}},
-    async readBack(actor){try{if(!await authorizeHuman(actor,ctx,"review"))return null;await authority.require(actor,a.projectId,"PROJECT_READ");const w=await current();if(!w)return null;const rs=w.courseworkHandoff.receipts;
-      const dispatch=await dispatchProofReader.readVerifiedReceipt(actor,rs[0].proofRef,a.workId);
+    async readBack(actor){try{if(!id(actor?.principalId)||[a.senderPrincipalId,a.recipientPrincipalId].includes(actor.principalId)||
+        !await authorizeHuman(actor,ctx,"review"))return null;
+      await authority.require(actor,a.projectId,"PROJECT_REVIEW");const w=await current();if(!w)return null;const rs=w.courseworkHandoff.receipts;
+      const dispatch=await dispatchProofReader.readVerifiedReceipt(actor,rs[0].proofRef,a.workId,{returned:rs.length===3});
       if(!same(dispatch?.assignment,a,ak)||!same(dispatch?.receipt,rs[0],receiptKeys))return null;
       for(const r of rs.slice(1))if(!await envelope(r.proofRef,w,{stored:true}))return null;
       const latest=await current();if(!latest||latest.meta.recordVersion!==w.meta.recordVersion||JSON.stringify(latest.courseworkHandoff)!==JSON.stringify(w.courseworkHandoff))return null;
+      if(!await authorizeHuman(actor,ctx,"review")||clock()>=deadline)return null;
       return structuredClone({workId:a.workId,recordVersion:w.meta.recordVersion,receipts:rs,recoveryOutcome:w.courseworkHandoff.recoveryOutcome,startEligible:false});
     }catch{return null;}}
   });

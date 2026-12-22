@@ -14,7 +14,7 @@ export interface VerifiedCourseworkEnvelope {
 }
 /** Trusted server dependency. Must verify actual source, canonical profile, scoped recipient grant and receipt bytes. */
 export interface CourseworkProofReader {
-  readVerifiedReceipt(actor: AuthenticatedActor, receiptRef: string, workId: string): Promise<VerifiedCourseworkEnvelope | null>;
+  readVerifiedReceipt(actor: AuthenticatedActor, receiptRef: string, workId: string, options?: {returned?: boolean}): Promise<VerifiedCourseworkEnvelope | null>;
   readAuthorizedContext?(actor: AuthenticatedActor, workId: string): Promise<Pick<CourseworkHandoff["assignment"], "projectId"|"profileId"|"repository"|"domain"|"sourceRevision"|"senderPrincipalId"> | null>;
   resolveAuthorizedRecipient?(actor: AuthenticatedActor, context: unknown): Promise<{projectId: string; domain: string; principalId: string; grantId: string} | null>;
   /** Only return bytes from an authenticated, authorized issuer and approved synthetic run.

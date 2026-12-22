@@ -3,4 +3,12 @@ import type { CourseworkProofReader } from "./coursework-workpackage-store.mjs";
 export interface CourseworkPrivateBinding {
   fetch(request: Request): Promise<Response>;
 }
-export function createCourseworkPrivateProofReader(binding?: CourseworkPrivateBinding | null): CourseworkProofReader | null;
+export interface CourseworkPrivateProofReader extends CourseworkProofReader {
+  readStagedRecoveryArtifact(
+    actor: Parameters<CourseworkProofReader["readVerifiedReceipt"]>[0],
+    expected: Parameters<NonNullable<CourseworkProofReader["readAuthorizedRecoveryArtifact"]>>[1] &
+      Readonly<{receivedReceiptId: string; recordVersion: number}>,
+    proofUntil: number, now?: number
+  ): Promise<Uint8Array | null>;
+}
+export function createCourseworkPrivateProofReader(binding?: CourseworkPrivateBinding | null): CourseworkPrivateProofReader | null;

@@ -7,7 +7,8 @@ import { validateContract } from "@blueprint-os/contracts";
 import { createCourseworkPrivateProofReader } from "@blueprint-os/application";
 import { runWithD1WorkerRuntime, getBlueprintServerRuntime } from "../src/server/runtime.ts";
 import { createD1WorkerHost } from "./d1-worker-host.mjs";
-import { invokeCourseworkPrivateEntry } from "./coursework-private-entry.mjs";
+import { createCourseworkPreDispatchProofPort } from "@blueprint-os/runtime/d1";
+import { invokeCourseworkPrivateEntry, readCourseworkCanonical } from "./coursework-private-entry.mjs";
 export default createD1WorkerHost(handler,runWithD1WorkerRuntime);
 
 // Private Service Binding only. No fetch method and no default HTTP routing.
@@ -18,5 +19,15 @@ export class CourseworkMaintenanceRecipient extends WorkerEntrypoint {
       runWithRuntime:runWithD1WorkerRuntime,getRuntime:getBlueprintServerRuntime,
       createProofReader:createCourseworkPrivateProofReader,
       validateWorkPackage:value=>validateContract('WorkPackage',value).valid});
+  }
+}
+
+// Bound exclusively to the private AM proof Worker. No HTTP handler.
+export class CourseworkMaintenanceCanonical extends WorkerEntrypoint {
+  readCurrent(selector) {
+    return readCourseworkCanonical({env:this.env,selector,buildRevision:workerBuildRevision,
+      runWithRuntime:runWithD1WorkerRuntime,getRuntime:getBlueprintServerRuntime,
+      createPort:createCourseworkPreDispatchProofPort,
+      validateWorkPackage:value=>validateContract("WorkPackage",value).valid});
   }
 }

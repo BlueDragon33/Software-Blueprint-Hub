@@ -103,6 +103,41 @@ export function createD1CourseworkRecipientLane(db,pinned,validateWorkPackage,ma
   }
   return Object.freeze({
     requirePreparedRecordVersion:scoped!==null,
+    // Server-only read. Check the exact blank row and live authority in one SELECT.
+    async readBeforeDispatch(){
+      if(!scoped)return null;
+      const a=scoped.assignment;
+      const row=await db.prepare(`SELECT "document" FROM "WorkPackage"
+        WHERE "projectId"=?1 AND "id"=?10 AND "recordVersion"=?11
+          AND "status" NOT IN ('completed','archived')
+          AND "status"=json_extract("document",'$.status')
+          AND json_type("document",'$.courseworkHandoff') IS NULL
+          AND `+AUTH+scopedAuthority(12)).bind(
+        PROJECT,WORKFLOW,cfg.issuerId,cfg.policyVersion,cfg.workflowDigest,scoped.grant.issuerDecisionId,
+        cfg.principalId,a.senderPrincipalId,cfg.publicKeyPem,a.workId,a.assignmentRevision,...scopeParams).first();
+      if(typeof row?.document!=="string")return null;
+      const w=JSON.parse(row.document);
+      if(w.id!==a.workId||w.projectId!==a.projectId||w.meta?.recordVersion!==a.assignmentRevision||
+        !validateWorkPackage(w))return null;
+      return {assignment:a,recordVersion:a.assignmentRevision,receipts:[]};
+    },
+    // Existing grant checks and the post-dispatch row are from the same statement.
+    async readAfterDispatch(){
+      if(!scoped)return null;
+      const a=scoped.assignment;
+      const row=await db.prepare(`SELECT "document", "recordVersion" FROM "WorkPackage"
+        WHERE "projectId"=?1 AND "id"=?10 AND "status" NOT IN ('completed','archived')
+          AND "status"=json_extract("document",'$.status')
+          AND json_type("document",'$.courseworkHandoff.receipts')='array'
+          AND json_array_length("document",'$.courseworkHandoff.receipts') BETWEEN 1 AND 3
+          AND "recordVersion"=?11+json_array_length("document",'$.courseworkHandoff.receipts')
+          AND `+AUTH+scopedAuthority(12)).bind(
+        PROJECT,WORKFLOW,cfg.issuerId,cfg.policyVersion,cfg.workflowDigest,scoped.grant.issuerDecisionId,
+        cfg.principalId,a.senderPrincipalId,cfg.publicKeyPem,a.workId,a.assignmentRevision,...scopeParams).first();
+      if(typeof row?.document!=="string")return null;
+      const w=JSON.parse(row.document);
+      return w.id===a.workId&&w.projectId===a.projectId&&w.meta?.recordVersion===row.recordVersion&&validateWorkPackage(w)?w:null;
+    },
     async requireCurrent(scope){
       const p=params(scope);
       if(!p)return false;

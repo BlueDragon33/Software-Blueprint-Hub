@@ -25,7 +25,10 @@ export function createD1CourseworkRecipientLane(
   pinned: SignerPin,
   validateWorkPackage: (value: WorkPackage) => boolean,
   maintenanceCase?: CourseworkMaintenanceCasePin
-): CourseworkRecipientLane;
+): CourseworkRecipientLane & Readonly<{
+  readAfterDispatch(): Promise<WorkPackage|null>;
+  readBeforeDispatch(): Promise<{assignment:CourseworkHandoff["assignment"];recordVersion:number;receipts:[]}|null>;
+}>;
 export type CourseworkMaintenanceRoutePin = Pick<CourseworkMaintenanceCasePin,"routeDecisionId"|"routeRevision"|"routeExpiresAt"|"audience"|"policyVersion">;
 export type CourseworkDecision = Readonly<{action:"M06_COURSEWORK_ROUTE_ALLOW"|"M06_COURSEWORK_CASE_ALLOW"|"M06_COURSEWORK_ROUTE_REVOKE"|"M06_COURSEWORK_CASE_REVOKE";id:string;actorPrincipalId:string;targetPrincipalId:string|null;projectId:string;detailDigest:string}>;
 export interface CourseworkDecisionAuthority {
