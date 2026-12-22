@@ -2,6 +2,11 @@ name: Release Gate CI
 
 on:
   workflow_dispatch:
+    inputs:
+      operating_evidence:
+        description: Use the admitted Constitution 1.6 source on this main revision
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,6 +45,7 @@ jobs:
       BLUEPRINT_OWNER_BOOTSTRAP_SUBJECT: p6-e2e-owner
       BLUEPRINT_ALLOW_LOCAL_HTTP_AUTH: "true"
       RELEASE_GATE_REVISION: ${{ github.sha }}
+      RELEASE_GATE_OPERATING_EVIDENCE: ${{ inputs.operating_evidence }}
 
     steps:
       - name: Checkout exact release revision
@@ -68,6 +74,13 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+
+      - name: Verify admitted operating source
+        env:
+          CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN || '' }}
+          CONSTITUTION_SOURCE_ACCESS_CLIENT_ID: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ACCESS_CLIENT_ID || '' }}
+          CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET || '' }}
+        run: node scripts/constitution-operating-source.mjs
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -123,7 +136,7 @@ jobs:
 
       - name: Inactive constitutional candidate and adversarial tests
         run: |
-          node --test --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=artifacts/constitution-node-tests.xml tests/source-truth/agent-change-evidence-candidate.test.mjs tests/source-truth/constitution-1.3-candidate.test.mjs tests/source-truth/constitution-contrast.test.mjs tests/governance/active-next-action-chat-ui.candidate.test.mjs tests/source-truth/constitution-successor-gate.test.mjs
+          node --test --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=artifacts/constitution-node-tests.xml tests/source-truth/agent-change-evidence-candidate.test.mjs tests/source-truth/constitution-1.3-candidate.test.mjs tests/source-truth/constitution-contrast.test.mjs tests/governance/active-next-action-chat-ui.candidate.test.mjs tests/governance/nav-draft-long-input.candidate.test.mjs tests/source-truth/constitution-successor-gate.test.mjs
           node scripts/check-constitution-1.3-candidate.mjs --write-evidence
           node scripts/check-constitution-1.4-candidate.mjs --write-evidence
           node scripts/run-constitution-successor-gate.mjs
@@ -222,6 +235,9 @@ jobs:
       - name: Generate Release Gate evidence manifest
         env:
           RELEASE_GATE_PRIVATE_BRIDGE_REPORT: artifacts/vitest-private-bridge-results.json
+          CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ADMISSION_READ_TOKEN || '' }}
+          CONSTITUTION_SOURCE_ACCESS_CLIENT_ID: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ACCESS_CLIENT_ID || '' }}
+          CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET: ${{ inputs.operating_evidence && secrets.CONSTITUTION_SOURCE_ACCESS_CLIENT_SECRET || '' }}
         run: node scripts/release-gate-evidence.mjs artifacts/release-gate-evidence.json
 
       - name: Upload Human UX and operational evidence

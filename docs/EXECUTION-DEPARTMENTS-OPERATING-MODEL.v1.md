@@ -46,3 +46,17 @@ Do **not** create or deploy an execution-worker repository until the signed-gran
 - **P4 — integration and UX:** test an Application-Management journey end-to-end, then propagate to other apps with a compact app-icon UI and settings hidden until needed.
 
 **Exit conditions:** a role/model validator PASS is only governance-model integrity. A workflow or product is complete only when actual execution, independent evidence, human-required gates, exact-SHA artifact and post-deployment behavior are proven. No deployment or quality gate is authorized by this document.
+
+
+## Mandatory independent review handoff
+
+Operational clarification of existing R35–R38 (1.5); candidate R39/R40 does not grant authority. Use the existing WorkPackage/coordination row and owning evidence thread, not a second registry. Record gate/scope ID, exact tested revision and applicable policy, acceptance criteria, source references, recipient principal and verified authority/independence, qualified backup (or explicit unknown), sent timestamp/reference, proposed acknowledgement deadline, accepted deadline and disposition. The reviewer owns independent cases, expected outcomes and evidence; capability review must not confer B-level promotion on developer tests alone.
+
+Receipt template in the owning record: gate + scope + exact SHA; authenticated principal and qualification; accepted or declined; acknowledgement time/ref; agreed return time; backup or escalation authority. Conclusion template: same scope/SHA and receipt reference, actual evidence/environment, limitations, disposition (PASS/CORRECTION_REQUIRED/EVIDENCE_MISSING), reviewer identity and timestamp. Record canonical acceptance only through existing trusted authority.
+
+- SENT: a request was recorded/transmitted; no verified acceptance. Display “Chưa có người nhận” while no attributable authorized acknowledgement is available.
+- ACKNOWLEDGED: verify recipient identity, independence, authority and acceptance of the exact scope. A comment, AI role label or receipt from another revision alone is insufficient.
+- CONCLUDED: a qualified independent disposition bound to the exact acknowledged scope and evidence exists. Advisory or earlier-revision evidence stays scoped; conclusion does not automatically pass a canonical gate.
+- Overdue: use the accepted deadline (or proposed coordination target clearly marked uncommitted if no ACK); reconcile existing receipt first, route once to an already qualified authorized backup or identify the existing ROLE_MANAGE/release authority. Never grant roles, manufacture ACK, treat silence as PASS, or transfer an outstanding claim without reconciliation. Resume affected steps only; continue unrelated eligible work under R35.
+
+Pilot coordination targets for the 2026-12-05 R05/F03 requests: ACK within 24h of recorded request update and return within 72h of accepted ACK, unless a reasoned alternative is agreed. These are operational proposals, not universal SLA or constitutional requirements. Existing R05 dossier 7320466121 and RDM dossier 7426394089; A/B notifications 7441066452/7441067097; RU03 provenance 7385736696. Keep F04 technical release gate separate. Verify existing record identity and scope before reusing prior evidence. No duplicate request, new scheduler, or self-approval.

@@ -1,9 +1,11 @@
+import { createCourseworkPrivateProofReader } from "@blueprint-os/application";
+import { validateContract } from "@blueprint-os/contracts";
 // Cloudflare-only composition. This module is selected only by the pinned
 // Worker build plugin; the normal Next/Node runtime remains unchanged.
 import { env } from "cloudflare:workers";
 import { workerBuildRevision } from "virtual:blueprint-worker-build-revision";
-import { createD1BlueprintServerRuntime, createRequestRuntimeScope, type D1BlueprintServerRuntime, type D1CanonicalBinding } from "@blueprint-os/runtime/d1";
-import { resolveGitHubPublicationToken } from "../auth/server-actor";
+import { createD1BlueprintServerRuntime, createRequestRuntimeScope, type D1BlueprintServerRuntime, type D1CanonicalBinding, createCourseworkHumanOperator, type CourseworkHumanOperator } from "@blueprint-os/runtime/d1";
+import { resolveGitHubPublicationToken, resolveWebActor } from "../auth/server-actor";
 
 export type WebBlueprintServerRuntime = D1BlueprintServerRuntime;
 const scope = createRequestRuntimeScope<D1BlueprintServerRuntime>();
@@ -29,4 +31,11 @@ export function getBlueprintServerRuntime():WebBlueprintServerRuntime {
   // Native binding is also available to RSC/SSR modules even when their
   // module instances do not share the entry module's AsyncLocalStorage.
   return scope.hasD1Context()?scope.select("d1",()=>{throw Error("No PostgreSQL fallback")}):runtime();
+}
+
+/** Only the explicitly enabled private Hub Worker can supply this host. */
+export function getCourseworkHumanOperator():CourseworkHumanOperator|null {
+  const host=env as {BLUEPRINT_M06_HUMAN_ENABLED?:unknown};
+  if(host.BLUEPRINT_M06_HUMAN_ENABLED!=="true"||!hasD1WorkerRuntime())return null;
+  return createCourseworkHumanOperator({env,buildRevision:workerBuildRevision,runtime:getBlueprintServerRuntime(),resolveActor:resolveWebActor,createProofReader:createCourseworkPrivateProofReader,validateWorkPackage:value=>validateContract("WorkPackage",value).valid});
 }

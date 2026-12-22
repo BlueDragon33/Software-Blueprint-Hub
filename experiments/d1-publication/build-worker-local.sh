@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mode="${1:-}"
-if [[ $# -gt 1 || ( $# -eq 1 && "$mode" != "--anonymous-only" ) ]]; then
-  echo "Usage: $0 [--anonymous-only]" >&2; exit 2
+if [[ $# -gt 1 || ( $# -eq 1 && "$mode" != "--anonymous-only" && "$mode" != "--framework-delta" && "$mode" != "--nav-r41-only" ) ]]; then
+  echo "Usage: $0 [--anonymous-only|--framework-delta|--nav-r41-only]" >&2; exit 2
 fi
 # Run only from the isolated exact candidate worktree. No remote deploy.
 root="$(git rev-parse --show-toplevel)"
@@ -31,6 +31,8 @@ cd "$root"
 node "$root/experiments/d1-publication/verify-worker-bundle.mjs"
 if [[ "$mode" == "--anonymous-only" ]]; then
   bash "$root/experiments/d1-publication/smoke-worker-local.sh" --anonymous-only
+elif [[ "$mode" == "--framework-delta" || "$mode" == "--nav-r41-only" ]]; then
+  bash "$root/experiments/d1-publication/smoke-worker-local.sh" "$mode"
 else
   bash "$root/experiments/d1-publication/smoke-worker-local.sh"
 fi

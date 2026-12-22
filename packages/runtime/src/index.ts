@@ -46,6 +46,7 @@ export interface BlueprintServerRuntime {
   readonly probeReviewSchema:()=>Promise<{authorityReady:boolean;reviewDecisionReady:boolean}>;
   readonly resolveLinkedAppManagementPrincipal: (subject:string,principalId:string)=>Promise<string|null>;
   readonly authority: AuthorityService;
+  readonly constitutionPublication: GitHubConstitutionPublicationVerifier;
   readonly constitutionAuthority: ConstitutionAuthorityApplicationService;
   readonly profiles: ProjectProfileApplicationService;
   readonly registry: ProjectRegistryApplicationService;
@@ -76,15 +77,16 @@ export function createBlueprintServerRuntime(
   const constitutionAuthorityRepository =
     new PostgresConstitutionAuthorityRepository(prisma);
   const runtimeRevision = publicationRuntimeRevision(process.env.BLUEPRINT_LOCAL_RUNTIME_REVISION, process.env.VERCEL_GIT_COMMIT_SHA);
+  const constitutionPublication = new GitHubConstitutionPublicationVerifier({
+    runtimePolicyVersion: CONSTITUTION_POLICY_VERSION,
+    ...(publicationTokenProvider ? { tokenProvider: publicationTokenProvider } : {}),
+    ...(runtimeRevision ? { runtimeRevision } : {}),
+    ...(process.env.CONSTITUTION_GITHUB_READ_TOKEN ? { token: process.env.CONSTITUTION_GITHUB_READ_TOKEN } : {})
+  });
   const constitutionAuthority = new ConstitutionAuthorityApplicationService(
     constitutionAuthorityRepository,
     authority,
-    new GitHubConstitutionPublicationVerifier({
-      runtimePolicyVersion: CONSTITUTION_POLICY_VERSION,
-      ...(publicationTokenProvider ? { tokenProvider: publicationTokenProvider } : {}),
-      ...(runtimeRevision ? { runtimeRevision } : {}),
-      ...(process.env.CONSTITUTION_GITHUB_READ_TOKEN ? { token: process.env.CONSTITUTION_GITHUB_READ_TOKEN } : {})
-    })
+    constitutionPublication
   );
   const profileRepository = new PostgresProjectProfileRepository(prisma);
   const workRepository = new PostgresWorkQualityRepository(prisma);
@@ -152,6 +154,7 @@ export function createBlueprintServerRuntime(
     resolveLinkedAppManagementPrincipal:(subject:string,principalId:string)=>sso.resolveLinkedPrincipal(subject,principalId),
     authority,
     constitutionAuthority,
+    constitutionPublication,
     profiles,
     registry,
     readiness,

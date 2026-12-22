@@ -3,7 +3,7 @@ import {
   type BlueprintServerRuntime
 } from "@blueprint-os/runtime";
 
-import { createD1BlueprintServerRuntime, createRequestRuntimeScope, type D1BlueprintServerRuntime, type D1CanonicalBinding } from "@blueprint-os/runtime/d1";
+import { createD1BlueprintServerRuntime, createRequestRuntimeScope, type D1BlueprintServerRuntime, type D1CanonicalBinding, type CourseworkHumanOperator } from "@blueprint-os/runtime/d1";
 import { resolveGitHubPublicationToken } from "../auth/server-actor";
 
 export type WebBlueprintServerRuntime = BlueprintServerRuntime | D1BlueprintServerRuntime;
@@ -43,3 +43,6 @@ function getPostgresRuntime(): BlueprintServerRuntime {
 export function getBlueprintServerRuntime(): WebBlueprintServerRuntime {
   return d1Scope.select(process.env.BLUEPRINT_PERSISTENCE_PROVIDER,getPostgresRuntime);
 }
+
+/** No human maintenance admission from the ordinary Node/PostgreSQL host. */
+export function getCourseworkHumanOperator():CourseworkHumanOperator|null { return null; }

@@ -7,6 +7,7 @@ import { validateContract } from "@blueprint-os/contracts";
 import {
   assertQualityGateCanPass,
   AuthorityService,
+  RecordVersionConflictError,
   explainWorkPackageReadiness,
   validateWorkPackageDependencies,
   type AuthenticatedActor,
@@ -47,6 +48,9 @@ export class WorkQualityApplicationService {
       "PROJECT_MUTATE"
     );
     assertValid("WorkPackage", workPackage);
+    if (workPackage.courseworkHandoff !== undefined) {
+      throw new TypeError("Coursework receipts require the dedicated verified receipt service");
+    }
 
     const projectPackages =
       await this.repository.listWorkPackagesByProject(workPackage.projectId);
@@ -66,6 +70,19 @@ export class WorkQualityApplicationService {
       "PROJECT_MUTATE"
     );
     assertValid("WorkPackage", workPackage);
+    const current = await this.repository.findWorkPackageById(workPackage.id);
+    if (!current || current.projectId !== workPackage.projectId ||
+        current.meta.recordVersion !== expectedRecordVersion) {
+      throw new RecordVersionConflictError(workPackage.projectId, expectedRecordVersion);
+    }
+    // Old callers omit the optional field; preserve it. Generic edits must never supply or replace receipts.
+    if (workPackage.courseworkHandoff !== undefined &&
+        JSON.stringify(workPackage.courseworkHandoff) !== JSON.stringify(current.courseworkHandoff)) {
+      throw new TypeError("Coursework receipts require the dedicated verified receipt service");
+    }
+    if (current.courseworkHandoff !== undefined) {
+      workPackage = { ...workPackage, courseworkHandoff: current.courseworkHandoff };
+    }
 
     const projectPackages =
       await this.repository.listWorkPackagesByProject(workPackage.projectId);

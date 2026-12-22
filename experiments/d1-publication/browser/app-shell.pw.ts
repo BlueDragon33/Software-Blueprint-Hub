@@ -347,6 +347,10 @@ test("canonical project workspace has stable truthful views", async ({
     "page"
   );
 
+  const next = page.getByRole("link", { name: "Mở bước tiếp theo →" });
+  await expect(next).toHaveAttribute("href", "/projects/project%3Ap6-registry-beta/quality?gate=gate%3Aarchitecture%3Afuture-scale");
+  await next.click();
+  await expect(page.getByRole("status").filter({hasText:"Không tìm thấy đúng cổng nghiệm thu"})).toBeVisible();
   await openWorkspaceView(page, "Profile");
   await expect(
     page.getByRole("heading", { name: "Canonical Project Profile" })
@@ -363,13 +367,18 @@ test("canonical project workspace has stable truthful views", async ({
 
   await openWorkspaceView(page, "Roadmap");
   await expect(
-    page.getByRole("heading", { name: "Dependency-aware Work Packages" })
+    page.getByRole("heading", { name: "Tiến độ công việc và điểm nghẽn" })
   ).toBeVisible();
-  await expect(
-    page.getByText("Ship readiness dashboard", { exact: true })
-  ).toBeVisible();
-
-  await openWorkspaceView(page, "Quality");
+  const dashboardWork = page.locator('[id="work-work-package:p6-beta-dashboard"]');
+  await expect(dashboardWork.getByRole("heading", { name: "Ship readiness dashboard", exact: true })).toBeVisible();
+  await expect(dashboardWork).toContainText("Điểm nghẽn");
+  await page.locator('[id="work-work-package:p6-beta-dashboard"]').getByRole("link", {name:"gate:quality:evidence",exact:true}).click();
+  await expect(page.getByRole("link", {name:"Xem tất cả cổng nghiệm thu"})).toBeVisible();
+  const reviewAccess = page.getByRole("region", {name:"Project review access"});
+  await expect(reviewAccess.getByRole("heading", {name:"PROJECT_REVIEW verified for this read"})).toBeVisible();
+  await expect(reviewAccess.getByText(/Required blueprint gate keys.*not instance IDs/)).toBeVisible();
+  await expect(page.getByText(/^gate:quality:evidence · record version [1-9][0-9]*$/)).toBeVisible();
+  await expect(page.locator(".workspace-quality-card")).toHaveCount(1);
   await expect(
     page.getByRole("heading", {
       name: "Quality Gates and revision-specific evidence"
@@ -384,18 +393,53 @@ test("canonical project workspace has stable truthful views", async ({
     fullPage: true
   });
 
+  await page.goto("/projects/project%3Ap6-registry-beta/evidence-graph");
+  await expect(page.getByRole("heading",{name:"Graph Intelligence Studio"})).toBeVisible();
+  await page.getByRole("searchbox",{name:"Tìm kiếm"}).fill("Ship readiness dashboard");
+  const neural = page.getByRole("region", {name:"Đồ thị có thể cuộn"});
+  await expect(neural).toBeVisible();
+  const workNode = neural.getByRole("button",{name:/Ship readiness dashboard/});
+  await expect(workNode).toBeVisible();
+  await workNode.click();
+  const selectedNode = page.getByRole("region",{name:"Chi tiết node"});
+  await expect(selectedNode.getByText("recorded:blocked",{exact:true})).toBeVisible();
+  await selectedNode.getByRole("link",{name:"Mở hồ sơ nguồn"}).click();
+  await expect(page.locator('[id="evidence-node-work-package:p6-beta-dashboard"]')).toBeVisible();
+  await expect.poll(() => decodeURIComponent(new URL(page.url()).hash)).toBe("#evidence-node-work-package:p6-beta-dashboard");
   await openWorkspaceView(page, "Prompt");
   await expect(
     page.getByRole("heading", { name: "Derived execution projection" })
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Export .md" })).toBeEnabled();
   await expect(
     page.getByRole("heading", { name: "Prompt Projection snapshots" })
   ).toBeVisible();
+  const queue = page.getByRole("region", {name: "Next Action canonical work queue"});
+  await expect(queue).toBeVisible();
+  const workLink = queue.getByRole("link", {name: "Ship readiness dashboard", exact: true});
+  await expect(workLink).toHaveAttribute("href", "/projects/project%3Ap6-registry-beta/roadmap#work-work-package%3Ap6-beta-dashboard");
+  const workRow = queue.locator("li").filter({has: page.getByRole("link", {name: "Ship readiness dashboard", exact: true})});
+  await expect(workRow).toHaveCount(1);
+  await expect(workRow.getByText("blocked", {exact: true})).toBeVisible();
+  await expect(workRow.getByText("Còn bước phụ thuộc chưa hoàn thành hoặc chưa có hồ sơ.", {exact:true})).toBeVisible();
+  await expect(workRow.getByText("Chưa xác minh người phụ trách.", {exact:true})).toBeVisible();
+  await expect(workRow.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
+  await workRow.getByText("Xem yêu cầu và phụ thuộc",{exact:true}).click();
+  await expect(workRow.getByRole("link",{name:"gate:quality:evidence",exact:true})).toHaveAttribute("href","/projects/project%3Ap6-registry-beta/quality?gate=gate%3Aquality%3Aevidence");
+  const evidenceLink=workRow.getByRole("link",{name:"evidence:p6-beta-quality",exact:true});
+  await expect(evidenceLink).toHaveAttribute("href","/projects/project%3Ap6-registry-beta/evidence-graph#evidence-node-evidence%3Ap6-beta-quality");
+  await evidenceLink.click();
+  await expect(page.locator('[id="evidence-node-evidence:p6-beta-quality"]')).toBeVisible();
+  await openWorkspaceView(page,"Prompt");
+  await expect(workRow.getByText(/work-package:p6-beta-dashboard · record version [1-9][0-9]*/)).toBeVisible();
+  await expect(queue.getByText(/Người nhận, ACK và quyền thực thi không được xác minh/)).toBeVisible();
+  await workLink.click();
+  await expect(page.locator('[id="work-work-package:p6-beta-dashboard"]')).toBeVisible();
+  await openWorkspaceView(page, "Prompt");
 
   if (testInfo.project.name === "desktop-chromium") {
     await expect(page.getByText("Stale", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Export .md" })).toBeDisabled();
     await expect(
       page.getByText(/Canonical state has changed since this prompt was generated/)
     ).toBeVisible();
@@ -405,6 +449,8 @@ test("canonical project workspace has stable truthful views", async ({
 
     await page.getByRole("button", { name: "Regenerate" }).click();
     await expect(page.getByText("Fresh", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Export .md" })).toBeEnabled();
     await expect(
       page.getByText(/This prompt matches the current canonical source revision/)
     ).toBeVisible();
@@ -412,9 +458,15 @@ test("canonical project workspace has stable truthful views", async ({
       page.getByText("Page 1 · 2 shown", { exact: true })
     ).toBeVisible();
   } else {
-    await expect(
-      page.getByText(/^(Fresh|Stale)$/).first()
-    ).toBeVisible();
+    const status = page.getByText(/^(Fresh|Stale)$/).first();
+    await expect(status).toBeVisible();
+    if (await status.innerText() === "Stale") {
+      await expect(page.getByRole("button", { name: "Copy" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Export .md" })).toBeDisabled();
+    } else {
+      await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
+      await expect(page.getByRole("button", { name: "Export .md" })).toBeEnabled();
+    }
   }
 
   await page.screenshot({
@@ -554,7 +606,7 @@ test("Phase 6 Product UX Gate traverses the canonical product without dead ends"
     ["Overview", /Readiness is blocked by canonical engineering state/],
     ["Profile", /Canonical Project Profile/],
     ["Blueprint", /Yêu cầu kỹ thuật của dự án/],
-    ["Roadmap", /Dependency-aware Work Packages/],
+    ["Roadmap", /Tiến độ công việc và điểm nghẽn/],
     ["Quality", /Quality Gates and revision-specific evidence/],
     ["Prompt", /Derived execution projection/],
     ["Decisions", /Architecture Decisions/],
@@ -842,7 +894,11 @@ test("P7-002 disclosures preserve critical truth and are keyboard operable", asy
   await expect(
     page.getByText("Current canonical source revision", { exact: true })
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
+  if (await page.getByText(/^(Fresh|Stale)$/).first().innerText() === "Stale") {
+    await expect(page.getByRole("button", { name: "Copy" })).toBeDisabled();
+  } else {
+    await expect(page.getByRole("button", { name: "Copy" })).toBeEnabled();
+  }
   await expect(page.locator(".prompt-card pre")).toBeVisible();
 
   const historyDisclosure = page.locator(
@@ -1405,4 +1461,101 @@ test("System Owner can open the canonical amendment workspace without automated 
     path: `artifacts/constitution-authority-console-${testInfo.project.name}.png`,
     fullPage: true
   });
+});
+
+// R41 candidate-only acceptance on the existing isolated D1 fixture.
+// Synthetic composition events exercise the component's guards, not an OS IME.
+test("NAV R41 exact Unicode editing, composition guards and reload", async ({ page }) => {
+  await authenticateRegistryOwner(page);
+  await page.goto("/projects/project%3Ablueprint-os/prompt");
+  const regenerate = page.getByRole("button", { name: "Regenerate", exact: true });
+  const panel = page.getByRole("region", { name: "NAV-SUPPORT · Chuẩn bị lượt làm việc" });
+  const queue = page.getByRole("region", { name: "Next Action canonical work queue" });
+  await expect(queue).toBeVisible();
+  await expect(queue.getByText(/Người nhận, ACK và quyền thực thi không được xác minh/)).toBeVisible();
+  if (!(await page.getByText("Fresh", { exact: true }).first().isVisible())) {
+    await regenerate.click();
+    await expect(page.getByText("Fresh", { exact: true }).first()).toBeVisible();
+  }
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("table", { name: "Bảng điều phối NAV-SUPPORT" })).toBeVisible();
+  const branch = panel.getByLabel("Nhánh công việc");
+  await branch.selectOption({ index: 1 });
+  for (const mode of ["1 lượt", "2 lượt", "Hoàn thiện đợi Publish"]) {
+    const button = panel.getByRole("button", { name: mode, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+  const requirements = panel.getByLabel("Yêu cầu riêng (không bắt buộc)", { exact: true });
+  const generate = panel.getByRole("button", { name: "Tạo prompt bàn giao", exact: true });
+  const preview = panel.getByLabel("Prompt xem trước (có thể sửa)", { exact: true });
+  const review = panel.getByRole("checkbox", { name: "Đã xem đúng prompt hiện tại" });
+  const copy = panel.getByRole("button", { name: "Sao chép để bàn giao" });
+  const raw = "  Tiếng Việt: tie\u0302\u0301ng\nРусский язык 😀\n  ";
+  await requirements.focus();
+  await requirements.dispatchEvent("compositionstart", { data: "" });
+  await requirements.fill(raw);
+  await expect(requirements).toHaveValue(raw);
+  await expect(generate).toBeDisabled();
+  await requirements.dispatchEvent("compositionend", { data: raw });
+  await expect(requirements).toHaveValue(raw);
+  await expect(generate).toBeEnabled();
+  await generate.click();
+  await expect(preview).toBeVisible();
+  expect(await preview.inputValue()).toContain("Yêu cầu riêng: " + raw);
+  await review.check();
+  await expect(copy).toBeEnabled();
+  await preview.focus();
+  await preview.dispatchEvent("compositionstart", { data: "" });
+  await expect(review).not.toBeChecked();
+  await expect(copy).toBeDisabled();
+  await expect(generate).toBeDisabled();
+  const edited = "  Việt Nam\nМосква\n字 😀  ";
+  await preview.fill(edited);
+  await preview.dispatchEvent("compositionend", { data: edited });
+  await expect(preview).toHaveValue(edited);
+  await expect(review).not.toBeChecked();
+  // Insert at an interior caret, not just at the end of the field.
+  await preview.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(2, 2));
+  await page.keyboard.insertText("ệ");
+  const inserted = edited.slice(0, 2) + "ệ" + edited.slice(2);
+  await expect(preview).toHaveValue(inserted);
+  expect(await preview.evaluate((node: HTMLTextAreaElement) => node.selectionStart)).toBe(3);
+  await preview.fill("");
+  await expect(preview).toBeVisible();
+  await expect(review).toBeDisabled();
+  await expect(copy).toBeDisabled();
+  await preview.fill(edited);
+  await review.check();
+  await expect(copy).toBeEnabled();
+  // Wait for the existing session-storage effect, then exercise actual reload.
+  await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).some(key => {
+    if (!key.startsWith("blueprint:nav-support:v1:")) return false;
+    try {
+      const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
+      return value?.generated === true && value?.reviewed === true && value?.text === "  Việt Nam\nМосква\n字 😀  ";
+    } catch { return false; }
+  }))).toBe(true);
+  await page.reload();
+  await expect(queue).toBeVisible();
+  await expect(requirements).toHaveValue(raw);
+  await expect(preview).toHaveValue(edited);
+  await expect(review).toBeChecked();
+  await expect(copy).toBeEnabled();
+  // Deliberately empty generated draft remains editable across reload.
+  await preview.fill("");
+  await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).some(key => {
+    if (!key.startsWith("blueprint:nav-support:v1:")) return false;
+    try {
+      const value = JSON.parse(sessionStorage.getItem(key) ?? "null");
+      return value?.generated === true && value?.reviewed === false && value?.text === "";
+    } catch { return false; }
+  }))).toBe(true);
+  await page.reload();
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveValue("");
+  await expect(copy).toBeDisabled();
+  await preview.fill("  Tiếp tục — Продолжить  ");
+  await expect(preview).toHaveValue("  Tiếp tục — Продолжить  ");
+  await expect(review).not.toBeChecked();
 });
