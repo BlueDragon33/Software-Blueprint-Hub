@@ -178,3 +178,54 @@ Broader product/UI expansion is now permitted only when:
 - Human UX acceptance and exact-revision CI evidence remain gate conditions.
 
 A2 does not authorize production release by itself.
+
+## Unified Visual Intelligence — architecture 1.6
+
+UVI presents authorized projections across the existing BMAA layers T0–T6.
+The Constitution governs authority. BMAA assigns responsibilities, technical
+standards define interfaces, and products retain domain records. This section
+adds no policy rule, mandatory release gate, registry, scheduler or gateway.
+
+### Views and owners
+
+| View | Existing source and decision supported |
+| --- | --- |
+| Constitution | Constitution Center and adoption records distinguish active law, candidates and missing evidence. |
+| Architecture | Compass and Graph Studio trace typed dependencies and owners. |
+| Ecosystem | Portfolio and Application Management show authorized applications and observed versions. |
+| Mission and workflow | WorkPackage, workflow DAG and journal identify blockers, responsible actors and next eligible action. |
+| AI and skills | Provider descriptors and BP12 capability references distinguish declared, authorized and measured capability. |
+| Knowledge | AKSE links versioned research, SOPs and product knowledge to their sources. |
+| Quality and evidence | Evidence Graph links exact revision, gate and independent verdict separately. |
+| Impact and risk | FGI explains impact paths. BP12 risk hypotheses remain advisory. |
+| Resources | PC Manager and provider observations show coverage, age and missing measurements. |
+| Live operations | BAO and SURI use existing checkpoints and acknowledgements to explain progress and recovery. |
+| Product | Product owners retain journeys, regressions, reopen counts and comparable baselines. |
+| Learning | Product lesson records preserve prerequisites, audio position and continuity without inferring mastery. |
+
+### Projection and execution boundaries
+
+Authorize each source before joining. Exclude hidden endpoints from edges,
+counts, search, paths and metadata. Preserve per-record scope, revision,
+policy, provenance and observation time. Invalidate cached views on actor,
+permission, scope or revision changes. Distinguish stale, conflicting and
+unknown observations. A link, animation or aggregate score cannot prove a gate.
+
+Reuse GraphIntelligenceProjection and indexGraphImpact for engineering
+relationships. Keep workflow dependencies and learning prerequisites in
+their own domains. Prefer existing lists, accessible tables and drill-down
+when a graph cannot explain the next action. Preserve keyboard, touch, IME,
+Unicode and task continuity in NAV-SUPPORT.
+
+Selection, preview and navigation are read-only. Route eligible commands
+through existing typed handlers with current grants, scope, writer fence,
+revision checks and protected decisions. Stop prevents new dispatch.
+Reconcile an unknown acknowledgement by operation ID before any retry.
+Offline views retain the last authorized checkpoint only while access is valid.
+
+Reference versioned skills by source and digest through existing workflow
+and capability owners. Load details on demand while retaining security
+context. Verify each host separately. BP12 compares equivalent workloads,
+reports denominators and leaves missing measurements unknown. Independent
+review remains separate. Validate each product journey before expansion.
+Rollback restores the prior view without rewriting canonical records.
